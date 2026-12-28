@@ -61,9 +61,9 @@ export function renderEntry(root,ctx,opts={}){
   const cats=activeCats(s,[model.categoryId]);
   const cat=cats.find(a=>a.id===model.categoryId);
   const sub=(cat?.subcategories||[]).map(x=>typeof x==='string'?{id:x,name:x}:{id:x.id||x.name,name:x.name||x.id});
-  const payees=[...new Set([...(s.payees||[]).map(p=>typeof p==='string'?p:p.name),...s.transactions.map(t=>t.payee)].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const payees=core.uniquePayees([...(s.payees||[]).map(p=>typeof p==='string'?p:p.name),...s.transactions.map(t=>t.payee)]).sort((a,b)=>a.localeCompare(b));
   const sameCurrencyTransfer=model.type==='transfer'&&!!dest&&!cx;
-  const recent=[...new Set(s.transactions.filter(t=>t.type===model.type&&t.payee).sort((a,b)=>b.date.localeCompare(a.date)).map(t=>t.payee))].slice(0,5);
+  const recent=core.uniquePayees(s.transactions.filter(t=>t.type===model.type&&t.payee).sort((a,b)=>b.date.localeCompare(a.date)).map(t=>t.payee)).slice(0,5);
   root.innerHTML='<section class="pf-entry">'+heading(title,occ?'Scheduled bills post only when you confirm payment.':'Keep a clear record of money in and out.',original||occ?'Back':'Cancel')
   +(!lockKind?'<div class="pf-kind-tabs" role="group" aria-label="Transaction type">'+Object.keys(kinds).filter(k=>k!=='adjustment').map(k=>'<button type="button" class="'+(k===model.type?'selected':'')+'" data-kind="'+k+'" aria-pressed="'+(k===model.type)+'">'+kinds[k]+'</button>').join('')+'</div>':'')
   +(occ?'<div class="pf-entry-alert"><strong>'+esc(occ.name||bill?.name)+'</strong><span>Scheduled due '+esc(occ.dueDate)+' · '+esc(money(occ.amount,occ.currency,ctx.privacy))+'</span><small>'+(occ.mode==='auto'?'This bank charge has not necessarily happened. Verify the actual amount, date and account before posting.':'Record what was actually paid, including any date or amount change.')+'</small></div>':'')
@@ -94,7 +94,7 @@ export function renderEntry(root,ctx,opts={}){
   if(f.toAccountId)f.toAccountId.onchange=()=>{read();model.toAmount='';model.savingsContribution=['savings','reserve'].includes(s.accounts.find(a=>a.id===model.toAccountId)?.kind);draw();};
   if(f.currency)f.currency.onchange=()=>{read();model.amount='';model.accountAmount='';model.fx='';draw();};
   if(f.categoryId)f.categoryId.onchange=()=>{read();model.subcategory='';draw();};
-  function applyPrevious(p){read();model.payee=p;const past=s.transactions.filter(t=>t.type===model.type&&t.payee?.toLowerCase()===p.trim().toLowerCase()).sort((a,b)=>b.date.localeCompare(a.date))[0];if(past){if(cats.some(a=>a.id===past.categoryId)){model.categoryId=past.categoryId;model.subcategory=past.subcategory||'';}if(!opts.accountId&&activeAccounts(s).some(a=>a.id===past.accountId)&&(!model.amount||c===past.currency)){model.accountId=past.accountId;model.currency=past.currency;model.accountAmount='';model.fx='';}}draw();}
+  function applyPrevious(p){read();model.payee=p;const past=s.transactions.filter(t=>t.type===model.type&&core.payeeKey(t.payee)===core.payeeKey(p)).sort((a,b)=>b.date.localeCompare(a.date))[0];if(past){if(cats.some(a=>a.id===past.categoryId)){model.categoryId=past.categoryId;model.subcategory=past.subcategory||'';}if(!opts.accountId&&activeAccounts(s).some(a=>a.id===past.accountId)&&(!model.amount||c===past.currency)){model.accountId=past.accountId;model.currency=past.currency;model.accountAmount='';model.fx='';}}draw();}
   root.querySelectorAll('[data-recent]').forEach(b=>b.onclick=()=>applyPrevious(b.dataset.recent));
   root.querySelector('[data-create-account]')?.addEventListener('click',()=>ctx.navigate('accounts'));
   root.querySelector('[data-refund]')?.addEventListener('click',()=>ctx.openEntry({type:'refund',refundOf:original.id}));

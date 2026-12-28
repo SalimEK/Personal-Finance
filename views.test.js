@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createState,demoState} from './core.js';
+import {createState,demoState,addTransaction} from './core.js';
 import {renderView,reportWindows} from './views.js';
 function screen(){return {classList:{add(){}},querySelectorAll(){return []},querySelector(){return null},innerHTML:'',prepend(){throw Error('Rendering unexpectedly failed')}}}
 function render(name,state,extra={}){const root=screen();renderView(name,root,{state,date:state.settings.demoDate||'2026-12-28',privacy:false,onChange(){},navigate(){},openEntry(){},...extra});return root.innerHTML}
@@ -30,4 +30,13 @@ test('payee labels are escaped before HTML insertion',()=>{
  const state=demoState();state.transactions.find(t=>t.id==='rent-current').payee='<img src=x onerror=alert(1)>';
  const html=render('activity',state,{selectedDate:'2026-12-27'});
  assert.match(html,/&lt;img src=x onerror=alert\(1\)&gt;/);assert.doesNotMatch(html,/<img src=x/);
+});
+
+test('trends payee filter and grouping use one display label and sum spelling variants across periods',()=>{
+ const state=demoState();for(const [date,amount,payee] of [['2026-12-28',1000,'Demo Mart'],['2026-12-28',1500,'demo mart'],['2026-11-28',500,'DEMO MART'],['2026-12-28',200,'Demo Mart West']])addTransaction(state,{date,type:'expense',accountId:'bank',currency:'USD',amount,categoryId:'groceries',payee});
+ const root=screen(), handlers={};root.querySelectorAll=selector=>selector==='[data-filter]'?[{addEventListener(type,fn){handlers.change=fn},dataset:{filter:'group'},value:'payee'}]:[];
+ const ctx={state,date:'2026-12-28',privacy:false,onChange(){},navigate(){},openEntry(){}};
+ renderView('trends',root,ctx);assert.equal((root.innerHTML.match(/value="demo mart"/g)||[]).length,1);assert.match(root.innerHTML,/value="demo mart west"/);
+ handlers.change({}); assert.match(root.innerHTML,/<strong>Demo Mart<\/strong><strong>\$25<\/strong>/);assert.doesNotMatch(root.innerHTML,/<strong>demo mart<\/strong>/);
+ root.querySelectorAll=selector=>selector==='[data-filter]'?[{addEventListener(type,fn){handlers.change=fn},dataset:{filter:'payee'},value:'demo mart'}]:[];renderView('trends',root,ctx);handlers.change({});assert.match(root.innerHTML,/v-value">\$25<\/strong>/);assert.match(root.innerHTML,/Prior: \$5/);
 });

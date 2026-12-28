@@ -168,7 +168,10 @@ export function occurrences(s,start,end,asOf=stateDate(s)){
   for(const t of s.transactions)if(t.occurrence&&inRange(t.occurrence.dueDate,start,end))map.set(t.occurrenceId,copy(t.occurrence));
   return [...map.values()].sort((a,b)=>a.dueDate.localeCompare(b.dueDate)||a.name.localeCompare(b.name)).map(o=>occurrenceStatus(s,o,asOf));
 }
-function addPayee(s,entry){if(entry.payee&&!s.payees.some(p=>typeof p==='string'&&p.toLowerCase()===entry.payee.toLowerCase()))s.payees.push(entry.payee);}
+// Preserve written payee labels, but use one consistent case-insensitive comparison key.
+export const payeeKey = value => text(value).normalize('NFC').toLowerCase();
+export function uniquePayees(names){const seen=new Set(), result=[];for(const value of names){const label=text(value),key=payeeKey(label);if(key&&!seen.has(key)){seen.add(key);result.push(label);}}return result;}
+function addPayee(s,entry){if(entry.payee&&!s.payees.some(p=>payeeKey(p)===payeeKey(entry.payee)))s.payees.push(entry.payee);}
 export function addTransaction(s,input){
   const e=normaliseEntry(s,input);
   ensure(!s.transactions.some(t=>t.id===e.id),'Transaction ID already exists.');
@@ -229,7 +232,7 @@ function fixed(s,t){return !!t.occurrenceId||!!t.fixed||(t.type==='refund'&&!!t.
 function between(s,start,end){return s.transactions.filter(t=>inRange(t.date,start,end));}
 export function spendingReport(s,{start,end,categoryId,accountId,payee,subcategory,flexibleOnly=false}={}){
   const date=stateDate(s),cycle=cycleFor(date,s.settings.payday);start??=cycle.start;end??=date;dateObj(start);dateObj(end);ensure(start<=end,'Invalid report date range.');
-  const transactions=between(s,start,end).filter(t=>(!categoryId||t.categoryId===categoryId)&&(!accountId||t.accountId===accountId||t.toAccountId===accountId)&&(!payee||t.payee===payee)&&(!subcategory||t.subcategory===subcategory)&&(!flexibleOnly||!fixed(s,t))).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt?.localeCompare(a.createdAt??'')||0);
+  const transactions=between(s,start,end).filter(t=>(!categoryId||t.categoryId===categoryId)&&(!accountId||t.accountId===accountId||t.toAccountId===accountId)&&(!payee||payeeKey(t.payee)===payeeKey(payee))&&(!subcategory||t.subcategory===subcategory)&&(!flexibleOnly||!fixed(s,t))).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt?.localeCompare(a.createdAt??'')||0);
   const income=sum(transactions.filter(t=>t.type==='income').map(postedUSD));
   const expenses=sum(transactions.map(spending));
   const flexibleSpent=sum(transactions.filter(t=>!fixed(s,t)).map(spending));

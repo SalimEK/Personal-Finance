@@ -133,3 +133,10 @@ test('prior-cycle unpaid bills stay reserved until late payment; early payment s
  assert.equal(C.occurrences(s,'2027-01-26','2027-01-26')[0].paidDate,'2026-12-29');assert.equal(s.transactions.filter(t=>t.occurrenceId).length,2);
  assert.equal(C.validateState(s),true);
 });
+
+test('merchant reports unify casing and preserve original written labels and branch distinctions',()=>{
+ const s=setup();tx(s,{amount:1000,payee:'Demo Mart'});tx(s,{amount:1500,payee:'demo mart'});tx(s,{amount:200,payee:'Demo Mart West'});
+ assert.equal(C.spendingReport(s,{payee:'DEMO MART'}).expenses,2500);assert.equal(C.spendingReport(s,{payee:'Demo Mart West'}).expenses,200);assert.equal(C.spendingReport(s).expenses,2700);
+ assert.deepEqual(s.payees,['Demo Mart','Demo Mart West']);assert.deepEqual(s.transactions.map(t=>t.payee),['Demo Mart','demo mart','Demo Mart West']);
+ const restored=structuredClone(s);C.validateState(restored);assert.equal(C.spendingReport(restored,{payee:'demo mart'}).expenses,2500);
+});

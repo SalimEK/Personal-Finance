@@ -69,3 +69,9 @@ test('central custom list edits preserve IDs and financial history',()=>{
  deleteSubcategory(s,id,'Maintenance');assert.equal(s.transactions[0].subcategory,undefined);assert.equal(s.transactions.length,1);
  deleteCategory(s,id);assert.equal(s.categories.find(c=>c.id===id).archived,true);assert.equal(C.validateState(s),true);
 });
+
+test('renaming one payee updates matching casing variants only; removing suggestions retains history',()=>{
+ const s=C.demoState();for(const [amount,payee] of [[1000,'Demo Mart'],[1500,'demo mart'],[200,'Demo Mart West']])C.addTransaction(s,{date:'2026-12-28',type:'expense',accountId:'bank',currency:'USD',amount,categoryId:'groceries',payee});
+ renamePayee(s,'Demo Mart','New Mart');assert.equal(C.spendingReport(s,{payee:'new mart'}).expenses,2500);assert.equal(C.spendingReport(s,{payee:'Demo Mart West'}).expenses,200);assert.equal(C.spendingReport(s,{payee:'Demo Mart'}).expenses,0);
+ deletePayee(s,'NEW MART');assert.equal(C.spendingReport(s,{payee:'New Mart'}).expenses,2500);assert.ok(!s.payees.includes('New Mart'));
+});

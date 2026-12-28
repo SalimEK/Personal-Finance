@@ -125,7 +125,7 @@ export function previewCSV(text,state,validate=Core.validateState){
    if(draft.transactions.length===before)throw Error('A different payment already settles this bill occurrence.');
   }
   ids.set(t.id,t);added++;
-  if(t.payee&&!draft.payees.some(p=>caseSame(p,t.payee)))draft.payees.push(t.payee);
+  if(t.payee&&!draft.payees.some(p=>Core.payeeKey(p)===Core.payeeKey(t.payee)))draft.payees.push(t.payee);
  }
  if(validate(draft)!==true)throw Error('Invalid imported transactions.');
  return {state:draft,added,duplicates};
@@ -145,9 +145,9 @@ export function deleteCategory(state,id,presetIds=Core.createState().categories.
 export function addSubcategory(state,id,name){name=str(name,'Subcategory');let c=state.categories.find(x=>x.id===id);if(!c)throw Error('Category not found.');if(c.subcategories.some(x=>caseSame(x,name)))throw Error('Subcategory already exists.');c.subcategories.push(name);return state}
 export function renameSubcategory(state,id,old,name){name=str(name,'Subcategory');let c=state.categories.find(x=>x.id===id);if(!c?.subcategories.includes(old))throw Error('Subcategory not found.');if(c.subcategories.some(x=>x!==old&&caseSame(x,name)))throw Error('Subcategory already exists.');c.subcategories=c.subcategories.map(x=>x===old?name:x);for(let r of [...state.transactions,...state.bills,...Object.values(state.occurrenceSnapshots??{}),...state.transactions.map(t=>t.occurrence).filter(Boolean)])if(r.categoryId===id&&r.subcategory===old)r.subcategory=name;return state}
 export function deleteSubcategory(state,id,name){let c=state.categories.find(x=>x.id===id);if(!c?.subcategories.includes(name))throw Error('Subcategory not found.');if(Core.createState().categories.find(x=>x.id===id)?.subcategories?.includes(name))throw Error('Preset subcategories cannot be deleted.');for(let r of [...state.transactions,...state.bills,...Object.values(state.occurrenceSnapshots??{}),...state.transactions.map(t=>t.occurrence).filter(Boolean)])if(r.categoryId===id&&r.subcategory===name)delete r.subcategory;c.subcategories=c.subcategories.filter(x=>x!==name);return state}
-export function addPayee(state,name){name=str(name,'Payee');if(state.payees.some(x=>caseSame(x,name)))throw Error('Payee already exists.');state.payees.push(name);return state}
-export function renamePayee(state,old,name){name=str(name,'Payee');if(!state.payees.includes(old))throw Error('Payee not found.');if(state.payees.some(x=>x!==old&&caseSame(x,name)))throw Error('Payee already exists.');state.payees=state.payees.map(x=>x===old?name:x);for(let r of [...state.transactions,...state.bills,...Object.values(state.occurrenceSnapshots??{}),...state.transactions.map(t=>t.occurrence).filter(Boolean)])if(r.payee===old)r.payee=name;return state}
-export function deletePayee(state,name){state.payees=state.payees.filter(x=>x!==name);return state}
+export function addPayee(state,name){name=str(name,'Payee');if(state.payees.some(x=>Core.payeeKey(x)===Core.payeeKey(name)))throw Error('Payee already exists.');state.payees.push(name);return state}
+export function renamePayee(state,old,name){name=str(name,'Payee');const key=Core.payeeKey(old);if(!state.payees.some(x=>Core.payeeKey(x)===key))throw Error('Payee not found.');if(state.payees.some(x=>Core.payeeKey(x)!==key&&Core.payeeKey(x)===Core.payeeKey(name)))throw Error('Payee already exists.');state.payees=Core.uniquePayees(state.payees.map(x=>Core.payeeKey(x)===key?name:x));for(let r of [...state.transactions,...state.bills,...Object.values(state.occurrenceSnapshots??{}),...state.transactions.map(t=>t.occurrence).filter(Boolean)])if(Core.payeeKey(r.payee)===key)r.payee=name;return state}
+export function deletePayee(state,name){state.payees=state.payees.filter(x=>Core.payeeKey(x)!==Core.payeeKey(name));return state}
 
 const LEGAL=[
  ['Ownership and license','Personal Finance is proprietary software. Copyright © 2026 Salim El Khoury. All rights reserved. A limited, revocable, non-exclusive, non-transferable license is granted for personal, non-commercial use. You retain ownership of your financial records. No right is granted to reproduce, redistribute, sell, sublicense, rebrand or commercially exploit this application. Restrictions on reverse engineering and unauthorized training of AI systems apply to the extent permitted by applicable law and do not override mandatory legal rights.'],
@@ -226,7 +226,7 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
   }
   let payees=el('details','pf-setting-details');payees.dataset.detail='payees';payees.append(el('summary',null,'Payees'));let body=el('div','pf-setting-detail-body');payees.append(body);lists.append(payees);
   let pNew=field('New payee');body.append(pNew.wrap,btn('Add payee',()=>edit(s=>addPayee(s,pNew.inp.value))));
-  for(let payee of state.payees){let p=field('Payee','text',payee),confirm=el('div','pf-setting-confirm');body.append(node(el('div','pf-setting-list-row'),p.wrap,node(el('div','pf-setting-actions'),btn('Rename',()=>edit(s=>renamePayee(s,payee,p.inp.value))),btn('Remove',()=>confirmLine(confirm,'Remove this payee from suggestions? Historical transactions keep their original payee.',()=>{store.update(s=>deletePayee(s,payee));refresh('Payee removed from suggestions.')},notify),'danger')),confirm))}
+  for(let payee of Core.uniquePayees(state.payees)){let p=field('Payee','text',payee),confirm=el('div','pf-setting-confirm');body.append(node(el('div','pf-setting-list-row'),p.wrap,node(el('div','pf-setting-actions'),btn('Rename',()=>edit(s=>renamePayee(s,payee,p.inp.value))),btn('Remove',()=>confirmLine(confirm,'Remove this payee from suggestions? Historical transactions keep their original payee.',()=>{store.update(s=>deletePayee(s,payee));refresh('Payee removed from suggestions.')},notify),'danger')),confirm))}
  }
 
  let backup=card(host,'Backup & restore','Export a JSON backup, then open it in Files to verify that it was saved. Keep it in a private folder such as iCloud Drive. Backups are not encrypted. The app cannot verify an external copy for you.');
