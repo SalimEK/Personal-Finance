@@ -35,3 +35,71 @@ body{background-attachment:scroll}
 .week{min-height:60px;padding:4px 0}
 .bill-ticket{padding:7px 19px}
 @media(max-width:390px){.summary-pill{padding:7px 14px}.category-item{padding:5px 3px}.bill-ticket{padding:7px 15px}}
+
+/* Phone dashboard: fit the full eight-account design rather than scaling
+   each card to screen width. Keep the navigation in the Home document flow
+   so even enlarged text and short screens can scroll without obstruction. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media(max-width:600px){
+ body[data-page="home"]{display:flex;flex-direction:column;min-height:100dvh;--home-top:env(safe-area-inset-top);--home-bottom:env(safe-area-inset-bottom)}
+ body[data-page="home"] #app{width:100%;flex:1 0 auto;min-height:0;padding:calc(max(5px,var(--home-top)) + 3px) 14px 0}
+ body[data-page="home"] #nav{position:relative;bottom:auto;left:auto;transform:none;width:calc(100% - 28px);min-height:54px;margin:6px auto calc(max(5px,var(--home-bottom)) + 1px);border-radius:23px;padding:1px 0;flex-shrink:0}
+ body[data-page="home"] #nav button{gap:2px;font-size:10px;min-height:49px}
+ body[data-page="home"] #nav .icon{width:19px;height:19px}
+ body[data-page="home"] #nav .add-icon{width:34px;height:34px;padding:7px}
+ body[data-page="home"] .home-header{min-height:41px;margin-bottom:6px}
+ body[data-page="home"] .wordmark{font-size:27px;line-height:1.03}
+ body[data-page="home"] .subtitle{font-size:10px;line-height:1.15;margin-top:2px}
+ body[data-page="home"] .gear-button{min-height:40px;padding:0}
+ body[data-page="home"] .gear-button svg{width:30px;height:30px}
+ body[data-page="home"] .demo-text{font-size:8px}
+ body[data-page="home"] .cycle-card{min-height:34px;margin-bottom:6px;padding:4px 10px;border-radius:13px}
+ body[data-page="home"] .cycle-card strong{font-size:13px}
+ body[data-page="home"] .cycle-card .muted{font-size:9px}
+ body[data-page="home"] .payday-chip{font-size:10px;padding:5px 9px}
+ body[data-page="home"] .overview{min-height:0;gap:9px}
+ body[data-page="home"] .hero{padding:9px 11px;gap:4px;border-radius:18px}
+ body[data-page="home"] .hero h2{font-size:10px}
+ body[data-page="home"] .large-amount{font-size:32px;margin:0;line-height:1.07}
+ body[data-page="home"] .hero-caption{font-size:10px}
+ body[data-page="home"] .hero-bottom{font-size:10px;line-height:1.2}
+ body[data-page="home"] .hero-bottom small{font-size:9px}
+ body[data-page="home"] .hero-ring{width:30px;height:30px}
+ body[data-page="home"] .summary{grid-template-rows:repeat(3,minmax(37px,1fr));gap:5px}
+ body[data-page="home"] .summary-pill{padding:4px 13px;gap:1px}
+ body[data-page="home"] .summary-pill label{font-size:10px}
+ body[data-page="home"] .summary-value strong{font-size:16px}
+ body[data-page="home"] .summary-value small{font-size:8px}
+ body[data-page="home"] .home-section{margin-top:6px;padding-top:4px}
+ body[data-page="home"] .section-title{margin:0 2px 3px;min-height:20px}
+ body[data-page="home"] .section-title h2{font-size:14px}
+ body[data-page="home"] .link-button{min-height:20px;font-size:10px;padding:2px 0}
+ body[data-page="home"] .account-grid{gap:4px 8px}
+ body[data-page="home"] .account-coin{max-width:clamp(58px,7.4dvh,71px);gap:2px;padding:3px;border-width:1.5px}
+ body[data-page="home"] .account-coin .icon{width:14px;height:14px;margin:0}
+ body[data-page="home"] .coin-name{font-size:9px;line-height:1.12}
+ body[data-page="home"] .coin-balance{font-size:12px;line-height:1.15}
+ body[data-page="home"] .white-block{border-radius:15px;padding:2px 3px}
+ body[data-page="home"] .category-item{min-height:49px;padding:4px 5px;gap:1px}
+ body[data-page="home"] .category-line{gap:3px}
+ body[data-page="home"] .category-ring{width:19px;height:19px}
+ body[data-page="home"] .category-ring>.icon{width:14px;height:14px;padding:2px}
+ body[data-page="home"] .category-name{font-size:10px}
+ body[data-page="home"] .category-money{font-size:10px;margin-left:22px;line-height:1.2}
+ body[data-page="home"] .category-prior{font-size:8.5px;padding-top:1px;line-height:1.2}
+ body[data-page="home"] .bill-grid{gap:4px 9px}
+ body[data-page="home"] .bill-ticket{min-height:43px;padding:5px 13px;row-gap:2px}
+ body[data-page="home"] .bill-ticket:after{top:8px;bottom:8px}
+ body[data-page="home"] .bill-name{font-size:10px}
+ body[data-page="home"] .bill-value{font-size:13px}
+ body[data-page="home"] .bill-date{font-size:9px}
+ body[data-page="home"] .bill-status{font-size:8px}
+ body[data-page="home"] .week{min-height:0;padding:3px 0}
+ body[data-page="home"] .week-cell{aspect-ratio:auto;min-height:44px;max-width:45px;width:100%;justify-self:center;gap:0}
+ body[data-page="home"] .week-cell .dow{font-size:8px}
+ body[data-page="home"] .week-cell strong{font-size:12px}
+ body[data-page="home"] .week-value{font-size:9px}
+ body[data-page="home"] .week-bill{font-size:8px}
+ body[data-page="home"] .legend{padding:3px 0 0;font-size:9px;line-height:1.15}
+ body[data-page="home"] .empty-card{padding:9px 12px;border-radius:15px;font-size:12px}
+}

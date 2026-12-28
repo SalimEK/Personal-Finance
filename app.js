@@ -2,7 +2,7 @@ import {createState,demoState,validateState,today,derive,occurrences,formatMoney
 import {createStore,renderSettings} from './settings.js';
 import {renderView} from './views.js';
 import {renderEntry,renderAccounts} from './entry.js';
-const VERSION='1.0.0';
+const VERSION='1.0.1';
 const app=document.querySelector('#app'), nav=document.querySelector('#nav'), toastEl=document.querySelector('#toast');
 let store;
 try{store=createStore({storage:localStorage,makeEmpty:createState,makeDemo:demoState,validate:validateState});}
@@ -65,7 +65,6 @@ function renderHome(ctx){
  let html='<header class="home-header"><div><h1 class="wordmark">Your money.</h1><p class="subtitle">Personal finance</p></div><button type="button" class="gear-button" data-route="settings" aria-label="Settings">'+(state.demo?'<span class="demo-text">DEMO</span>':'')+gear()+'</button></header>';
  html+='<button class="cycle-card" style="width:100%;text-align:left" data-route="budget"><span><strong>'+dateShort(cycle.start,'day')+' – '+dateShort(cycle.end,'day')+'</strong><span class="muted">Current pay cycle</span></span><span class="payday-chip">'+cycle.daysRemaining+' days to payday</span></button>';
  html+='<section class="overview"><div class="hero"><h2>AVAILABLE TO SPEND</h2><div><div class="large-amount">'+money(d.available)+'</div><div class="hero-caption">After bills &amp; savings</div></div><div class="hero-bottom"><div>'+(privacy?'••••':percent+'%')+' flexible budget<small>remaining</small></div><svg class="hero-ring" viewBox="0 0 48 48" aria-label="'+(privacy?'Budget progress hidden':percent+' percent remaining')+'"><circle cx="24" cy="24" r="19" fill="none" stroke="#d2e1f0" stroke-width="5"/><circle cx="24" cy="24" r="19" fill="none" stroke="#426590" stroke-width="5" pathLength="100" stroke-dasharray="'+percent+' 100"/></svg></div></div><div class="summary">'+summary('Income received',money(income),'#d9efe3','#35835b')+summary('Expenses paid',money(d.expenses),'#fae8ef','#bf5f85','Prior '+money(priorExpenses))+summary('Fixed bills left',money(d.remainingBills),'#fbf2d7','#ad8c3f')+'</div></section>';
- if(!state.accounts.some(a=>!a.archived&&a.active!==false))html+='<div class="empty-card" style="margin-top:12px"><h2>Set up your finances</h2><p>Add your real accounts and income plan. Nothing is recorded until you enter it. You can explore a separate sample dataset in Settings.</p><div class="actions"><button class="primary" data-route="accounts">Add account</button><button class="secondary" data-route="settings">Settings / Demo</button></div></div>';
  const accounts=d.accounts.filter(a=>!a.archived&&a.active!==false).slice(0,8);
  const accountHtml=accounts.map((a,i)=>{const [bg,fg]=color(a.color,i);return '<button class="account-coin rim" style="'+style(bg,fg)+'" data-account="'+esc(a.id)+'" title="'+esc(a.name)+'">'+icon(a.icon||['bank','card','wallet','wallet','diamond','bank','diamond','wallet'][i])+'<span class="coin-name">'+esc(a.name)+'</span><strong class="coin-balance">'+money(a.balance,a.currency)+'</strong></button>'}).join('');
  html+=section('Accounts','All accounts','accounts',accountHtml?'<div class="account-grid">'+accountHtml+'</div>':'<div class="empty-card">No accounts yet. <button class="link-button" data-route="accounts">Add an account →</button></div>');
@@ -85,6 +84,7 @@ function renderMore(ctx){
 }
 function render(preserve=false){
  const top=window.scrollY;
+ document.body.dataset.page=route.name;
  try{
   app.className='';if(route.name==='settings'){renderSettings(app,{store,version:VERSION,onChange:()=>{},onNavigate:navigate});renderNav();if(preserve)requestAnimationFrame(()=>window.scrollTo(0,top));return}const ctx=stateContext();if(route.name==='home')renderHome(ctx);
   else if(route.name==='more')renderMore(ctx);
