@@ -1,0 +1,104 @@
+import {createState,demoState,validateState,today,derive,occurrences,formatMoney,usdMinor} from './core.js';
+import {createStore,renderSettings} from './settings.js';
+import {renderView} from './views.js';
+import {renderEntry,renderAccounts} from './entry.js';
+const VERSION='1.0.0';
+const app=document.querySelector('#app'), nav=document.querySelector('#nav'), toastEl=document.querySelector('#toast');
+let store;
+try{store=createStore({storage:localStorage,makeEmpty:createState,makeDemo:demoState,validate:validateState});}
+catch(error){app.textContent='Your saved record could not be opened. It has not been erased. Please reload or recover via your device backup.';throw error;}
+const routes=new Set(['home','activity','budget','more','accounts','settings','bills','trends','entry']);
+let route={name:'home'},entryReturn={name:'home'},toastTimer,scrollToRestore=null;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const glyphs={
+ restaurant:'<rect x="2" y="6" width="20" height="12" rx="5"/><path d="M9 12h6"/>',
+ health:'<path d="m12 2 10 10-10 10L2 12z"/>',
+ personal:'<rect x="2" y="6" width="20" height="12" rx="5"/><path d="M9 12h6"/>',
+ home:'<path d="M2 10 12 2l10 8M5 9v12h14V9M10 21v-7h4v7"/>',
+ calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M7 2v6M17 2v6M7 14h4m4 0h2m-10 4h3"/>',
+ plus:'<path d="M12 3v18M3 12h18"/>',
+ budget:'<circle cx="12" cy="12" r="10"/><path d="M12 2v10l8 6M12 12l-8 6"/>',
+ more:'<circle cx="4" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="20" cy="12" r="1"/>',
+ bank:'<path d="m2 7 10-6 10 6H2zm1 14h18M5 9v9m7-9v9m7-9v9"/>',
+ wallet:'<rect x="2" y="5" width="20" height="15" rx="2"/><path d="M2 9h20m-7 6h7"/>',
+ card:'<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 9h20m-8 6h5"/>',
+ diamond:'<path d="m12 2 10 10-10 10L2 12z"/>',
+ food:'<path d="M6 2v10m-4-10v6c0 4 8 4 8 0V2M6 12v10M18 2v20M18 2c-5 4-5 9 0 10"/>',
+ fuel:'<rect x="2" y="2" width="11" height="20" rx="1"/><path d="M5 5h5v5H5zm8 6 4 3v5c0 2 4 2 4 0v-7l-3-4"/>',
+ settings:'<path d="m9 2-1 3-3 1-3 0-1 4 3 2v3l-2 2 2 4 3-1 3 1 1 3h4l1-3 3-1 3 0 1-4-3-2v-3l2-2-2-4-3 1-3-1-1-3z"/><circle cx="12" cy="12" r="3"/>',
+ chart:'<path d="M3 21V3M3 21h18M7 17v-4m5 4V7m5 10V4"/>',
+ arrow:'<path d="M2 12h19m-7-7 7 7-7 7"/>',
+ check:'<path d="m3 12 6 6L21 6"/>'
+};
+function icon(name){return '<span class="icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(glyphs[name]||glyphs.wallet)+'</svg></span>'}
+function gear(){return '<svg aria-hidden="true" viewBox="0 0 48 48"><defs><linearGradient id="metal" x1="0" y1="0" x2=".24" y2="1"><stop stop-color="#f8fbff"/><stop offset=".38" stop-color="#e1ecf5"/><stop offset=".68" stop-color="#adc2d9"/><stop offset="1" stop-color="#dbe7f3"/></linearGradient></defs><path fill="url(#metal)" stroke="#647f9d" stroke-width="1.5" stroke-linejoin="round" d="M20 3h8l2 6 5 2 6-2 5 6-4 5v6l4 5-5 7-6-2-5 2-2 7h-8l-2-7-5-2-6 2-5-7 4-5v-6l-4-5 5-6 6 2 5-2z"/><circle cx="24" cy="24" r="7" fill="#cbdff8" stroke="#647f9d" stroke-width="1.5"/></svg>'}
+const colors=[['#bdd7f6','#3274b3'],['#e6dcf9','#7950ae'],['#f8e2d1','#b7723b'],['#d9efe3','#35835b'],['#f8dce9','#b34f7e'],['#f7edbe','#977b2e'],['#d4eff1','#378a95'],['#e5def5','#8667ab']];
+const colorMap={blue:0,purple:1,peach:2,green:3,pink:4,gold:5,teal:6,lilac:7};
+const color=(v,i)=>colors.find(c=>c[1].toLowerCase()===String(v).toLowerCase())||colors[colorMap[v]??i%colors.length];
+const style=(bg,fg)=>'--fill:'+bg+';--pigment:'+fg;
+const fmt=(v,c='USD',priv=false)=>priv?'••••':formatMoney(Number.isSafeInteger(v)?v:0,c);
+const dateParts=d=>{const [y,m,n]=String(d).split('-').map(Number);return new Date(y,m-1,n,12)};
+const dateString=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const datePlus=(d,k)=>{const x=dateParts(d);x.setDate(x.getDate()+k);return dateString(x)};
+const dateShort=(d,order='month')=>dateParts(d).toLocaleDateString('en-GB',{month:'short',day:'numeric'}).replace(/^([0-9]+) ([A-Za-z]+)$/,order==='month'?'$2 $1':'$1 $2');
+function announce(message){clearTimeout(toastTimer);toastEl.textContent=message;toastEl.hidden=false;toastTimer=setTimeout(()=>toastEl.hidden=true,3500)}
+function save(nextState){store.save(nextState);render(true)}
+function dateFor(state){return state.demo&&state.settings?.demoDate?state.settings.demoDate:today()}
+function navigate(name,params={},replace=false){
+ if(!routes.has(name))name='home';
+ if(name==='entry'){openEntry(params);return;}
+ route={name,...params};if(replace)history.replaceState(route,'',location.pathname+location.search+'#'+name);else history.pushState(route,'',location.pathname+location.search+'#'+name);render();window.scrollTo(0,0)
+}
+function openEntry(options={}){
+ if(route.name!=='entry')entryReturn={...route};route={name:'entry',options};history.pushState(route,'',location.pathname+location.search+'#entry');render();window.scrollTo(0,0)
+}
+function closeEntry(){navigate(entryReturn.name,entryReturn,true)}
+function stateContext(){const state=store.getState();return {state,date:dateFor(state),privacy:store.getPreferences().privacy==='private',reminderLeadDays:store.getPreferences().reminderLeadDays??3,onChange:save,navigate,openEntry,closeEntry,announce}}
+function renderNav(){nav.hidden=route.name==='entry';nav.style.display=route.name==='entry'?'none':'';let n=route.name;if(['accounts','settings','bills','trends'].includes(n))n='more';nav.innerHTML=[['home','Home','home'],['activity','Activity','calendar'],['entry','Add','plus'],['budget','Budget','budget'],['more','More','more']].map(([key,label,ico])=>'<button type="button" data-route="'+key+'" class="'+(n===key?'active':'')+'" '+(n===key?'aria-current="page"':'')+'>'+(key==='entry'?'<span class="add-icon">'+icon(ico)+'</span>':icon(ico))+'<span>'+label+'</span></button>').join('');nav.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>b.dataset.route==='entry'?openEntry():navigate(b.dataset.route)))}
+function section(title,link,name,body){return '<section class="home-section"><div class="section-title"><h2>'+title+'</h2><button class="link-button" data-route="'+name+'">'+link+' →</button></div>'+body+'</section>'}
+function summary(label,value,bg,fg,prior){return '<div class="summary-pill rim" style="'+style(bg,fg)+'"><label>'+label+'</label><div class="summary-value">'+(prior?'<small>'+prior+'</small>':'')+'<strong>'+value+'</strong></div></div>'}
+function svgTicket(bg,fg){const rimColor='#'+[1,3,5].map(k=>Math.round(parseInt(fg.slice(k,k+2),16)*.3+255*.7).toString(16).padStart(2,'0')).join('');const path='M12 1 H177 Q188 1 188 12 V21 A9.5 9.5 0 0 0 188 40 V49 Q188 60 177 60 H12 Q1 60 1 49 V40 A9.5 9.5 0 0 0 1 21 V12 Q1 1 12 1Z';return '<svg class="ticket-shape" viewBox="0 0 189 61" preserveAspectRatio="none" aria-hidden="true"><path d="'+path+'" fill="'+bg+'" stroke="'+rimColor+'" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M12 3 H177 Q186 3 186 12 V19.3 A11.5 11.5 0 0 0 186 41.7 V49 Q186 58 177 58 H12 Q3 58 3 49 V41.7 A11.5 11.5 0 0 0 3 19.3 V12 Q3 3 12 3Z" fill="none" stroke="#fcfdff" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>'}
+function renderHome(ctx){
+ const {state,date,privacy}=ctx;const d=derive(state,date);const money=(x,c)=>fmt(x,c||'USD',privacy);
+ const cycle=d.cycle,percent=!privacy&&d.flexibleBudget>0?Math.max(0,Math.min(100,Math.round(d.flexibleRemaining/d.flexibleBudget*100))):0;
+ const income=d.income,priorExpenses=d.priorExpenses;
+ let html='<header class="home-header"><div><h1 class="wordmark">Your money.</h1><p class="subtitle">Personal finance</p></div><button type="button" class="gear-button" data-route="settings" aria-label="Settings">'+(state.demo?'<span class="demo-text">DEMO</span>':'')+gear()+'</button></header>';
+ html+='<button class="cycle-card" style="width:100%;text-align:left" data-route="budget"><span><strong>'+dateShort(cycle.start,'day')+' – '+dateShort(cycle.end,'day')+'</strong><span class="muted">Current pay cycle</span></span><span class="payday-chip">'+cycle.daysRemaining+' days to payday</span></button>';
+ html+='<section class="overview"><div class="hero"><h2>AVAILABLE TO SPEND</h2><div><div class="large-amount">'+money(d.available)+'</div><div class="hero-caption">After bills &amp; savings</div></div><div class="hero-bottom"><div>'+(privacy?'••••':percent+'%')+' flexible budget<small>remaining</small></div><svg class="hero-ring" viewBox="0 0 48 48" aria-label="'+(privacy?'Budget progress hidden':percent+' percent remaining')+'"><circle cx="24" cy="24" r="19" fill="none" stroke="#d2e1f0" stroke-width="5"/><circle cx="24" cy="24" r="19" fill="none" stroke="#426590" stroke-width="5" pathLength="100" stroke-dasharray="'+percent+' 100"/></svg></div></div><div class="summary">'+summary('Income received',money(income),'#d9efe3','#35835b')+summary('Expenses paid',money(d.expenses),'#fae8ef','#bf5f85','Prior '+money(priorExpenses))+summary('Fixed bills left',money(d.remainingBills),'#fbf2d7','#ad8c3f')+'</div></section>';
+ if(!state.accounts.some(a=>!a.archived&&a.active!==false))html+='<div class="empty-card" style="margin-top:12px"><h2>Set up your finances</h2><p>Add your real accounts and income plan. Nothing is recorded until you enter it. You can explore a separate sample dataset in Settings.</p><div class="actions"><button class="primary" data-route="accounts">Add account</button><button class="secondary" data-route="settings">Settings / Demo</button></div></div>';
+ const accounts=d.accounts.filter(a=>!a.archived&&a.active!==false).slice(0,8);
+ const accountHtml=accounts.map((a,i)=>{const [bg,fg]=color(a.color,i);return '<button class="account-coin rim" style="'+style(bg,fg)+'" data-account="'+esc(a.id)+'" title="'+esc(a.name)+'">'+icon(a.icon||['bank','card','wallet','wallet','diamond','bank','diamond','wallet'][i])+'<span class="coin-name">'+esc(a.name)+'</span><strong class="coin-balance">'+money(a.balance,a.currency)+'</strong></button>'}).join('');
+ html+=section('Accounts','All accounts','accounts',accountHtml?'<div class="account-grid">'+accountHtml+'</div>':'<div class="empty-card">No accounts yet. <button class="link-button" data-route="accounts">Add an account →</button></div>');
+ const categories=d.categories.filter(c=>!c.archived&&c.active!==false).slice(0,6);
+ const categoryHtml=categories.map((c,i)=>{const [bg,fg]=color(c.color,i);const progress=!privacy&&c.limit>0?Math.min(100,Math.max(0,c.spent/c.limit*100)):0;return '<button type="button" class="category-item" data-route="budget" style="'+style(bg,fg)+';--progress:'+progress+'%"><span class="category-line"><span class="category-ring">'+icon(c.icon||['food','card','fuel','home','diamond','wallet'][i])+'</span><span class="category-name">'+esc(c.name)+'</span></span><strong class="category-money">'+money(c.spent)+' / '+(c.limit?money(c.limit):'—')+'</strong><span class="category-prior">Prior '+money(c.prior)+' · same day</span></button>'}).join('');
+ html+=section('Spending categories','All categories','budget','<div class="white-block category-grid">'+categoryHtml+'</div>');
+ const sorted=[...d.bills].sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,4);
+ const billHtml=sorted.map((b,i)=>{const [bg,fg]=b.status==='paid'?['#d9eddd','#387f56']:b.status==='overdue'||b.status==='failed'?['#f7dfe8','#b35a80']:b.mode==='auto'?['#c3daf8','#3977b4']:i%2===1&&i!==3?['#f8efc7','#9d7c2a']:['#f7dfe8','#b35a80'];const label=b.status==='paid'?'Paid':b.status==='skipped'?'Skipped':b.status==='failed'?'Failed · review':b.status==='overdue'?'Overdue · pay':b.status==='pending'?'Verify charge':b.mode==='auto'?'Auto scheduled':'Mark paid';return '<button type="button" class="bill-ticket" style="'+style(bg,fg)+'" data-occurrence="'+esc(b.id)+'" data-txn="'+esc(b.transactionId||'')+'" data-status="'+esc(b.status)+'">'+svgTicket(bg,fg)+'<span class="bill-name">'+esc(b.name)+'</span><strong class="bill-value">'+money(b.amount,b.currency)+'</strong><span class="bill-date">'+dateShort(b.dueDate)+'</span><span class="bill-status">'+label+'</span></button>'}).join('');
+ html+=section('Bills this cycle','All bills','bills',billHtml?'<div class="bill-grid">'+billHtml+'</div>':'<div class="empty-card">No bills scheduled. <button class="link-button" data-route="bills">Add a recurring bill →</button></div>');
+ const first=datePlus(date,-dateParts(date).getDay()),last=datePlus(first,6);const weekBills=occurrences(state,first,last,date);
+ const week=Array.from({length:7},(_,i)=>{const day=datePlus(first,i);const postings=state.transactions.filter(t=>t.date===day&&['expense','refund'].includes(t.type));const regular=postings.filter(t=>!t.occurrenceId).reduce((sum,t)=>sum+(t.type==='refund'?-1:1)*usdMinor(t),0);const paid=postings.filter(t=>t.occurrenceId).reduce((sum,t)=>sum+usdMinor(t),0);const due=weekBills.filter(b=>b.dueDate===day&&!['paid','skipped'].includes(b.status));const outstanding=due.reduce((sum,b)=>sum+b.usdMinor,0);let billAmt=paid||outstanding;let cls=due.some(b=>['overdue','failed'].includes(b.status))?'bill-overdue':'bill-upcoming';let dtext=regular?'<span class="week-value">'+money(regular)+'</span>':(!billAmt?'<span class="week-value">—</span>':'');if(paid)dtext+='<span class="week-bill bill-paid">'+money(paid)+'*</span>';if(outstanding)dtext+='<span class="week-bill '+cls+'">'+money(outstanding)+'*</span>';return '<button class="week-cell'+(day===date?' selected':'')+'" type="button" data-day="'+day+'" aria-label="'+esc(day)+(regular?', spending '+money(regular):'')+(billAmt?', '+(paid?'paid bill':'scheduled bill')+' '+money(billAmt):'')+'"><span class="dow">'+['S','M','T','W','T','F','S'][i]+'</span><strong>'+dateParts(day).getDate()+'</strong>'+dtext+'</button>'}).join('');
+ html+=section('Activity calendar','Full calendar','activity','<div class="white-block week">'+week+'</div><div class="legend" aria-label="Bill status legend"><span class="bill-paid">* Paid</span><span class="bill-overdue">* Overdue</span><span class="bill-upcoming">* Upcoming</span></div>');
+ app.innerHTML=html;app.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.route)));app.querySelectorAll('[data-account]').forEach(b=>b.addEventListener('click',()=>navigate('accounts',{accountId:b.dataset.account})));app.querySelectorAll('[data-occurrence]').forEach(b=>b.addEventListener('click',()=>b.dataset.status==='skipped'?navigate('bills'):openEntry(b.dataset.txn?{transactionId:b.dataset.txn}:{type:'expense',occurrenceId:b.dataset.occurrence})));app.querySelectorAll('[data-day]').forEach(b=>b.addEventListener('click',()=>navigate('activity',{selectedDate:b.dataset.day})));
+}
+function renderMore(ctx){
+ app.innerHTML='<header class="page-heading"><button class="back" data-route="home" aria-label="Back">‹</button><h1>More</h1></header><section class="card"><h2>Manage finances</h2>'+[['Accounts','Manage balances and currencies','accounts','bank'],['Recurring bills','Manual and automatic payments','bills','calendar'],['Spending trends','Compare pay cycles or months','trends','chart'],['Budget','Income plan and category limits','budget','budget']].map(([n,desc,r,ico])=>'<button class="list-row" data-route="'+r+'"><span>'+icon(ico)+' <strong>'+n+'</strong><br><small class="muted">'+desc+'</small></span><span>›</span></button>').join('')+'</section><section class="card"><h2>Application</h2><button class="list-row" data-route="settings"><span>'+icon('settings')+' <strong>Settings</strong><br><small class="muted">Privacy, backup, custom lists &amp; demo</small></span><span>›</span></button><p class="small muted">Personal Finance · Version '+VERSION+'<br>Local-first. No bank connection.</p></section>';app.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.route)))
+}
+function render(preserve=false){
+ const top=window.scrollY;
+ try{
+  app.className='';if(route.name==='settings'){renderSettings(app,{store,version:VERSION,onChange:()=>{},onNavigate:navigate});renderNav();if(preserve)requestAnimationFrame(()=>window.scrollTo(0,top));return}const ctx=stateContext();if(route.name==='home')renderHome(ctx);
+  else if(route.name==='more')renderMore(ctx);
+  
+  else if(route.name==='accounts')renderAccounts(app,ctx,route.accountId);
+  else if(route.name==='entry')renderEntry(app,ctx,route.options||{});
+  else {renderView(route.name,app,{...ctx,selectedDate:route.selectedDate});delete route.selectedDate;}
+  renderNav();if(preserve)requestAnimationFrame(()=>window.scrollTo(0,top))
+ }catch(error){console.error(error);app.innerHTML='<div class="empty-card"><h2>Could not open this screen</h2><p>'+esc(error.message||error)+'</p><div class="actions"><button class="primary" id="error-home">Return home</button><button class="secondary" id="error-settings">Settings &amp; recovery</button></div></div>';app.querySelector('#error-home').onclick=()=>navigate('home',{},true);app.querySelector('#error-settings').onclick=()=>navigate('settings',{},true);renderNav()}
+}
+window.addEventListener('popstate',event=>{route=event.state&&routes.has(event.state.name)?event.state:{name:'home'};render();window.scrollTo(0,0)});
+window.addEventListener('storage',event=>{if(route.name!=='entry'&&event.key)render(true)});
+history.replaceState(route,'',location.pathname+location.search+'#home');render();
+if('serviceWorker' in navigator&&location.protocol!=='file:'){
+ navigator.serviceWorker.register('./sw.js').then(reg=>{window.financeServiceWorker=reg;}).catch(error=>console.warn('Offline shell unavailable',error));
+ let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(window.financeUpdateApproved&&!reloaded){reloaded=true;location.reload()}});
+}

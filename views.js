@@ -1,0 +1,214 @@
+import * as C from './core.js';
+
+/* Detail views are mounted by the shell; only the shell persists state. */
+const e=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const clone=o=>typeof structuredClone==='function'?structuredClone(o):JSON.parse(JSON.stringify(o));
+const D=d=>new Date(d+'T12:00:00Z');
+const ds=d=>d.toISOString().slice(0,10);
+const plus=(d,n)=>{const t=D(d);t.setUTCDate(t.getUTCDate()+n);return ds(t)};
+const monthStart=d=>d.slice(0,7)+'-01';
+const monthOffset=(d,n)=>{const t=D(monthStart(d));t.setUTCMonth(t.getUTCMonth()+n);return ds(t)};
+const monthEnd=d=>plus(monthOffset(d,1),-1);
+const dayDiff=(a,b)=>Math.round((D(b)-D(a))/86400000);
+const titleDate=(d,full=true)=>D(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',...(full?{year:'numeric'}:{}),timeZone:'UTC'});
+const monthTitle=d=>D(d).toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'});
+const minDate=(a,b)=>a<b?a:b;
+const statusLabel=(s,mode)=>s==='upcoming'&&mode==='auto'?'Auto scheduled':({paid:'Paid',overdue:'Overdue',upcoming:'Upcoming',scheduled:'Auto scheduled',pending:'Pending verification',unverified:'Pending verification',due:'Due today',skipped:'Skipped',failed:'Failed',partial:'Part-paid'}[s]||'Upcoming');
+const statusClass=s=>['paid','overdue','failed','scheduled','skipped'].includes(s)?s:'upcoming';
+const badge=(s,mode)=>'<span class="v-badge v-'+statusClass(s)+'">'+e(statusLabel(s,mode))+'</span>';
+const baseAmount=(n,ctx,currency='USD')=>ctx.privacy?'•••':C.formatMoney(Number(n)||0,currency);
+const fmtInput=(minor,currency='USD')=>String((Number(minor)||0)/(currency==='LBP'?1:100));
+const fmtCurrency=(minor,currency,ctx)=>baseAmount(minor,ctx,currency);
+const opts=(rows,value)=>rows.map(([key,label])=>'<option value="'+e(key)+'"'+(String(key)===String(value)?' selected':'')+'>'+e(label)+'</option>').join('');
+const field=(label,html)=>'<label>'+e(label)+html+'</label>';
+const btn=(label,attr,cls='')=>'<button type="button" class="'+cls+'" '+attr+'>'+e(label)+'</button>';
+const truncAmount=(n,ctx)=>ctx.privacy?'•••':new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:1}).format(n/100);
+const nameOf=(items,id,fallback='')=>items.find(x=>x.id===id)?.name||fallback;
+const sum=(xs,fn)=>xs.reduce((a,x)=>a+fn(x),0);
+const displayTransaction=(t,ctx)=>{
+ const account=nameOf(ctx.state.accounts,t.accountId,'Account');
+ const kind={expense:'Expense',refund:'Refund',income:'Income',transfer:'Transfer',adjustment:'Balance adjustment'}[t.type]||'Transaction';
+ const category=nameOf(ctx.state.categories,t.categoryId,'');
+ const descr=t.type==='transfer'?account+' → '+nameOf(ctx.state.accounts,t.toAccountId,'Account'):[account,category,t.subcategory].filter(Boolean).join(' · ');
+ const am=fmtCurrency(t.amount,t.currency||'USD',ctx);
+ const prefix=t.type==='expense'?'−':t.type==='income'||t.type==='refund'?'+':'';
+ const label=t.payee||kind;
+ return '<div class="v-list-item"><div class="v-row"><strong class="v-wrap">'+e(label)+'</strong><strong class="v-number '+(t.type==='income'||t.type==='refund'?'v-positive':'')+'">'+e(prefix+am)+'</strong></div><div class="v-row"><span class="v-muted v-wrap">'+e(descr||kind)+'</span>'+btn('View / edit','data-edit-entry="'+e(t.id)+'"','v-quiet')+'</div>'+ (t.note?'<p>'+e(t.note)+'</p>':'')+'</div>';
+};
+const model={activity:{day:null,month:null,filter:'all'},trends:{period:'cycle',count:3,basis:'elapsed',category:'',account:'',payee:'',subcategory:'',group:'category'},lastDemo:null};
+function setup(ctx){const date=ctx.date||C.today();if(model.lastDemo!==ctx.state.demo||!model.activity.day){model.activity={day:date,month:monthStart(date),filter:'all'};model.trends={period:'cycle',count:3,basis:'elapsed',category:'',account:'',payee:'',subcategory:'',group:'category'};model.lastDemo=ctx.state.demo;editingBill=null;revealBudget=false}return date}
+function selectedClass(active){return active?'v-selected':''}
+function mutate(ctx,fn){const draft=clone(ctx.state);const result=fn(draft);ctx.onChange(result&&result.version?result:draft)}
+function mountError(container,error){let target=container.querySelector('[data-view-error]');if(!target){target=document.createElement('p');target.className='v-error';target.dataset.viewError='';container.prepend(target)}target.textContent=error?.message||String(error)}
+function wrap(action,container){return ev=>{try{action(ev)}catch(error){mountError(container,error)}}}
+function bind(container,selector,type,action){container.querySelectorAll(selector).forEach(el=>el.addEventListener(type,wrap(ev=>action(ev,el),container)))}
+function header(title,text){return '<header><h1>'+e(title)+'</h1><p>'+e(text)+'</p></header>'}
+function card(html,extra=''){return '<section class="v-card '+extra+'">'+html+'</section>'}
+
+function renderActivity(container,ctx,date){
+ const state=model.activity, today=date, month=state.month, chosen=state.day, start=monthStart(month), end=monthEnd(month);
+ const first=plus(start,-D(start).getUTCDay()), last=plus(end,6-D(end).getUTCDay());
+ const tx=ctx.state.transactions, occ=C.occurrences(ctx.state,first,last,today);
+ // A paid bill highlights the date of its actual linked payment, including payments
+ // made in a different calendar month than the originally scheduled date.
+ const occMap=new Map(occ.map(o=>[o.id,o]));
+ for(const t of tx.filter(t=>t.occurrenceId&&t.date>=first&&t.date<=last&&t.occurrence?.dueDate&&!occMap.has(t.occurrenceId))){
+   const due=t.occurrence.dueDate, o=C.occurrences(ctx.state,due,due,today).find(x=>x.id===t.occurrenceId);if(o)occMap.set(o.id,o)
+ }
+ const allOcc=[...occMap.values()];
+ const occByDate=d=>allOcc.filter(o=>o.status==='paid'?o.paidDate===d:o.dueDate===d);
+ 
+ const expensesByDay=new Map();for(const t of tx.filter(t=>t.date>=first&&t.date<=last&&(t.type==='expense'||t.type==='refund'))){expensesByDay.set(t.date,(expensesByDay.get(t.date)||0)+transactionUSD(t)*(t.type==='refund'?-1:1))}const expense=d=>expensesByDay.get(d)||0;
+ let grid=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(v=>'<div class="v-weekday">'+v+'</div>').join('');
+ for(let d=first;d<=last;d=plus(d,1)){
+   const daily=expense(d), dailyOcc=occByDate(d), dots=[...new Set(dailyOcc.map(o=>statusClass(o.status)))];
+   const scheduled=sum(dailyOcc.filter(o=>!['paid','skipped'].includes(o.status)),o=>o.usdMinor);const scheduleClass=dailyOcc.some(o=>['overdue','failed'].includes(o.status))?'v-negative':'v-blue';
+   const label=titleDate(d)+(daily?', spent '+baseAmount(daily,ctx):'')+(dailyOcc.length?', '+dailyOcc.map(o=>statusLabel(o.status,o.mode)).join(', '):'');
+   grid+='<button class="v-day '+selectedClass(d===chosen)+' '+(d.slice(0,7)!==month.slice(0,7)?'v-other':'')+'" data-day="'+d+'" type="button" aria-label="'+e(label)+'" aria-pressed="'+String(d===chosen)+'"><strong>'+parseInt(d.slice(8),10)+'</strong><small>'+(daily?e(truncAmount(daily,ctx)):'—')+'</small>'+(scheduled?'<small class="'+scheduleClass+'">'+e(truncAmount(scheduled,ctx))+'*</small>':'')+'<span class="v-dots">'+dots.map(s=>'<i class="v-dot v-'+s+'"></i>').join('')+'</span></button>';
+ }
+ const txDay=tx.filter(t=>t.date===chosen), selectedOcc=allOcc.filter(o=>o.dueDate===chosen||o.paidDate===chosen);
+ const summary=C.spendingReport(ctx.state,{start:chosen,end:chosen});
+ let html=header('Activity','Your spending calendar. Scheduled bills stay separate until verified.');
+ html+=card('<div class="v-row">'+btn('‹','data-month="-1" aria-label="Previous month"','v-quiet')+'<h2>'+e(monthTitle(month))+'</h2>'+btn('›','data-month="1" aria-label="Next month"','v-quiet')+'</div><div class="v-month">'+grid+'</div><div class="v-legend"><span><i class="v-dot v-paid"></i>Paid</span><span><i class="v-dot v-overdue"></i>Overdue</span><span><i class="v-dot v-upcoming"></i>Scheduled / upcoming</span><span>* Not posted</span></div>'+btn('Back to today','data-action="today"','v-quiet'));
+ html+=card('<div class="v-row"><h2>'+e(titleDate(chosen))+'</h2>'+(chosen<=today?btn('＋ Add','data-action="add-day"','v-primary'):'')+'</div><div class="v-grid2"><div><p>Actual net spending</p><strong class="v-value">'+e(baseAmount(summary.expenses,ctx))+'</strong></div><div><p>Income received</p><strong class="v-value v-positive">'+e(baseAmount(summary.income,ctx))+'</strong></div></div><div class="v-filter">'+[['all','All'],['expense','Expenses'],['income','Income'],['transfer','Transfers'],['refund','Refunds']].map(([k,v])=>btn(v,'data-activity-filter="'+k+'"',selectedClass(state.filter===k))).join('')+'</div><div class="v-list">'+(txDay.filter(t=>state.filter==='all'||t.type===state.filter).map(t=>displayTransaction(t,ctx)).join('')||'<div class="v-empty">No matching posted transactions.</div>')+'</div>');
+ html+=card('<h2>Bills linked to this day</h2><p>Scheduled amounts are estimates. A paid bill appears as a real transaction on the date you pay it. Calendar amounts with * are not posted.</p>'+ (selectedOcc.map(o=>occurrenceItem(o,ctx,{controls:true})).join('')||'<div class="v-empty">No bills scheduled.</div>'));
+ container.innerHTML=html;
+ bind(container,'[data-day]','click',(_,el)=>{state.day=el.dataset.day;state.month=monthStart(state.day);renderActivity(container,ctx,date)});
+ bind(container,'[data-month]','click',(_,el)=>{state.month=monthOffset(state.month,Number(el.dataset.month));state.day=state.month;renderActivity(container,ctx,date)});
+ bind(container,'[data-action="today"]','click',()=>{state.day=today;state.month=monthStart(today);renderActivity(container,ctx,date)});
+ bind(container,'[data-action="add-day"]','click',()=>ctx.openEntry({type:'expense',date:chosen}));
+ bind(container,'[data-activity-filter]','click',(_,el)=>{state.filter=el.dataset.activityFilter;renderActivity(container,ctx,date)});
+ entryEvents(container,ctx);occurrenceEvents(container,ctx,date);
+}
+
+function reportWindows(date,period,count,basis,payday){
+ const current=period==='month'?{start:monthStart(date),end:monthEnd(date)}:C.cycleFor(date,payday);
+ const elapsed=dayDiff(current.start,date)+1;
+ let cursor=basis==='closed'?plus(current.start,-1):date, result=[];
+ for(let i=0;i<count+(basis==='elapsed'?1:0);i++){
+   const window=period==='month'?{start:monthStart(cursor),end:monthEnd(cursor)}:C.cycleFor(cursor,payday);
+   const end=basis==='elapsed'?minDate(window.end,plus(window.start,elapsed-1)):window.end;
+   result.push({start:window.start,end,fullEnd:window.end});cursor=plus(window.start,-1);
+ }return result;
+}
+function groupValues(report,group,ctx,filters){
+ const rows=report.transactions.filter(t=>(t.type==='expense'||t.type==='refund')&&(!filters.payee||t.payee===filters.payee));
+ const groups=Object.create(null);
+ for(const tx of rows){
+   const key=group==='payee'?(tx.payee||'No payee'):group==='account'?nameOf(ctx.state.accounts,tx.accountId,'Unknown account'):group==='subcategory'?(tx.subcategory||'Unclassified'):nameOf(ctx.state.categories,tx.categoryId,'Unclassified');
+   const n=transactionUSD(tx)*(tx.type==='refund'?-1:1);
+   groups[key]=(groups[key]||0)+n;
+ }return groups
+}
+function transactionUSD(t){
+ if(typeof C.usdMinor==='function')return C.usdMinor(t);
+ if(Number.isInteger(t.usdMinor))return t.usdMinor;
+ if(t.currency==='LBP')return Math.round(t.amount/(Number(t.fx)||1)*100);
+ return t.amount;
+}
+function renderTrends(container,ctx,date){
+ const f=model.trends; const rows=reportWindows(date,f.period,f.count,f.basis,ctx.state.settings.payday).map(w=>{
+  const r=C.spendingReport(ctx.state,{start:w.start,end:w.end,categoryId:f.category||undefined,accountId:f.account||undefined,payee:f.payee||undefined,subcategory:f.subcategory||undefined});
+  const groups=groupValues(r,f.group,ctx,f);
+  const expenses=f.payee?sum(Object.values(groups),v=>v):r.expenses;
+  return {...w,...r,expenses,groups}
+ });
+ const max=Math.max(1,...rows.map(r=>Math.abs(r.expenses))), newest=rows[0],prior=rows[1];
+ const delta=newest.expenses-prior.expenses,pct=prior.expenses===0?'N/A':(delta>=0?'+':'')+(100*delta/Math.abs(prior.expenses)).toFixed(1)+'%';
+ const label=f.basis==='elapsed'?'Same elapsed days':'Closed periods';
+ const keys=[...new Set(rows.flatMap(r=>Object.keys(r.groups)))].sort((a,b)=>Math.abs(newest.groups[b]||0)-Math.abs(newest.groups[a]||0));
+ let html=header('Spending trends','Compare actual spending consistently across periods. Transfers never count as income or expense.');
+ html+=card('<h2>Compare periods</h2><div class="v-filter">'+[['cycle','Payday cycles'],['month','Calendar months']].map(([v,l])=>btn(l,'data-trend-period="'+v+'"',selectedClass(f.period===v))).join('')+'</div><div class="v-filter">'+[3,6,12].map(n=>btn(String(n)+' prior','data-trend-count="'+n+'"',selectedClass(f.count===n))).join('')+'</div><div class="v-filter">'+[['elapsed','Same elapsed days'],['closed','Completed periods']].map(([v,l])=>btn(l,'data-trend-basis="'+v+'"',selectedClass(f.basis===v))).join('')+'</div><p>'+e(f.basis==='elapsed'?'The current period is compared with prior periods over the same number of elapsed days, capped at each period’s end.':'Only completed periods are included; the open period is excluded.')+'</p><div class="v-grid2">'+field('Category','<select data-filter="category">'+opts([['','All categories'],...ctx.state.categories.map(x=>[x.id,x.name])],f.category)+'</select>')+field('Account','<select data-filter="account">'+opts([['','All accounts'],...ctx.state.accounts.map(x=>[x.id,x.name])],f.account)+'</select>')+field('Payee','<select data-filter="payee">'+opts([['','All payees'],...[...new Set(ctx.state.transactions.map(x=>x.payee).filter(Boolean))].sort().map(x=>[x,x])],f.payee)+'</select>')+field('Subcategory','<select data-filter="subcategory">'+opts([['','All subcategories'],...[...new Set(ctx.state.categories.filter(c=>!f.category||c.id===f.category).flatMap(c=>c.subcategories))].sort().map(x=>[x,x])],f.subcategory)+'</select>')+field('Breakdown by','<select data-filter="group">'+opts([['category','Category'],['subcategory','Subcategory'],['payee','Payee'],['account','Account']],f.group)+'</select>')+'</div>');
+ html+=card('<p>'+e(label+' · '+titleDate(newest.start,false)+' – '+titleDate(newest.end))+'</p><div class="v-row"><strong class="v-value">'+e(baseAmount(newest.expenses,ctx))+'</strong><span class="v-badge '+(delta>0?'v-overdue':'v-paid')+'">'+e(ctx.privacy?'•••':pct)+'</span></div><p>Prior: '+e(baseAmount(prior.expenses,ctx))+' · Change: '+e(baseAmount(delta,ctx))+'</p><div class="v-grid2"><div><p>Income received</p><strong>'+e(baseAmount(newest.income,ctx))+'</strong></div><div><p>Net cash flow</p><strong>'+e(baseAmount(newest.income-newest.expenses,ctx))+'</strong></div></div>','v-glass');
+ html+=card('<h2>Net spending by period</h2><p>Posted expenses less refunds, converted using each transaction’s recorded exchange rate.</p>'+rows.map(r=>'<div class="v-chart-row"><div class="v-row"><span class="v-muted">'+e(titleDate(r.start,false)+' – '+titleDate(r.end,false))+'</span><strong class="v-number">'+e(baseAmount(r.expenses,ctx))+'</strong></div><div class="v-track '+(r.expenses<0?'v-over':'')+'" aria-hidden="true"><span style="width:'+(ctx.privacy?0:Math.abs(r.expenses)/max*100)+'%"></span></div></div>').join(''));
+ html+=card('<h2>Breakdown: '+e({category:'category',subcategory:'subcategory',payee:'payee',account:'account'}[f.group])+'</h2><p>Most recent two comparison periods.</p><div class="v-list">'+(keys.map(k=>{const a=newest.groups[k]||0,b=prior.groups[k]||0;return '<div class="v-list-item"><div class="v-row"><strong>'+e(k)+'</strong><strong>'+e(baseAmount(a,ctx))+'</strong></div><p>Prior '+e(baseAmount(b,ctx))+' · Change '+e(baseAmount(a-b,ctx))+'</p></div>'}).join('')||'<div class="v-empty">No matching expenses in these periods.</div>')+'</div>');
+ container.innerHTML=html;
+ for(const key of ['period','count','basis'])bind(container,'[data-trend-'+key+']','click',(_,el)=>{f[key]=key==='count'?Number(el.dataset['trend'+key[0].toUpperCase()+key.slice(1)]):el.dataset['trend'+key[0].toUpperCase()+key.slice(1)];renderTrends(container,ctx,date)});
+ bind(container,'[data-filter]','change',(_,el)=>{f[el.dataset.filter]=el.value;if(el.dataset.filter==='category')f.subcategory='';renderTrends(container,ctx,date)});
+}
+
+let revealBudget=false;
+function renderBudget(container,ctx,date){
+ const state=ctx.state,d=C.derive(state,date),s=state.settings,c=d.cycle,plan=state.budgetPeriods?.[c.start]||{};
+ const values={...s,...plan};
+ let html=header('Budget','Plan your payday cycle and protect upcoming bills and savings first.');
+ html+=card('<p>'+e(titleDate(c.start,false)+' – '+titleDate(c.end))+'</p><div class="v-value">'+e(baseAmount(d.available,ctx))+'</div><p>Available to spend today, after obligations and allocations.</p><div class="v-grid2"><div><p>Income received</p><strong class="v-number v-positive">'+e(baseAmount(d.income,ctx))+'</strong></div><div><p>Fixed bills remaining</p><strong class="v-number">'+e(baseAmount(d.remainingBills,ctx))+'</strong></div><div><p>Flexible spent</p><strong class="v-number">'+e(baseAmount(d.flexibleSpent,ctx))+'</strong></div><div><p>Flexible budget remaining</p><strong class="v-number">'+e(baseAmount(d.flexibleRemaining,ctx))+'</strong></div><div><p>Savings still earmarked</p><strong class="v-number">'+e(baseAmount(d.savingsRemaining,ctx))+'</strong></div><div><p>Planned unassigned</p><strong class="v-number '+(d.unassigned<0?'v-negative':'')+'">'+e(baseAmount(d.unassigned,ctx))+'</strong></div></div>'+(d.deficit?'<p class="v-negative">Shortfall '+e(baseAmount(d.deficit,ctx))+'. Review your funds, reservations and limits.</p>':''),'v-glass');
+ if(ctx.privacy&&!revealBudget){html+=card('<h2>Private mode</h2><p>Budget amounts are hidden until you explicitly choose to edit them.</p>'+btn('Reveal plan to edit','data-reveal-budget','v-primary'));container.innerHTML=html;bind(container,'[data-reveal-budget]','click',()=>{revealBudget=true;renderBudget(container,ctx,date)});return;}
+ const scope='<label>Apply changes to<select name="scope"><option value="ongoing">This and future cycles</option><option value="once">This cycle only</option></select></label>';
+ html+=card('<div class="v-row"><h2>Monthly plan</h2>'+btn('Manage bills →','data-action="bills"','v-quiet')+'</div><p>Expected income is planning only. Actual available money uses received income, not your forecast. Carryover means money explicitly brought from last cycle.</p><form class="v-form" data-plan-form><div class="v-grid2">'+field('Payday (day of month)','<input name="payday" type="number" min="1" max="31" step="1" required value="'+e(s.payday)+'">')+field('Expected income (USD)','<input name="expectedIncome" inputmode="decimal" required value="'+e(fmtInput(values.expectedIncome))+'">')+field('Savings target (USD)','<input name="savingsTarget" inputmode="decimal" required value="'+e(fmtInput(values.savingsTarget))+'">')+field('Uncommitted carryover (USD)','<input name="carryover" inputmode="decimal" required value="'+e(fmtInput(values.carryover))+'">')+field('Reserved buffer (USD)','<input name="buffer" inputmode="decimal" required value="'+e(fmtInput(values.buffer))+'">')+'</div>'+scope+'<p>Changing payday sets the cycle boundaries for all cycles; shorter months use the last available day. Check your existing cycle dates before saving.</p><button class="v-primary" type="submit">Save monthly plan</button></form>');
+ html+=card('<h2>Flexible category limits</h2><p>Set limits for categories you wish to control. Fixed recurring bills are reserved separately. A zero limit means no allocation.</p><form class="v-form" data-limits-form>'+d.categories.filter(x=>(!x.archived&&x.active!==false)||x.limit||x.spent).map(x=>{const percent=x.limit?Math.max(0,Math.min(100,x.spent/x.limit*100)):0;return '<div class="v-list-item"><div class="v-row"><strong>'+e(x.name)+'</strong><span class="v-muted">'+e(baseAmount(x.spent,ctx)+' spent')+'</span></div><div class="v-track '+(x.spent>x.limit?'v-over':'')+'"><span style="width:'+(ctx.privacy?0:percent)+'%"></span></div><div class="v-grid2"><p>Prior '+e(baseAmount(x.prior,ctx))+' · same day</p><label>Limit (USD)<input data-category-limit="'+e(x.id)+'" inputmode="decimal" value="'+e(fmtInput(x.limit))+'" aria-label="'+e(x.name+' limit')+'"></label></div></div>'}).join('')+scope+'<button class="v-primary" type="submit">Save category limits</button></form>');
+ if(d.available===0)html+= '<aside class="v-alert">No flexible spending is currently available. Record received income or review your obligations and targets.</aside>';
+ container.innerHTML=html;
+ bind(container,'[data-action="bills"]','click',()=>ctx.navigate('bills'));
+ bind(container,'[data-plan-form]','submit',(ev,form)=>{
+  ev.preventDefault();const f=new FormData(form),payday=Number(f.get('payday'));
+  if(!Number.isInteger(payday)||payday<1||payday>31)throw new Error('Choose a payday from 1 to 31.');
+  const newPlan=Object.fromEntries(['expectedIncome','savingsTarget','carryover','buffer'].map(k=>[k,nonnegative(f.get(k))]));
+  if(payday!==s.payday&&!confirm('Change payday? All date comparisons will follow the new cycle boundaries.'))return;
+  revealBudget=false;mutate(ctx,draft=>{draft.settings.payday=payday;const start=C.cycleFor(date,payday).start;draft.budgetPeriods??={};if(f.get('scope')==='once')draft.budgetPeriods[start]={...draft.budgetPeriods[start],...newPlan};else{Object.assign(draft.settings,newPlan);if(draft.budgetPeriods[start])Object.assign(draft.budgetPeriods[start],newPlan)}});
+ });
+ bind(container,'[data-limits-form]','submit',(ev,form)=>{
+  ev.preventDefault();const budgets={...state.budgets,...plan.budgets};form.querySelectorAll('[data-category-limit]').forEach(i=>{budgets[i.dataset.categoryLimit]=nonnegative(i.value)});revealBudget=false;
+  mutate(ctx,draft=>{draft.budgetPeriods??={};if(new FormData(form).get('scope')==='once')draft.budgetPeriods[c.start]={...draft.budgetPeriods[c.start],budgets};else{draft.budgets=budgets;if(draft.budgetPeriods[c.start])draft.budgetPeriods[c.start].budgets=budgets}});
+ });
+}
+function nonnegative(input,currency='USD'){if(!String(input).trim())throw new Error('Enter zero or a positive amount.');const n=C.parseMoney(input,currency);if(!Number.isInteger(n)||n<0)throw new Error('Enter zero or a positive amount.');return n}
+
+function occurrenceItem(o,ctx,{controls=false}={}){
+ const pending=!['paid','skipped'].includes(o.status), amount=fmtCurrency(o.amount,o.currency||'USD',ctx), account=nameOf(ctx.state.accounts,o.accountId,'Account');
+ return '<div class="v-list-item"><div class="v-row"><strong class="v-wrap">'+e(o.name)+'</strong><strong class="v-number">'+e(amount)+'</strong></div><div class="v-row"><p>'+e(titleDate(o.dueDate,false)+' due · '+account+(o.mode==='auto'?' · Automatic':' · Manual'))+'</p>'+badge(o.status,o.mode)+'</div>'+(o.paidDate?'<p>Paid '+e(titleDate(o.paidDate,false))+' · Actual '+e(fmtCurrency(o.paidAmount,o.paidCurrency||o.currency,ctx))+'</p>':'')+(controls?'<div class="v-actions">'+(pending?btn(o.mode==='auto'?'Verify payment':'Mark paid','data-pay="'+e(o.id)+'"','v-primary')+btn('Skip','data-skip="'+e(o.id)+'"','v-quiet')+(o.mode==='auto'&&o.status!=='failed'?btn('Failed','data-failed="'+e(o.id)+'"','v-quiet v-danger'):''):o.transactionId?btn('View payment','data-edit-entry="'+e(o.transactionId)+'"','v-quiet'):o.status==='skipped'?btn('Restore obligation','data-restore-occ="'+e(o.id)+'"','v-quiet'):'')+(pending?btn('Calendar reminder','data-reminder="'+e(o.id)+'" data-due="'+e(o.dueDate)+'"','v-quiet'):'')+'</div>':'')+'</div>';
+}
+function entryEvents(container,ctx){bind(container,'[data-edit-entry]','click',(_,el)=>ctx.openEntry({transactionId:el.dataset.editEntry}))}
+function occurrenceEvents(container,ctx,date){
+ bind(container,'[data-pay]','click',(_,el)=>ctx.openEntry({type:'expense',date,occurrenceId:el.dataset.pay}));
+ bind(container,'[data-skip]','click',(_,el)=>{if(confirm('Skip this bill occurrence and release its reservation? This does not create an expense.'))mutate(ctx,d=>C.setOccurrenceStatus(d,el.dataset.skip,'skipped'))});
+ bind(container,'[data-failed]','click',(_,el)=>{if(confirm('Mark this automatic charge as failed? It will remain unpaid and reserved.'))mutate(ctx,d=>C.setOccurrenceStatus(d,el.dataset.failed,'failed'))});
+ bind(container,'[data-restore-occ]','click',(_,el)=>{if(confirm('Restore this bill to its schedule and reserve the amount?'))mutate(ctx,d=>C.setOccurrenceStatus(d,el.dataset.restoreOcc,null))});
+ bind(container,'[data-reminder]','click',(_,el)=>{
+   const due=el.dataset.due||date,o=C.occurrences(ctx.state,due,due,date).find(x=>x.id===el.dataset.reminder);if(!o)throw new Error('Bill occurrence not found.');
+   downloadCalendar(o,ctx);
+ });
+}
+const icsEsc=v=>String(v).replace(/\\/g,'\\\\').replace(/[\r\n]+/g,'\\n').replace(/;/g,'\\;').replace(/,/g,'\\,');
+function downloadCalendar(o,ctx){
+ const lead=Math.max(0,Math.min(30,Number.isInteger(ctx.reminderLeadDays)?ctx.reminderLeadDays:3));
+ const date=o.dueDate.replace(/-/g,''),name=ctx.privacy?'Upcoming bill':o.name+' due';
+ const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+ const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Personal Finance//Bill reminder//EN','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:'+icsEsc(o.id)+'@personal-finance.local','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+date,'DTEND;VALUE=DATE:'+plus(o.dueDate,1).replace(/-/g,''),'SUMMARY:'+icsEsc(name),'DESCRIPTION:Scheduled reminder. Confirm the actual payment separately in Personal Finance.','BEGIN:VALARM','TRIGGER:'+(lead===0?'PT0M':'-P'+lead+'D'),'ACTION:DISPLAY','DESCRIPTION:Upcoming bill due','END:VALARM','END:VEVENT','END:VCALENDAR'];
+ const url=URL.createObjectURL(new Blob([lines.join('\r\n')+'\r\n'],{type:'text/calendar;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='bill-reminder.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+let editingBill=null;
+function renderBills(container,ctx,date){
+ const state=ctx.state,cycle=C.cycleFor(date,state.settings.payday),derived=C.derive(state,date);
+ const occurrences=derived.bills.filter(o=>o.dueDate>=cycle.start);const older=derived.bills.filter(o=>o.dueDate<cycle.start);
+ const b=state.bills.find(x=>x.id===editingBill)||null,accounts=state.accounts.filter(a=>(!a.archived&&a.active!==false)||a.id===b?.accountId),categories=state.categories.filter(c=>(!c.archived&&c.active!==false)||c.id===b?.categoryId);
+ let html=header('Bills','Recurring obligations, expected bank charges and actual paid dates.');
+ html+=card('<p>Remaining fixed bills · '+e(titleDate(cycle.start,false)+' – '+titleDate(cycle.end,false))+'</p><strong class="v-value">'+e(baseAmount(derived.remainingBills,ctx))+'</strong><p>Automatic charges are scheduled, never assumed paid. Verify the date, account and actual amount after charging.</p>','v-glass');
+ const lead=Math.max(0,Math.min(30,Number.isInteger(ctx.reminderLeadDays)?ctx.reminderLeadDays:3));
+ const near=C.occurrences(state,date,plus(date,lead),date).filter(o=>!['paid','skipped'].includes(o.status));
+ const overdue=derived.bills.filter(o=>o.dueDate<date&&!['paid','skipped'].includes(o.status));
+ html+=card('<h2>Due reminders</h2><p>'+e(lead===0?'Due today':('Next '+lead+' days'))+' and earlier unpaid bills.</p>'+(overdue.length?'<p class="v-negative">'+e(overdue.length+' earlier unpaid '+(overdue.length===1?'bill':'bills')+' · verify or settle below.')+'</p>':'')+(near.map(o=>'<div class="v-row"><strong class="v-wrap">'+e(o.name)+'</strong><span class="v-muted">'+e(titleDate(o.dueDate,false))+' · '+e(baseAmount(o.usdMinor,ctx))+'</span></div>').join('')||'<p>No upcoming reminders in this window.</p>'));
+ html+=card('<h2>This cycle</h2><div class="v-list">'+ (occurrences.map(o=>occurrenceItem(o,ctx,{controls:true})).join('')||'<div class="v-empty">No scheduled bills in this cycle.</div>')+'</div>');
+ if(older.length)html+=card('<h2>Earlier unpaid obligations</h2><p>These still reduce your available spending until paid or skipped.</p>'+older.map(o=>occurrenceItem(o,ctx,{controls:true})).join(''));
+ html+=card('<div class="v-row"><h2>Recurring bills</h2>'+btn('＋ New bill','data-new-bill','v-primary')+'</div><div class="v-list">'+(state.bills.filter(x=>x.active!==false).map(x=>'<div class="v-list-item"><div class="v-row"><strong>'+e(x.name)+'</strong><strong class="v-number">'+e(fmtCurrency(x.amount,x.currency,ctx))+'</strong></div><p>'+e((x.frequency||'monthly')+' · '+(x.mode==='auto'?'Automatic':'Manual')+' · '+nameOf(accounts,x.accountId,'Account'))+'</p><div class="v-actions">'+btn('Edit future schedule','data-bill-edit="'+e(x.id)+'"','v-quiet')+btn('End recurrence','data-bill-archive="'+e(x.id)+'"','v-quiet v-danger')+'</div></div>').join('')||'<div class="v-empty">Add rent, subscriptions, utilities or other recurring payments.</div>')+'</div>');
+ if(editingBill!==null){
+ const selected=b||{name:'',amount:0,currency:'USD',fx:1,accountId:accounts[0]?.id||'',categoryId:categories[0]?.id||'',day:parseInt(date.slice(8),10),frequency:'monthly',mode:'manual',start:date};
+ html+=card('<h2>'+e(b?'Change future schedule':'New recurring bill')+'</h2><form class="v-form" data-bill-form>'+field('Name / payee','<input name="name" required maxlength="120" value="'+e(selected.name)+'">')+'<div class="v-grid2">'+field('Expected amount','<input name="amount" inputmode="decimal" required value="'+e(fmtInput(selected.amount,selected.currency))+'">')+field('Currency','<select name="currency">'+opts([['USD','USD'],['LBP','LBP']],selected.currency)+'</select>')+field('Exchange rate (LBP per USD)','<input name="fx" inputmode="decimal" value="'+e(selected.fx&&selected.fx!==1?selected.fx:'')+'" placeholder="Only for LBP">')+field('Pay from account','<select name="accountId" required>'+opts(accounts.map(a=>[a.id,a.name+' ('+a.currency+')']),selected.accountId)+'</select>')+field('Category','<select name="categoryId" required>'+opts(categories.map(c=>[c.id,c.name]),selected.categoryId)+'</select>')+field('Subcategory','<select name="subcategory">'+opts([['','None'],...(categories.find(c=>c.id===selected.categoryId)?.subcategories||[]).map(x=>[x,x])],selected.subcategory||'')+'</select>')+field('Frequency','<select name="frequency">'+opts([['monthly','Monthly'],['weekly','Weekly'],['yearly','Yearly']],selected.frequency)+'</select>')+field('First scheduled date','<input name="start" type="date" required value="'+e(selected.start)+'">')+(b?field('Change takes effect','<input name="effectiveDate" type="date" min="'+e(date)+'" required value="'+e(date)+'">'):'')+field('Monthly / yearly due day','<input name="day" type="number" min="1" max="31" step="1" value="'+e(selected.day??Number(selected.start.slice(8)))+'" required>')+field('Method','<select name="mode">'+opts([['manual','Manual payment'],['auto','Automatic charge']],selected.mode)+'</select>')+'</div><p>Weekly bills use the weekday of the first date. Yearly bills use the first date’s month. Edits change future schedules without altering posted payments.</p><div class="v-actions"><button type="submit" class="v-primary">Save recurring bill</button>'+btn('Cancel','data-cancel-bill')+'</div></form>');
+ }
+ html+=card('<h2>Reminders</h2><p>Overdue and upcoming bills appear here and in your Activity calendar while the app is open. Calendar reminder exports can be added to your device calendar; notifications depend on your calendar settings. No live bank connection or background charge detection.</p>');
+ container.innerHTML=html;
+ entryEvents(container,ctx);occurrenceEvents(container,ctx,date);
+ bind(container,'[data-new-bill]','click',()=>{if(!accounts.length||!categories.length){mountError(container,new Error('Create an account and a category before adding bills.'));return}editingBill='new';renderBills(container,ctx,date);container.querySelector('[data-bill-form]').scrollIntoView?.({block:'center'})});
+ bind(container,'[data-bill-edit]','click',(_,el)=>{editingBill=el.dataset.billEdit;renderBills(container,ctx,date);container.querySelector('[data-bill-form]').scrollIntoView?.({block:'center'})});
+ bind(container,'[data-cancel-bill]','click',()=>{editingBill=null;renderBills(container,ctx,date)});
+ bind(container,'[data-bill-archive]','click',(_,el)=>{if(confirm('End future occurrences? Past payments and historical bills remain.'))mutate(ctx,d=>{if(C.archiveBill)return C.archiveBill(d,el.dataset.billArchive,date);const bill=d.bills.find(x=>x.id===el.dataset.billArchive);bill.active=false;bill.end=plus(date,-1)})});
+ bind(container,'[data-bill-form] select[name="categoryId"]','change',(_,el)=>{const sub=container.querySelector('select[name="subcategory"]');sub.innerHTML=opts([['','None'],...(categories.find(c=>c.id===el.value)?.subcategories||[]).map(x=>[x,x])],'')});
+ bind(container,'[data-bill-form]','submit',(ev,form)=>{ev.preventDefault();const f=Object.fromEntries(new FormData(form)),name=f.name.trim(),currency=f.currency,amount=nonnegative(f.amount,currency),fx=String(f.fx||'').trim()||'1',day=Number(f.day);if(!name||amount<=0)throw new Error('Enter a name and positive amount.');if(currency==='LBP'&&(!Number(f.fx)||Number(f.fx)<=0))throw new Error('Enter a valid transaction exchange rate.');if(!Number.isInteger(day)||day<1||day>31)throw new Error('Due day must be 1–31.');const a=accounts.find(a=>a.id===f.accountId);if(!a)throw new Error('Choose a valid account.');if(a.currency!==currency){if(!Number(f.fx)||Number(f.fx)<=0)throw new Error('Enter the exchange rate for this cross-currency bill.');}const bill={id:b?.id||C.uid(),name,amount,currency,fx,accountId:f.accountId,categoryId:f.categoryId,subcategory:f.subcategory||'',day,mode:f.mode,frequency:f.frequency,start:f.start,active:true};const effectiveDate=b?f.effectiveDate:date;if(b&&effectiveDate<date)throw new Error('Future schedule changes cannot take effect before today.');editingBill=null;mutate(ctx,d=>{if(C.upsertBill)return C.upsertBill(d,bill,effectiveDate);if(b){const index=d.bills.findIndex(x=>x.id===b.id);d.bills[index]={...b,active:false,end:plus(effectiveDate,-1)};bill.id=C.uid()}d.bills.push(bill)});
+ });
+}
+export function renderView(name,container,ctx){
+ const date=setup(ctx);if(name==='activity'&&/^\d{4}-\d{2}-\d{2}$/.test(ctx.selectedDate||'')){model.activity.day=ctx.selectedDate;model.activity.month=monthStart(ctx.selectedDate)}if(name!=='budget')revealBudget=false;
+ container.classList.add('pf-view');
+ try{if(name==='activity')renderActivity(container,ctx,date);else if(name==='trends')renderTrends(container,ctx,date);else if(name==='budget')renderBudget(container,ctx,date);else if(name==='bills')renderBills(container,ctx,date);else throw new Error('Unknown detail page: '+name)}catch(error){container.innerHTML='';mountError(container,error)}
+}
+export {reportWindows};

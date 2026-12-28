@@ -1,0 +1,65 @@
+.pf-entry {color:#1d2d4a; padding:4px 0 26px; max-width:100%; overflow-wrap:anywhere;}
+.pf-entry-head {margin:0 0 18px;}
+.pf-entry-head h1{font-size:1.75rem;margin:6px 0 3px;line-height:1.13;}
+.pf-entry-head p{font-size:.88rem;line-height:1.5;color:#5c6f8b;margin:4px 0;}
+.pf-back{border:0;background:transparent;color:#426590;display:inline-flex;align-items:center;gap:6px;font-size:1.7rem;min-height:44px;padding:0 12px 0 0;cursor:pointer;font-weight:700;}
+.pf-back span{font-size:.9rem;}
+.pf-kind-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:#f7faff;border-radius:21px;padding:5px;margin:12px 0 15px;}
+.pf-kind-tabs button{font:inherit;font-size:.83rem;font-weight:650;min-height:44px;border:0;border-radius:16px;background:transparent;color:#426590;cursor:pointer;padding:4px;}
+.pf-kind-tabs .selected{background:#d3e5fa;color:#234d7d;box-shadow:inset 0 0 0 1px #a9c3df;}
+.pf-entry-form{display:grid;gap:12px;}
+.pf-form-card,.pf-amount-card,.pf-entry-alert{padding:16px;border-radius:20px;background:#fbfdff;box-shadow:0 1px 4px #40567d0c;}
+.pf-amount-card{background:linear-gradient(145deg,#ecf3fc,#f8fbff);border:1px solid #b6c9e0;box-shadow:inset 0 0 0 2px #fff,0 3px 9px #435d8720}
+.pf-field{display:block;font-size:.9rem;font-weight:650;color:#1d2d4a;margin-bottom:14px;}
+.pf-field:last-child{margin-bottom:0;}
+.pf-field>span{display:block;margin:0 0 7px;}
+.pf-field input,.pf-field select,.pf-field textarea{appearance:auto;width:100%;max-width:100%;box-sizing:border-box;border:1px solid #c2d1e4;border-radius:12px;padding:11px 12px;font:inherit;font-size:16px;line-height:1.4;color:#1d2d4a;background:#fff;min-height:46px;outline:none;}
+.pf-field input:focus,.pf-field select:focus,.pf-field textarea:focus{border-color:#5b82b4;box-shadow:0 0 0 3px #85b0e133;}
+.pf-field input:disabled,.pf-field select:disabled{background:#f0f4fa;color:#5c6f8b;}
+.pf-field small,.pf-entry-note,.pf-amount-card p,.pf-inline-note{font-size:.8rem;color:#5c6f8b;line-height:1.52;font-weight:400;display:block;margin:7px 0 0;}
+.pf-optional{font-weight:400;color:#5c6f8b;}
+.pf-amount-card input{background:transparent;padding:8px 0;border:0;border-bottom:1px solid #c7d8ee;border-radius:0;font-size:2.65rem;font-weight:750;letter-spacing:-.03em;min-height:62px;color:#1d2d4a;}
+.pf-amount-card input:focus{box-shadow:none;border-bottom-color:#426590;}
+.pf-currency{display:inline-block;background:#d9e7fa;padding:4px 9px;border-radius:20px;font-size:.76rem;color:#426590;margin-left:4px;}
+.pf-entry-alert{background:#f9f1d6;border:1px solid #e3d5aa;display:grid;gap:4px;margin:0 0 14px;}
+.pf-entry-alert strong{font-size:1rem}
+.pf-entry-alert span,.pf-entry-alert small{font-size:.82rem;line-height:1.45;color:#645722;}
+.pf-primary,.pf-secondary,.pf-danger{display:block;width:100%;box-sizing:border-box;min-height:46px;padding:12px 14px;border-radius:14px;cursor:pointer;font:inherit;font-size:.9rem;font-weight:700;text-align:center;}
+.pf-primary{background:#426590;color:white;border:1px solid #2d527d;box-shadow:0 3px 8px #42659022;}
+.pf-secondary{background:#fafdff;color:#426590;border:1px solid #b6cce6;}
+.pf-danger{background:#fff2f6;color:#a73757;border:1px solid #e4b7c6;}
+.pf-entry-actions{display:grid;gap:9px;}
+.pf-entry-error{color:#942743;background:#fff0f3;border:1px solid #e2b4c1;padding:12px;border-radius:13px;font-size:.85rem;line-height:1.5;}
+.pf-entry-error[hidden]{display:none;}
+.pf-account-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start;margin:12px 0 18px;}
+.pf-account-orb{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:12px;border-radius:50%;background:var(--orb-bg);border:2px solid color-mix(in srgb,var(--orb-fg) 30%,white);box-shadow:inset 0 0 0 2px var(--orb-bg),inset 0 0 0 3px white;color:#1d2d4a;cursor:pointer;overflow:hidden;min-width:0;text-align:center;font:inherit;}
+.pf-account-orb svg,.pf-account-detail svg{width:26px;height:26px;color:var(--orb-fg);flex:none;}
+.pf-account-orb span,.pf-account-orb small{color:#526780;font-size:.78rem;max-width:100%;overflow-wrap:anywhere;}
+.pf-account-orb strong{font-size:clamp(.95rem,4.5vw,1.35rem);max-width:100%;line-height:1.1;}
+.pf-account-orb small{font-size:.68rem;}
+.pf-account-detail{display:grid;justify-items:center;gap:7px;padding:24px;background:var(--orb-bg);border-radius:28px;border:2px solid color-mix(in srgb,var(--orb-fg) 30%,white);box-shadow:inset 0 0 0 3px white;margin-bottom:14px;}
+.pf-account-detail strong{font-size:2rem;line-height:1.2;}
+.pf-account-detail span,.pf-account-detail small{font-size:.85rem;color:#536b86;}
+.pf-account-detail-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:15px;}
+.pf-account-detail-actions button{flex:1 1 100px;}
+.pf-form-card h2{font-size:1rem;margin:0 0 10px;}
+.pf-account-row{border:0;background:transparent;color:#1d2d4a;padding:12px 0;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;width:100%;min-height:44px;font:inherit;font-size:.84rem;cursor:pointer;border-bottom:1px solid #e0e8f4;}
+.pf-account-row:last-child{border-bottom:0;}
+.pf-account-row>span{display:grid;gap:4px;}
+.pf-account-row small{font-size:.74rem;color:#5c6f8b;}
+.pf-positive{color:#35835b;}
+.pf-color-select{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;}
+.pf-color-select legend{font-size:.9rem;font-weight:650;margin-bottom:10px;}
+.pf-color-select label{display:block;min-height:36px;position:relative;cursor:pointer;}
+.pf-color-select input{position:absolute;inset:0;opacity:0;}
+.pf-color-select span{display:block;aspect-ratio:1;border-radius:50%;background:var(--orb-bg);border:2px solid var(--orb-fg);}
+.pf-color-select input:checked+span{box-shadow:0 0 0 3px #42659066,inset 0 0 0 3px white;}
+.pf-color-select input:focus-visible+span{outline:2px solid #426590;}
+@media(min-width:600px){.pf-account-grid{grid-template-columns:repeat(4,minmax(0,1fr));}}
+@media(max-width:340px){.pf-kind-tabs button{font-size:.73rem}.pf-form-card,.pf-amount-card{padding:12px;}.pf-account-orb{padding:7px;gap:3px;}.pf-account-orb svg{width:22px;height:22px;}}
+.pf-check-field{display:flex;align-items:center;gap:10px;font-size:.84rem;color:#426590;line-height:1.45;margin:0 0 14px;min-height:44px;}
+.pf-check-field input[type=checkbox]{width:21px;height:21px;accent-color:#426590;flex:none}
+.pf-recent{margin:0 0 14px;display:grid;gap:7px}
+.pf-recent>span{font-size:.78rem;color:#5c6f8b;font-weight:650;}
+.pf-recent>div{display:flex;flex-wrap:wrap;gap:6px}
+.pf-recent button{border:1px solid #c1d5eb;border-radius:20px;background:#e9f2fd;color:#426590;font:inherit;font-size:.78rem;padding:7px 11px;cursor:pointer;min-height:38px;text-align:left;}

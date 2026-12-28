@@ -1,0 +1,26 @@
+/* Mobile-first Settings, matched to the approved pale blue / navy finance design. */
+.pf-settings{width:100%;max-width:680px;margin:auto;padding:12px 0 110px;box-sizing:border-box;color:#1d2d4a}
+.pf-settings h1,.pf-settings h2,.pf-settings h3,.pf-settings p{margin:0;line-height:1.35}
+.pf-settings-heading{display:flex;gap:12px;align-items:center;margin:0 0 16px}
+.pf-settings-heading h1{font-size:clamp(26px,6vw,32px);color:#1d2d4a;line-height:1.15}
+.pf-settings-heading .pf-setting-button{width:auto;padding-inline:15px}
+.pf-setting-card{background:rgba(252,253,255,.95);border:1px solid #d6e1f0;box-shadow:0 2px 5px rgba(53,82,126,.07);border-radius:20px;padding:18px;margin:0 0 15px;display:grid;gap:12px;text-align:left}
+.pf-setting-card h2{font-size:20px;font-weight:750;color:#1d2d4a}.pf-setting-card h3{font-size:16px;margin:12px 0 5px}
+.pf-setting-help{font-size:14px;color:#506785;overflow-wrap:anywhere}.pf-setting-state{font-size:14px;font-weight:700;color:#355a83}
+.pf-setting-button{width:100%;min-height:44px;border:1px solid #c3d4e8;border-radius:13px;padding:10px 14px;line-height:1.25;color:#345777;background:#f8fbff;font:inherit;font-weight:700;cursor:pointer;text-align:center;box-sizing:border-box;white-space:normal}
+.pf-setting-button.primary{color:white;background:#345a83;border-color:#345a83}.pf-setting-button.danger{color:#ab3e53;border-color:#edd2da;background:#fff7f9}
+.pf-setting-button:focus-visible,.pf-settings input:focus-visible,.pf-settings summary:focus-visible{outline:3px solid #5688be;outline-offset:2px}.pf-setting-button:disabled{opacity:.55;cursor:progress}
+.pf-setting-field{display:grid;gap:5px;font-size:14px;font-weight:650;color:#3e5876;min-width:0}
+.pf-setting-field input{display:block;width:100%;box-sizing:border-box;border:1px solid #cddceb;border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;background:#fff;color:#1d2d4a;min-height:44px}
+.pf-setting-form,.pf-setting-detail-body,.pf-setting-list-row{display:grid;gap:10px}
+.pf-setting-segments,.pf-setting-actions{display:flex;gap:10px}.pf-setting-segments>* , .pf-setting-actions>*{flex:1;min-width:0}
+.pf-setting-details{border:1px solid #dae4f2;border-radius:13px;background:#f7faff;padding:12px 14px;overflow-wrap:anywhere}
+.pf-setting-details summary{cursor:pointer;color:#345777;font-weight:700;min-height:32px;line-height:1.4;display:list-item}
+.pf-setting-detail-body{padding-top:10px}.pf-setting-list-row{border-top:1px solid #e0e8f3;padding-top:10px;margin-top:3px}
+.pf-setting-confirm:empty{display:none}.pf-setting-confirm{background:#eef4fc;border-radius:12px;padding:12px;display:grid;gap:10px}
+.pf-setting-notice{position:sticky;top:0;z-index:2;padding:12px;border-radius:12px;background:#e3f3e9;color:#256b4b;font-size:14px;font-weight:650;margin-bottom:12px!important;box-shadow:0 3px 8px #32517316}
+.pf-setting-notice.error{background:#fce6eb;color:#a53249}.pf-setting-notice[hidden],.pf-setting-button[hidden]{display:none}
+.pf-setting-footer{text-align:center;color:#5c6f8b;font-size:13px;padding:8px 6px 0}
+@media(max-width:360px){.pf-setting-card{padding:14px}.pf-setting-actions{flex-wrap:wrap}.pf-setting-button{font-size:14px}}
+
+.pf-setting-field[hidden]{display:none!important}

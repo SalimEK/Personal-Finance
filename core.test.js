@@ -1,0 +1,135 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as C from './core.js';
+const clone=s=>structuredClone(s);
+function setup(date='2026-12-28'){
+ const s=C.createState();s.demo=true;s.settings.demoDate=date;
+ s.accounts=[
+  {id:'cash',name:'Cash',currency:'USD',opening:0,kind:'cash'},
+  {id:'lb',name:'LBP cash',currency:'LBP',opening:0,kind:'cash',fx:'89500'},
+  {id:'saving',name:'Savings',currency:'USD',opening:0,kind:'savings'}
+ ];return s;
+}
+const tx=(s,e)=>C.addTransaction(s,{date:s.settings.demoDate,type:'expense',accountId:'cash',currency:'USD',amount:1000,categoryId:'groceries',...e});
+const bill=(s,extra={})=>C.upsertBill(s,{id:'rent',name:'Rent',amount:20000,currency:'USD',day:28,start:'2026-12-28',mode:'manual',categoryId:'home',subcategory:'Rent',accountId:'cash',...extra});
+test('demo reconciles every approved homepage value',()=>{
+ const s=C.demoState();const d=C.derive(s);
+ assert.equal(d.income,320000);assert.equal(d.expenses,97400);assert.equal(d.available,112600);assert.equal(d.priorExpenses,99800);
+ assert.equal(d.remainingBills,15000);assert.equal(d.flexibleBudget,120000);assert.equal(d.flexibleSpent,7400);assert.equal(d.unassigned,30000);
+ assert.deepEqual(d.accounts.map(a=>a.balance),[160000,61600,12600,20000,250000,80000,35000,15000]);
+ assert.deepEqual(d.categories.slice(0,6).map(c=>[c.spent,c.limit,c.prior]),[[3200,35000,4300],[1800,20000,2500],[1400,20000,2000],[500,15000,500],[300,15000,300],[200,15000,200]]);
+ assert.equal(d.bills[0].dueDate,'2026-12-28');assert.equal(d.bills[0].paidDate,'2026-12-27');
+});
+test('27th pay cycle boundaries and month/day clamping',()=>{
+ assert.deepEqual(C.cycleFor('2026-12-28'),{start:'2026-12-27',end:'2027-01-26',next:'2027-01-27',daysRemaining:30,elapsedDays:2,totalDays:31});
+ assert.equal(C.cycleFor('2027-01-26').start,'2026-12-27');assert.equal(C.cycleFor('2027-01-27').start,'2027-01-27');
+ assert.equal(C.cycleFor('2024-02-28',31).end,'2024-02-28');assert.equal(C.cycleFor('2024-02-29',31).start,'2024-02-29');
+ assert.equal(C.cycleFor('2025-02-28',31).next,'2025-03-31');assert.equal(C.cycleFor('2027-01-01',1).end,'2027-01-31');
+ assert.throws(()=>C.cycleFor('2025-02-29'));assert.throws(()=>C.cycleFor('2026-12-01',0));
+});
+test('minor units and precise historical FX rounding',()=>{
+ assert.equal(C.parseMoney('12.34'),1234);assert.equal(C.parseMoney('89,500','LBP'),89500);
+ assert.throws(()=>C.parseMoney('0.001'));assert.throws(()=>C.parseMoney('1.1','LBP'));assert.throws(()=>C.parseMoney('-1'));
+ assert.equal(C.convertMoney(89500,'LBP','USD','89500'),100);
+ assert.equal(C.convertMoney(101,'USD','LBP','89500'),90395);
+ assert.equal(C.convertMoney(1,'USD','LBP','1.5'),0);assert.equal(C.formatMoney(1250),'$12.50');
+ const s=setup();tx(s,{type:'income',amount:100000});
+ const e=tx(s,{amount:89500,currency:'LBP',accountId:'lb',fx:'89500'});
+ assert.equal(e.usdMinor,100);s.accounts[1].fx='90000';assert.equal(C.derive(s).expenses,100);
+ assert.throws(()=>tx(s,{currency:'LBP',accountId:'lb',fx:0}));
+});
+test('expected income is not spendable before received',()=>{
+ const s=setup();s.settings.expectedIncome=100000;s.accounts[0].opening=100000;assert.equal(C.derive(s).available,0);
+ tx(s,{type:'income',amount:100000});assert.equal(C.derive(s).available,100000);
+});
+test('bill reservation clears exactly once and payment does not double deduct',()=>{
+ const s=setup();tx(s,{type:'income',amount:100000});s.budgets.groceries=50000;s.settings.savingsTarget=10000;bill(s);
+ const before=C.derive(s);assert.equal(before.remainingBills,20000);
+ const first=C.payOccurrence(s,'rent@2026-12-28',{date:'2026-12-27'});
+ const second=C.payOccurrence(s,'rent@2026-12-28',{date:'2026-12-28'});
+ assert.equal(first.id,second.id);assert.equal(s.transactions.length,2);
+ const after=C.derive(s);assert.equal(after.remainingBills,0);assert.equal(after.expenses,20000);assert.equal(after.available,before.available);
+ assert.equal(after.bills[0].paidDate,'2026-12-27');
+ const edited=C.updateTransaction(s,first.id,{amount:21000,date:'2026-12-28'});assert.equal(edited.occurrenceId,first.occurrenceId);assert.equal(C.derive(s).expenses,21000);
+ C.deleteTransaction(s,first.id);assert.equal(C.derive(s).remainingBills,20000);assert.equal(C.derive(s).expenses,0);assert.equal(C.validateState(s),true);
+});
+test('transfer and savings earmark accounting never treat movement as expense',()=>{
+ const s=setup();tx(s,{type:'income',amount:100000});s.settings.savingsTarget=20000;
+ const before=C.derive(s);assert.equal(before.available,80000);
+ tx(s,{type:'transfer',amount:20000,toAccountId:'saving',savingsContribution:true});
+ let d=C.derive(s);assert.equal(d.available,before.available);assert.equal(d.savingsRemaining,0);assert.equal(d.expenses,0);assert.equal(d.accounts[2].balance,20000);
+ tx(s,{type:'transfer',amount:10000,toAccountId:'lb',fx:'89500',toAmount:8950000});
+ d=C.derive(s);assert.equal(d.expenses,0);assert.equal(d.income,100000);assert.equal(d.accounts[1].balance,8950000);
+ assert.throws(()=>tx(s,{type:'transfer',toAccountId:'cash'}));
+ assert.throws(()=>tx(s,{type:'transfer',toAccountId:'saving',toAmount:12}));
+});
+test('expense/refund links preserve ledger and reject excessive refunds',()=>{
+ const s=setup();tx(s,{type:'income',amount:100000});s.budgets.groceries=50000;
+ const e=tx(s,{amount:1000,payee:'Test'});
+ tx(s,{type:'refund',refundOf:e.id,amount:600});
+ assert.equal(C.derive(s).expenses,400);assert.equal(C.derive(s).flexibleSpent,400);
+ assert.throws(()=>tx(s,{type:'refund',refundOf:e.id,amount:500}));
+ assert.throws(()=>C.deleteTransaction(s,e.id));assert.throws(()=>C.updateTransaction(s,e.id,{amount:500}));
+ assert.equal(C.validateState(s),true);
+});
+test('separate automatic verification, overdue, failed and skipped occurrence states',()=>{
+ const s=setup('2026-12-29');bill(s,{mode:'auto'});let o=C.occurrences(s,'2026-12-27','2027-01-26')[0];
+ assert.equal(o.status,'pending');assert.equal(C.derive(s).expenses,0);
+ C.setOccurrenceStatus(s,o.id,'failed');assert.equal(C.derive(s).remainingBills,20000);
+ C.setOccurrenceStatus(s,o.id,'skipped');assert.equal(C.derive(s).remainingBills,0);
+ assert.throws(()=>C.payOccurrence(s,o.id));C.setOccurrenceStatus(s,o.id,null);
+ assert.equal(C.derive(s).remainingBills,20000);
+ const b=C.upsertBill(s,{...s.bills[0],id:'manual',mode:'manual'});assert.equal(C.occurrences(s,'2026-12-28','2026-12-28').find(o=>o.billId===b.id).status,'overdue');
+});
+test('monthly day 31 clamps, weekly/yearly anchors and prospective edits retain past occurrence',()=>{
+ const s=setup('2027-03-15');bill(s,{start:'2026-12-31',day:31});
+ assert.deepEqual(C.occurrences(s,'2026-12-01','2027-03-31').map(o=>o.dueDate),['2026-12-31','2027-01-31','2027-02-28','2027-03-31']);
+ C.upsertBill(s,{...s.bills[0],day:15,amount:25000},'2027-03-15');
+ const old=C.occurrences(s,'2027-02-01','2027-03-31');assert.deepEqual(old.map(o=>[o.dueDate,o.amount]),[['2027-02-28',20000],['2027-03-15',25000]]);
+ C.archiveBill(s,'rent','2027-03-16');assert.equal(C.occurrences(s,'2027-04-01','2027-05-01').length,0);
+ C.upsertBill(s,{...s.bills[0],id:'weekly',name:'Weekly',frequency:'weekly',start:'2027-03-01',active:true,end:undefined,effectiveStart:undefined});
+ assert.deepEqual(C.occurrences(s,'2027-03-17','2027-03-30').filter(x=>x.billId==='weekly').map(o=>o.dueDate),['2027-03-22','2027-03-29']);
+ C.upsertBill(s,{...s.bills[0],id:'yearly',name:'Annual',frequency:'yearly',start:'2024-02-29',day:29,active:true,end:undefined,effectiveStart:undefined});
+ assert.deepEqual(C.occurrences(s,'2025-01-01','2027-12-31').filter(x=>x.billId==='yearly').map(o=>o.dueDate),['2025-02-28','2026-02-28','2027-02-28']);
+ assert.equal(C.validateState(s),true);
+});
+test('prior comparison uses same number of elapsed days, and full optional period',()=>{
+ const s=setup('2026-12-28');tx(s,{date:'2026-11-27',amount:1000});tx(s,{date:'2026-11-29',amount:2000});
+ const prior=C.priorCycles(s,undefined,1,true)[0];assert.equal(prior.end,'2026-11-28');assert.equal(prior.expenses,1000);
+ assert.equal(C.priorCycles(s,undefined,1,false)[0].expenses,3000);
+});
+test('strict backup validation, duplicate payments and malformed date integrity',()=>{
+ const s=C.demoState();assert.equal(C.validateState(s),true);
+ let bad=clone(s);bad.transactions.push({...bad.transactions[1],id:'duplicate-rent'});assert.throws(()=>C.validateState(bad),/Duplicate bill payment/);
+ bad=clone(s);bad.transactions[0].accountId='missing';assert.throws(()=>C.validateState(bad));
+ bad=clone(s);bad.transactions[0].date='2026-02-31';assert.throws(()=>C.validateState(bad));
+ bad=clone(s);bad.transactions[0].usdMinor=1;assert.throws(()=>C.validateState(bad),/conversion/);
+ bad=clone(s);bad.budgets.missingCategory=100;assert.throws(()=>C.validateState(bad));
+});
+test('actual account balances cap spendable cash and budget deficit is explicit',()=>{
+ const s=setup();tx(s,{type:'income',amount:100000});bill(s);s.settings.savingsTarget=10000;s.budgets.groceries=100000;
+ tx(s,{type:'transfer',amount:60000,toAccountId:'saving'});
+ let d=C.derive(s);assert.equal(d.available,10000);assert.equal(d.cashAfterReservations,10000);
+ tx(s,{amount:15000});d=C.derive(s);assert.equal(d.available,0);assert.ok(d.deficit>0);
+});
+test('savings contribution cannot inflate income-plan availability even with large past balance and no allocation',()=>{
+ const s=setup();s.accounts[0].opening=500000;tx(s,{type:'income',amount:100000});s.settings.savingsTarget=20000;
+ const before=C.derive(s);assert.equal(before.available,80000);assert.equal(before.cashPlan,80000);assert.equal(before.flexibleBudget,0);assert.equal(before.budgetConfigured,false);
+ tx(s,{type:'transfer',amount:20000,toAccountId:'saving',savingsContribution:true});
+ const after=C.derive(s);assert.equal(after.available,before.available);assert.equal(after.cashPlan,before.cashPlan);assert.equal(after.savingsRemaining,0);
+ tx(s,{type:'transfer',amount:5000,toAccountId:'saving',savingsContribution:true});assert.equal(C.derive(s).available,75000);
+ s.budgets.groceries=0;assert.equal(C.derive(s).budgetConfigured,true);assert.equal(C.derive(s).available,0);
+});
+test('prior-cycle unpaid bills stay reserved until late payment; early payment settles future occurrence without duplicate',()=>{
+ const s=setup('2026-12-29');s.accounts[0].opening=500000;tx(s,{type:'income',amount:200000});
+ bill(s,{day:26,start:'2026-12-26'});
+ const before=C.derive(s);
+ assert.equal(before.remainingBills,40000);assert.equal(before.bills[0].status,'overdue');
+ C.payOccurrence(s,'rent@2026-12-26',{date:'2026-12-29'});
+ const late=C.derive(s);assert.equal(late.remainingBills,20000);assert.equal(late.expenses,20000);assert.equal(late.available,before.available);
+ const history=C.occurrences(s,'2026-12-26','2026-12-26')[0];assert.equal(history.paidDate,'2026-12-29');assert.equal(history.status,'paid');
+ C.payOccurrence(s,'rent@2027-01-26',{date:'2026-12-29'});
+ assert.equal(C.derive(s).remainingBills,0);assert.equal(C.derive(s).available,before.available);
+ assert.equal(C.occurrences(s,'2027-01-26','2027-01-26')[0].paidDate,'2026-12-29');assert.equal(s.transactions.filter(t=>t.occurrenceId).length,2);
+ assert.equal(C.validateState(s),true);
+});

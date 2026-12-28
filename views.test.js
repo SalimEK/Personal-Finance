@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createState,demoState} from './core.js';
+import {renderView,reportWindows} from './views.js';
+function screen(){return {classList:{add(){}},querySelectorAll(){return []},querySelector(){return null},innerHTML:'',prepend(){throw Error('Rendering unexpectedly failed')}}}
+function render(name,state,extra={}){const root=screen();renderView(name,root,{state,date:state.settings.demoDate||'2026-12-28',privacy:false,onChange(){},navigate(){},openEntry(){},...extra});return root.innerHTML}
+test('all detail screens render using both empty and demo data',()=>{
+ for(const state of [createState(),demoState()])for(const name of ['activity','trends','budget','bills'])assert.ok(render(name,state).length>500)
+});
+test('same elapsed reports use current period and exactly requested prior periods',()=>{
+ const windows=reportWindows('2026-12-28','cycle',3,'elapsed',27);
+ assert.equal(windows.length,4);assert.deepEqual(windows.map(({start,end})=>[start,end]),[['2026-12-27','2026-12-28'],['2026-11-27','2026-11-28'],['2026-10-27','2026-10-28'],['2026-09-27','2026-09-28']]);
+});
+test('completed comparisons exclude open period; calendar months clamp leap days',()=>{
+ const windows=reportWindows('2027-03-31','month',3,'closed',27);
+ assert.equal(windows.length,3);assert.deepEqual(windows[0],{start:'2027-02-01',end:'2027-02-28',fullEnd:'2027-02-28'});
+ const elapsed=reportWindows('2028-03-31','month',3,'elapsed',27);assert.equal(elapsed[1].end,'2028-02-29');assert.equal(elapsed[0].end,'2028-03-31');
+});
+test('calendar uses actual paid date, not rent due date; home day navigation preselects correct day',()=>{
+ const html=render('activity',demoState(),{selectedDate:'2026-12-27'});
+ const day=(d)=>html.match(new RegExp('data-day="'+d+'"[\\s\\S]*?<\\/button>'))?.[0];
+ assert.match(day('2026-12-27'),/v-dot v-paid/);assert.doesNotMatch(day('2026-12-28'),/v-dot v-paid/);
+ assert.match(day('2026-12-27'),/aria-pressed="true"/);assert.match(html,/Paid 27 Dec · Actual \$900/);
+});
+test('private budget view hides actual edit fields and amounts by default',()=>{
+ const html=render('budget',demoState(),{privacy:true});
+ assert.match(html,/Reveal plan to edit/);assert.doesNotMatch(html,/\$3,200|value="3200"/);
+});
+test('payee labels are escaped before HTML insertion',()=>{
+ const state=demoState();state.transactions.find(t=>t.id==='rent-current').payee='<img src=x onerror=alert(1)>';
+ const html=render('activity',state,{selectedDate:'2026-12-27'});
+ assert.match(html,/&lt;img src=x onerror=alert\(1\)&gt;/);assert.doesNotMatch(html,/<img src=x/);
+});

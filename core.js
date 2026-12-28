@@ -1,0 +1,430 @@
+// Local financial domain. Dates are civil ISO dates; money is stored in minor units.
+// USD has two decimals, LBP zero. FX means actual LBP per USD recorded at posting.
+const VERSION = 1;
+const DAY = 86400000;
+const CURRENCIES = ['USD','LBP'];
+const TYPES = ['expense','income','transfer','refund','adjustment'];
+const PALETTE = [
+ ['Groceries','food','#3274b3',['Supermarket','Market']],
+ ['Dining out','restaurant','#7950ae',['Restaurant','Coffee']],
+ ['Fuel','fuel','#b7723b',['Petrol','Diesel']],
+ ['Home','home','#35835b',['Appliances','Maintenance','Rent','Utilities']],
+ ['Health','health','#b34f7e',['Pharmacy','Doctor']],
+ ['Personal','personal','#977b2e',['Clothes','Subscriptions']],
+ ['Bills','bill','#378a95',['Internet','Subscription','Utilities']],
+ ['Other','other','#8667ab',[]]
+];
+const fail = message => { throw new Error(message); };
+const ensure = (condition,message) => condition || fail(message);
+const int = (n,label='Amount',signed=false) => { ensure(Number.isSafeInteger(n) && (signed || n>=0),label+' must be a whole number of minor units.'); return n; };
+const nonempty = (s,label) => { ensure(typeof s==='string' && s.trim().length>0,label+' is required.');return s.trim();};
+const curr = c => { ensure(CURRENCIES.includes(c),'Unsupported currency.');return c; };
+const copy = value => JSON.parse(JSON.stringify(value));
+const sum = array => array.reduce((a,b)=>int(a+b,'Total',true),0);
+const text = (v='') => typeof v==='string' ? v.trim() : '';
+const inRange = (d,a,b) => d>=a && d<=b;
+function dateObj(s){
+  ensure(typeof s==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s),'Invalid date.');
+  const d=new Date(s+'T00:00:00Z');
+  ensure(!Number.isNaN(d.valueOf()) && d.toISOString().slice(0,10)===s,'Invalid date.');
+  return d;
+}
+const iso = date => date.toISOString().slice(0,10);
+export function today(){ const d=new Date();return [d.getFullYear(),d.getMonth()+1,d.getDate()].map((n,i)=>i===0?String(n).padStart(4,'0'):String(n).padStart(2,'0')).join('-'); }
+export function shiftDate(s,n){return iso(new Date(dateObj(s).valueOf()+n*DAY));}
+const days = (a,b)=>(dateObj(b).valueOf()-dateObj(a).valueOf())/DAY;
+const monthDate=(year,month,day)=>{const d=new Date(0);d.setUTCFullYear(year,month+1,0);const end=d.getUTCDate();d.setUTCFullYear(year,month,Math.min(day,end));return iso(d);};
+const monthOffset=(s,offset,day)=>{const d=dateObj(s);return monthDate(d.getUTCFullYear(),d.getUTCMonth()+offset,day??d.getUTCDate());};
+const stateDate=(s,d)=>d??s.settings?.demoDate??today();
+export const uid = ()=>globalThis.crypto?.randomUUID?.()??'id-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
+export function parseMoney(value,currency='USD'){
+  curr(currency);const v=String(value).trim().replace(/,/g,'');
+  ensure(/^\d+(?:\.\d+)?$/.test(v),'Enter a positive amount.');
+  const [whole,frac='']=v.split('.'),scale=currency==='USD'?2:0;
+  ensure(frac.length<=scale,'Too many decimal places for '+currency+'.');
+  const n=BigInt(whole)*10n**BigInt(scale)+BigInt(frac.padEnd(scale,'0')||'0');
+  ensure(n<=BigInt(Number.MAX_SAFE_INTEGER),'Amount is too large.');return Number(n);
+}
+export function formatMoney(minor,currency='USD',options={}){
+  curr(currency);int(minor,'Amount',true);
+  const scale=currency==='USD'?100:1;
+  const digits=currency==='USD'?(options.compact===false?2:minor%100?2:0):0;
+  return new Intl.NumberFormat('en-US',{style:'currency',currency,currencyDisplay:currency==='USD'?'narrowSymbol':'code',minimumFractionDigits:digits,maximumFractionDigits:digits}).format(minor/scale);
+}
+function rateRatio(v){
+  const str=String(v??'').trim();
+  ensure(/^\d+(?:\.\d{1,8})?$/.test(str) && Number(str)>0 && Number.isFinite(Number(str)), 'Enter the actual LBP per USD exchange rate (up to 8 decimal places).');
+  const [a,b='']=str.split('.');
+  return [BigInt(a+b),10n**BigInt(b.length)];
+}
+const roundRatio=(n,d)=>{ensure(d>0n,'Invalid currency rate.');const sign=n<0n?-1n:1n;const value=sign*((2n*(n*sign)+d)/(2n*d));ensure(value<=BigInt(Number.MAX_SAFE_INTEGER)&&value>=BigInt(Number.MIN_SAFE_INTEGER),'Currency conversion is too large.');return Number(value);};
+export function convertMoney(amount,from,to,fx){
+  curr(from);curr(to);int(amount,'Amount',true);
+  if(from===to)return amount;
+  const [num,den]=rateRatio(fx);
+  return from==='LBP'?roundRatio(BigInt(amount)*100n*den,num):roundRatio(BigInt(amount)*num,100n*den);
+}
+export const usdValue = (amount,currency,fx)=>convertMoney(amount,currency,'USD',fx);
+export function cycleFor(date,payday=27){
+  dateObj(date);ensure(Number.isInteger(payday)&&payday>=1&&payday<=31,'Payday must be between 1 and 31.');
+  let start=monthOffset(date,0,payday);if(start>date)start=monthOffset(date,-1,payday);
+  const next=monthOffset(start,1,payday),end=shiftDate(next,-1);
+  return {start,end,next,daysRemaining:days(date,next),elapsedDays:days(start,date)+1,totalDays:days(start,next)};
+}
+function ids(array,label){ensure(Array.isArray(array),label+' must be a list.');const seen=new Set();for(const a of array){ensure(a&&typeof a==='object','Invalid '+label+' entry.');const id=nonempty(a.id,label+' ID');ensure(!(id in Object.prototype)&&id!=='prototype','Invalid '+label+' ID.');ensure(!seen.has(id),'Duplicate '+label+' ID.');seen.add(id);}return seen;}
+export function createState(){
+  return {version:VERSION,settings:{payday:27,expectedIncome:0,savingsTarget:0,carryover:0,buffer:0,privacy:'standard'},accounts:[],categories:PALETTE.map(([name,icon,color,subcategories])=>({id:name.toLowerCase().replace(/ /g,'-'),name,color,icon,subcategories,preset:true})),payees:[],budgets:{},budgetPeriods:{},bills:[],transactions:[],billStatuses:{},demo:false};
+}
+const findAcc=(s,id)=>s.accounts.find(x=>x.id===id)??fail('Choose a valid account.');
+const findCat=(s,id)=>s.categories.find(x=>x.id===id)??fail('Choose a valid category.');
+function normaliseEntry(s,input,existing={}){
+  const e={...existing,...input};
+  ensure(TYPES.includes(e.type),'Invalid transaction type.');
+  dateObj(e.date);ensure(e.date<=stateDate(s),'Future dates are for scheduled bills, not posted transactions.');
+  e.id=e.id||uid();nonempty(e.id,'Transaction ID');
+  const account=findAcc(s,e.accountId);e.currency=curr(e.currency??account.currency);
+  int(e.amount);ensure(e.amount>0,'Amount must be greater than zero.');
+  if(e.currency==='LBP'||account.currency!==e.currency)rateRatio(e.fx);
+  e.usdMinor=usdValue(e.amount,e.currency,e.fx);
+  // Optional actual debit preserves bank/cash amount in the account currency.
+  const converted=convertMoney(e.amount,e.currency,account.currency,e.fx);
+  const accountAmount=e.accountAmount??converted;
+  int(accountAmount,'Account amount');ensure(accountAmount>0,'Account amount must be greater than zero.');
+  if(account.currency===e.currency)ensure(accountAmount===e.amount,'Same-currency account amount must equal transaction amount.');
+  e.accountAmount=accountAmount;
+  if(e.type==='transfer'){
+    const target=findAcc(s,e.toAccountId);ensure(target.id!==account.id,'Choose a different destination account.');
+    const expected=convertMoney(accountAmount,account.currency,target.currency,e.fx);
+    e.toAmount=e.toAmount??expected;int(e.toAmount,'Destination amount');ensure(e.toAmount>0,'Destination amount must be greater than zero.');
+    if(account.currency===target.currency)ensure(e.toAmount===accountAmount,'Same-currency transfers must balance.');
+    e.savingsContribution=Boolean(e.savingsContribution);delete e.categoryId;delete e.subcategory;delete e.refundOf;
+  }else{
+    delete e.toAccountId;delete e.toAmount;delete e.savingsContribution;
+    if(e.type==='expense'||e.type==='refund'){
+      const cat=findCat(s,e.categoryId);if(e.subcategory)ensure(cat.subcategories.includes(e.subcategory),'Invalid subcategory.'); else delete e.subcategory;
+      if(e.type==='refund' && e.refundOf){
+        const original=s.transactions.find(t=>t.id===e.refundOf);ensure(original?.type==='expense','Refund must refer to an expense.');
+        ensure(original.categoryId===e.categoryId,'Refund category must match the original expense.');
+        ensure(e.date>=original.date,'Refund cannot predate the expense.');
+        const refunded=sum(s.transactions.filter(t=>t.id!==e.id && t.type==='refund'&&t.refundOf===original.id).map(t=>t.usdMinor??usdValue(t.amount,t.currency,t.fx)));
+        ensure(refunded+e.usdMinor<=postedUSD(original),'Refund exceeds the original expense.');
+      }
+    }else{delete e.categoryId;delete e.subcategory;delete e.refundOf;}
+  }
+  if(e.type==='adjustment')ensure(['increase','decrease'].includes(e.direction),'Choose adjustment direction.');else delete e.direction;
+  if(e.occurrenceId)ensure(e.type==='expense','Only expenses can settle a bill occurrence.');else delete e.occurrence;
+  e.payee=text(e.payee);e.note=text(e.note);
+  e.createdAt=existing.createdAt??e.createdAt??new Date().toISOString();
+  e.updatedAt=new Date().toISOString();
+  return e;
+}
+const occurrenceId=(billId,d)=>billId+'@'+d;
+function billDates(b,start,end){
+  const first=b.start||start, last=b.end&&b.end<end?b.end:end;
+  if(b.effectiveStart&&b.effectiveStart>start)start=b.effectiveStart;
+  if(last<start || last<first)return [];
+  dateObj(first);dateObj(last);
+  const result=[],frequency=b.frequency??'monthly';
+  if(frequency==='weekly'){
+    let d=shiftDate(first,Math.max(0,Math.ceil(days(first,start)/7))*7);
+    for(;d<=last;d=shiftDate(d,7))if(d>=start)result.push(d);
+  }else if(frequency==='yearly'){
+    const f=dateObj(first);
+    for(let y=Math.max(f.getUTCFullYear(),dateObj(start).getUTCFullYear());y<=dateObj(last).getUTCFullYear();y++){
+      const d=monthDate(y,f.getUTCMonth(),b.day??f.getUTCDate());if(d>=first&&inRange(d,start,last))result.push(d);
+    }
+  }else{
+    const begin=start>first?start:first,day=b.day??dateObj(first).getUTCDate();
+    let d=monthOffset(begin,0,day);if(d<begin)d=monthOffset(begin,1,day);
+    for(;d<=last;d=monthOffset(d,1,day))result.push(d);
+  }
+  return result;
+}
+function occurrenceFromBill(b,d){return {id:occurrenceId(b.id,d),billId:b.id,name:b.name,dueDate:d,amount:b.amount,currency:b.currency,fx:b.fx,usdMinor:usdValue(b.amount,b.currency,b.fx),accountId:b.accountId,categoryId:b.categoryId,subcategory:b.subcategory,payee:b.payee||b.name,mode:b.mode??'manual'};}
+function occurrenceRaw(s,id){
+  const linked=s.transactions.find(t=>t.occurrenceId===id);
+  if(linked?.occurrence)return copy(linked.occurrence);
+  const snapshot=s.occurrenceSnapshots?.[id];if(snapshot)return copy(snapshot);
+  const i=id.lastIndexOf('@');ensure(i>0,'Invalid bill occurrence.');
+  const bill=s.bills.find(b=>b.id===id.slice(0,i));ensure(bill,'Bill not found.');
+  const date=id.slice(i+1);dateObj(date);ensure(billDates(bill,date,date).includes(date),'Bill is not scheduled for this date.');
+  return occurrenceFromBill(bill,date);
+}
+function occurrenceStatus(s,o,asOf){
+  const tx=s.transactions.find(t=>t.occurrenceId===o.id&&t.date<=asOf);
+  if(tx)return {...o,status:'paid',transactionId:tx.id,paidDate:tx.date,paidAmount:tx.amount,paidCurrency:tx.currency};
+  const explicit=Object.hasOwn(s.billStatuses,o.id)?s.billStatuses[o.id]:undefined;
+  if(explicit)return {...o,status:explicit};
+  return {...o,status:o.mode==='auto'&&o.dueDate<=asOf?'pending':o.dueDate<asOf?'overdue':'upcoming'};
+}
+export function occurrences(s,start,end,asOf=stateDate(s)){
+  dateObj(start);dateObj(end);dateObj(asOf);ensure(start<=end,'Invalid date range.');
+  const map=new Map();
+  for(const bill of s.bills){
+    if(bill.active===false&&!bill.end)continue;
+    for(const d of billDates(bill,start,end)){const o=occurrenceFromBill(bill,d);map.set(o.id,o);}
+  }
+  for(const o of Object.values(s.occurrenceSnapshots??{}))if(inRange(o.dueDate,start,end))map.set(o.id,copy(o));
+  for(const t of s.transactions)if(t.occurrence&&inRange(t.occurrence.dueDate,start,end))map.set(t.occurrenceId,copy(t.occurrence));
+  return [...map.values()].sort((a,b)=>a.dueDate.localeCompare(b.dueDate)||a.name.localeCompare(b.name)).map(o=>occurrenceStatus(s,o,asOf));
+}
+function addPayee(s,entry){if(entry.payee&&!s.payees.some(p=>typeof p==='string'&&p.toLowerCase()===entry.payee.toLowerCase()))s.payees.push(entry.payee);}
+export function addTransaction(s,input){
+  const e=normaliseEntry(s,input);
+  ensure(!s.transactions.some(t=>t.id===e.id),'Transaction ID already exists.');
+  if(e.occurrenceId){
+    const previous=s.transactions.find(t=>t.occurrenceId===e.occurrenceId);if(previous)return previous;
+    e.occurrence=occurrenceRaw(s,e.occurrenceId);
+    ensure(s.billStatuses[e.occurrenceId]!=='skipped','Restore the skipped occurrence before recording payment.');
+    delete s.billStatuses[e.occurrenceId];
+  }
+  s.transactions.push(e);addPayee(s,e);return e;
+}
+export function updateTransaction(s,id,input){
+  const idx=s.transactions.findIndex(t=>t.id===id);ensure(idx!==-1,'Transaction not found.');const old=s.transactions[idx];
+  ensure(input.occurrenceId===undefined||input.occurrenceId===old.occurrenceId,'Cannot move a linked bill payment to another occurrence.');
+  const combined={...input,id,occurrenceId:old.occurrenceId,occurrence:old.occurrence};
+  // Recompute saved original-account amount whenever transaction amount/currency/rate changes.
+  if((input.amount!==undefined||input.currency!==undefined||input.fx!==undefined||input.accountId!==undefined)&&input.accountAmount===undefined)combined.accountAmount=undefined;
+  if((input.amount!==undefined||input.currency!==undefined||input.fx!==undefined||input.accountId!==undefined||input.toAccountId!==undefined)&&input.toAmount===undefined)combined.toAmount=undefined;
+  const e=normaliseEntry(s,combined,old);
+  const refunds=s.transactions.filter(t=>t.refundOf===id);
+  if(refunds.length){ensure(e.type==='expense'&&refunds.every(r=>r.categoryId===e.categoryId&&r.date>=e.date),'This expense has linked refunds.');ensure(sum(refunds.map(postedUSD))<=e.usdMinor,'Amount cannot be below linked refunds.');}
+  s.transactions[idx]=e;addPayee(s,e);return e;
+}
+export function deleteTransaction(s,id){
+  const idx=s.transactions.findIndex(t=>t.id===id);ensure(idx!==-1,'Transaction not found.');
+  ensure(!s.transactions.some(t=>t.refundOf===id),'Delete or unlink associated refunds first.');
+  const [removed]=s.transactions.splice(idx,1);
+  if(removed.occurrence){s.occurrenceSnapshots??={};s.occurrenceSnapshots[removed.occurrenceId]=copy(removed.occurrence);}
+  return removed;
+}
+export function payOccurrence(s,id,input={}){
+  const existing=s.transactions.find(t=>t.occurrenceId===id);if(existing)return existing;
+  const o=occurrenceRaw(s,id);ensure(s.billStatuses[id]!=='skipped','Restore the skipped occurrence first.');
+  return addTransaction(s,{type:'expense',date:stateDate(s),amount:o.amount,currency:o.currency,fx:o.fx,accountId:o.accountId,categoryId:o.categoryId,subcategory:o.subcategory,payee:o.payee, ...input, occurrenceId:id,type:'expense'});
+}
+export function setOccurrenceStatus(s,id,status){
+  const o=occurrenceRaw(s,id);ensure(!s.transactions.some(t=>t.occurrenceId===id),'Remove the linked payment before changing bill status.');
+  ensure([null,'','upcoming','pending','skipped','failed'].includes(status),'Invalid bill status.');
+  s.occurrenceSnapshots??={};s.occurrenceSnapshots[id]=o;
+  if(status==='skipped'||status==='failed')s.billStatuses[id]=status;
+  else delete s.billStatuses[id];
+  return occurrenceStatus(s,o,stateDate(s));
+}
+export function accountBalances(s,date=stateDate(s)){
+  dateObj(date);const b=new Map(s.accounts.map(a=>[a.id,int(a.opening??0,'Opening balance',true)]));
+  const move=(id,n)=>b.set(id,int((b.get(id)??0)+n,'Account balance',true));
+  for(const t of s.transactions.filter(t=>t.date<=date)){
+    const account=findAcc(s,t.accountId),a=t.accountAmount??convertMoney(t.amount,t.currency,account.currency,t.fx);
+    if(t.type==='transfer'){move(t.accountId,-a);move(t.toAccountId,t.toAmount);}
+    else if(t.type==='income'||t.type==='refund'||(t.type==='adjustment'&&t.direction==='increase'))move(t.accountId,a);
+    else move(t.accountId,-a);
+  }
+  return s.accounts.map(a=>({...a,balance:b.get(a.id)}));
+}
+const postedUSD=t=>t.usdMinor??usdValue(t.amount,t.currency,t.fx);
+const spending=t=>t.type==='expense'?postedUSD(t):t.type==='refund'?-postedUSD(t):0;
+function fixed(s,t){return !!t.occurrenceId||!!t.fixed||(t.type==='refund'&&!!t.refundOf&&!!s.transactions.find(x=>x.id===t.refundOf)?.occurrenceId);}
+function between(s,start,end){return s.transactions.filter(t=>inRange(t.date,start,end));}
+export function spendingReport(s,{start,end,categoryId,accountId,payee,subcategory,flexibleOnly=false}={}){
+  const date=stateDate(s),cycle=cycleFor(date,s.settings.payday);start??=cycle.start;end??=date;dateObj(start);dateObj(end);ensure(start<=end,'Invalid report date range.');
+  const transactions=between(s,start,end).filter(t=>(!categoryId||t.categoryId===categoryId)&&(!accountId||t.accountId===accountId||t.toAccountId===accountId)&&(!payee||t.payee===payee)&&(!subcategory||t.subcategory===subcategory)&&(!flexibleOnly||!fixed(s,t))).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt?.localeCompare(a.createdAt??'')||0);
+  const income=sum(transactions.filter(t=>t.type==='income').map(postedUSD));
+  const expenses=sum(transactions.map(spending));
+  const flexibleSpent=sum(transactions.filter(t=>!fixed(s,t)).map(spending));
+  const categories=s.categories.map(c=>({...c,spent:sum(transactions.filter(t=>t.categoryId===c.id).map(spending))}));
+  return {start,end,income,expenses,net:income-expenses,flexibleSpent,categories,transactions};
+}
+export function priorCycles(s,date=stateDate(s),count=6,sameElapsed=true){
+  const cycle=cycleFor(date,s.settings.payday);ensure(Number.isInteger(count)&&count>0&&count<=120,'Invalid comparison range.');
+  return Array.from({length:count},(_,i)=>{
+    const start=monthOffset(cycle.start,-i-1,s.settings.payday);
+    const cycleEnd=shiftDate(monthOffset(start,1,s.settings.payday),-1);
+    const end=sameElapsed?([cycleEnd,shiftDate(start,cycle.elapsedDays-1)].sort()[0]):cycleEnd;
+    return {...spendingReport(s,{start,end}),cycleEnd,sameElapsed};
+  });
+}
+export function derive(s,date=stateDate(s)){
+  const cycle=cycleFor(date,s.settings.payday),current=spendingReport(s,{start:cycle.start,end:date});
+  const previous=priorCycles(s,date,1,true)[0], priorFlex=spendingReport(s,{start:previous.start,end:previous.end,flexibleOnly:true}), currentFlex=spendingReport(s,{start:cycle.start,end:date,flexibleOnly:true});
+  const plan=s.budgetPeriods?.[cycle.start]??{},budgets=plan.budgets??s.budgets;
+  const categories=s.categories.map(c=>({...c,spent:currentFlex.categories.find(x=>x.id===c.id)?.spent??0,limit:Object.hasOwn(budgets,c.id)?budgets[c.id]:0,prior:priorFlex.categories.find(x=>x.id===c.id)?.spent??0}));
+  const earliest=[cycle.start,...s.bills.filter(b=>b.active!==false||b.end).map(b=>b.start||cycle.start),...Object.values(s.occurrenceSnapshots??{}).map(o=>o.dueDate)].sort()[0];
+  const bills=occurrences(s,earliest,cycle.end,date).filter(o=>o.dueDate>=cycle.start||!['paid','skipped'].includes(o.status));
+  const remainingBills=sum(bills.filter(o=>!['paid','skipped'].includes(o.status)).map(o=>o.usdMinor));
+  const flexibleBudget=sum(Object.values(budgets));
+  // An empty plan is unallocated (cash-constrained); an explicitly saved zero limit is zero allocation.
+  const budgetConfigured=Object.keys(budgets).length>0;
+  const flexibleSpent=current.flexibleSpent,flexibleRemaining=flexibleBudget-flexibleSpent;
+  const savingsTarget=plan.savingsTarget??s.settings.savingsTarget??0;
+  const savingsContributed=sum(current.transactions.filter(t=>t.type==='transfer'&&t.savingsContribution).map(postedUSD));
+  const savingsRemaining=Math.max(0,savingsTarget-savingsContributed);
+  const expectedIncome=plan.expectedIncome??s.settings.expectedIncome??0;
+  const carryover=plan.carryover??s.settings.carryover??0,buffer=plan.buffer??s.settings.buffer??0;
+  // Savings contributions are real cash out of the income plan, but not expenses.
+  // Replace the reservation with the contribution rather than adding spending capacity.
+  const savingsUsed=Math.max(savingsTarget,savingsContributed);
+  const cashPlan=current.income+carryover-current.expenses-remainingBills-savingsUsed-buffer;
+  const accounts=accountBalances(s,date);
+  let cashKnown=true,spendableCash=0;
+  for(const a of accounts){
+    if(a.includeInSpendable===false||a.archived||a.kind==='savings'||a.kind==='reserve')continue;
+    try{spendableCash=int(spendableCash+usdValue(a.balance,a.currency,a.fx??s.settings.fx),'Spendable account balance',true);}catch{cashKnown=false;}
+  }
+  const cashAfterReservations=spendableCash-remainingBills-savingsRemaining-buffer;
+  const available=Math.max(0,Math.min(cashPlan,budgetConfigured?flexibleRemaining:Infinity,cashKnown?cashAfterReservations:Infinity));
+  return {cycle,today:date,income:current.income,expectedIncome,expenses:current.expenses,remainingBills,savingsTarget,savingsContributed,savingsRemaining,available,cashPlan,cashKnown,spendableCash,cashAfterReservations,deficit:Math.max(0,-Math.min(cashPlan,budgetConfigured?flexibleRemaining:Infinity,cashKnown?cashAfterReservations:Infinity)),budgetConfigured,flexibleBudget,flexibleSpent,flexibleRemaining,priorExpenses:previous.expenses,priorFlexibleSpent:previous.flexibleSpent,categories,accounts,bills,unassigned:expectedIncome+carryover-current.expenses+flexibleSpent-remainingBills-savingsUsed-flexibleBudget-buffer};
+}
+
+// Editing a recurrence takes effect prospectively; stable past occurrences are snapshots.
+function validateBill(s,b){
+  nonempty(b.id,'Bill ID');ensure(!b.id.includes('@'),'Bill ID cannot contain @.');
+  nonempty(b.name,'Bill name');curr(b.currency);int(b.amount);ensure(b.amount>0,'Bill amount must be greater than zero.');
+  const acc=findAcc(s,b.accountId);if(b.currency==='LBP'||acc.currency!==b.currency)rateRatio(b.fx);
+  const cat=findCat(s,b.categoryId);if(b.subcategory)ensure(cat.subcategories.includes(b.subcategory),'Invalid bill subcategory.');
+  dateObj(b.start);if(b.end)dateObj(b.end);if(b.effectiveStart)dateObj(b.effectiveStart);
+  ensure(['monthly','weekly','yearly'].includes(b.frequency??'monthly'),'Invalid recurrence frequency.');
+  ensure(['manual','auto'].includes(b.mode??'manual'),'Invalid payment mode.');
+  if(b.day!==undefined)ensure(Number.isInteger(b.day)&&b.day>=1&&b.day<=31,'Invalid bill day.');
+  if(b.active!==undefined)ensure(typeof b.active==='boolean','Invalid bill active value.');
+  return b;
+}
+function snapshotPrior(s,b,effectiveDate){
+  const end=shiftDate(effectiveDate,-1);
+  if(b.start>end)return;
+  s.occurrenceSnapshots??={};
+  for(const o of occurrences(s,b.start,end,effectiveDate).filter(o=>o.billId===b.id)){
+    const {status,transactionId,paidDate,paidAmount,paidCurrency,...planned}=o;
+    s.occurrenceSnapshots[o.id]=planned;
+  }
+}
+export function upsertBill(s,input,effectiveDate=stateDate(s)){
+  dateObj(effectiveDate);
+  const idx=s.bills.findIndex(b=>b.id===input.id);
+  const old=idx<0?null:s.bills[idx];
+  const b={frequency:'monthly',mode:'manual',active:true,...old,...input,id:input.id||uid()};
+  validateBill(s,b);
+  if(!old){s.bills.push(b);return b;}
+  snapshotPrior(s,old,effectiveDate);b.effectiveStart=effectiveDate;
+  s.bills[idx]=b;return b;
+}
+export function archiveBill(s,id,effectiveDate=stateDate(s)){
+  const b=s.bills.find(x=>x.id===id);ensure(b,'Bill not found.');
+  snapshotPrior(s,b,effectiveDate);b.active=false;b.end=shiftDate(effectiveDate,-1);return b;
+}
+export const usdMinor = entry=>postedUSD(entry);
+export function validateState(s){
+  ensure(s&&typeof s==='object'&&!Array.isArray(s),'Invalid backup.');
+  ensure(s.version===VERSION,'Unsupported backup version.');
+  ensure(s.settings&&typeof s.settings==='object','Missing settings.');
+  const settings=s.settings;
+  ensure(Number.isInteger(settings.payday)&&settings.payday>=1&&settings.payday<=31,'Invalid payday.');
+  for(const key of ['expectedIncome','savingsTarget','carryover','buffer'])if(settings[key]!==undefined)int(settings[key],key);
+  if(settings.fx!==undefined&&settings.fx!=='')rateRatio(settings.fx);
+  if(settings.privacy!==undefined)ensure(['standard','private'].includes(settings.privacy),'Invalid privacy option.');
+  if(settings.demoDate!==undefined){ensure(s.demo===true,'Demo date applies to demo data only.');dateObj(settings.demoDate);}
+  if(s.demo!==undefined)ensure(typeof s.demo==='boolean','Invalid demo mode.');
+  const accountIds=ids(s.accounts,'account'),catIds=ids(s.categories,'category'),billIds=ids(s.bills,'bill'),txIds=ids(s.transactions,'transaction');
+  for(const a of s.accounts){
+    nonempty(a.name,'Account name');curr(a.currency);int(a.opening??0,'Opening balance',true);
+    if(a.fx!==undefined&&a.fx!=='')rateRatio(a.fx);
+    if(a.includeInSpendable!==undefined)ensure(typeof a.includeInSpendable==='boolean','Invalid spendable account flag.');
+  }
+  for(const c of s.categories){
+    nonempty(c.name,'Category name');
+    ensure(Array.isArray(c.subcategories),'Subcategories must be a list.');
+    const set=new Set();for(const ss of c.subcategories){const item=nonempty(ss,'Subcategory');ensure(!set.has(item.toLowerCase()),'Duplicate subcategory.');set.add(item.toLowerCase());}
+  }
+  ensure(Array.isArray(s.payees)&&s.payees.every(p=>typeof p==='string'&&p.trim()),'Invalid payees.');
+  function validateBudgets(value){
+    ensure(value&&typeof value==='object'&&!Array.isArray(value),'Invalid budget.');
+    for(const [id,total] of Object.entries(value)){ensure(catIds.has(id),'Budget refers to missing category.');int(total,'Category budget');}
+  }
+  validateBudgets(s.budgets);
+  if(s.budgetPeriods!==undefined){
+    ensure(s.budgetPeriods&&typeof s.budgetPeriods==='object'&&!Array.isArray(s.budgetPeriods),'Invalid budget periods.');
+    for(const [start,plan] of Object.entries(s.budgetPeriods)){
+      dateObj(start);ensure(plan&&typeof plan==='object','Invalid budget plan.');
+      if(plan.budgets!==undefined)validateBudgets(plan.budgets);
+      for(const key of ['expectedIncome','savingsTarget','carryover','buffer'])if(plan[key]!==undefined)int(plan[key],key);
+    }
+  }
+  for(const b of s.bills)validateBill(s,b);
+  ensure(s.billStatuses&&typeof s.billStatuses==='object'&&!Array.isArray(s.billStatuses),'Invalid occurrence status list.');
+  function validateOccurrence(o,id){
+    ensure(o&&typeof o==='object'&&o.id===id&&typeof o.billId==='string'&&o.id===occurrenceId(o.billId,o.dueDate),'Invalid occurrence snapshot.');
+    dateObj(o.dueDate);nonempty(o.name,'Bill name');curr(o.currency);int(o.amount);ensure(o.amount>0,'Invalid planned amount.');
+    ensure(o.usdMinor===usdValue(o.amount,o.currency,o.fx),'Invalid recorded bill conversion.');
+    ensure(accountIds.has(o.accountId)&&catIds.has(o.categoryId),'Bill refers to missing account/category.');
+    if(o.subcategory)ensure(findCat(s,o.categoryId).subcategories.includes(o.subcategory),'Invalid occurrence subcategory.');
+    ensure(['auto','manual'].includes(o.mode),'Invalid planned payment mode.');
+  }
+  for(const [id,o] of Object.entries(s.occurrenceSnapshots??{}))validateOccurrence(o,id);
+  const linkedIds=new Set();
+  for(const t of s.transactions){
+    const normal=normaliseEntry(s,t,t);
+    if(t.usdMinor!==undefined)ensure(t.usdMinor===normal.usdMinor,'Invalid historical currency conversion.');
+    if(!t.occurrenceId)ensure(!t.occurrence,'Unexpected bill snapshot on unlinked entry.');
+    if(t.occurrenceId){
+      ensure(!linkedIds.has(t.occurrenceId),'Duplicate bill payment.');linkedIds.add(t.occurrenceId);
+      const o=t.occurrence??occurrenceRaw(s,t.occurrenceId);validateOccurrence(o,t.occurrenceId);
+      ensure(!s.billStatuses[t.occurrenceId],'Paid bill cannot have another status.');
+    }
+    if(t.refundOf)ensure(txIds.has(t.refundOf),'Refund refers to missing expense.');
+  }
+  for(const [id,status] of Object.entries(s.billStatuses)){
+    ensure(['skipped','failed'].includes(status),'Invalid bill status.');
+    validateOccurrence(occurrenceRaw(s,id),id);
+    ensure(!linkedIds.has(id),'Paid bill has another status.');
+  }
+  // Calculate balances and cycle totals to reject aggregate integer overflow.
+  accountBalances(s,stateDate(s));derive(s,stateDate(s));
+  return true;
+}
+export function demoState(){
+  const s=createState();s.demo=true;
+  Object.assign(s.settings,{demoDate:'2026-12-28',expectedIncome:320000,savingsTarget:65000});
+  const defs=[
+    ['bank','Bank','bank','#3274b3','checking',160000],
+    ['card','Card account','card','#7950ae','checking',61600],
+    ['wallet','Wallet','wallet','#b7723b','cash',12600],
+    ['cash','Cash','wallet','#35835b','cash',20000],
+    ['savings','Savings','diamond','#b34f7e','savings',250000],
+    ['reserve','Reserve','bank','#977b2e','reserve',80000],
+    ['emergency','Emergency','diamond','#378a95','savings',35000],
+    ['travel','Travel','card','#8667ab','savings',15000]
+  ];
+  s.accounts=defs.map(([id,name,icon,color,kind])=>({id,name,icon,color,currency:'USD',kind,opening:0,includeInSpendable:!['savings','reserve'].includes(kind)}));
+  const cats=['groceries','dining-out','fuel','home','health','personal'];
+  const limits=[35000,20000,20000,15000,15000,15000];
+  s.budgets=Object.fromEntries(cats.map((c,i)=>[c,limits[i]]));
+  s.bills=[
+    {id:'rent',name:'Rent',amount:90000,day:28,start:'2026-12-28',mode:'manual',categoryId:'home',subcategory:'Rent',accountId:'bank'},
+    {id:'internet',name:'Internet',amount:4500,day:2,start:'2027-01-02',mode:'manual',categoryId:'bills',subcategory:'Internet',accountId:'bank'},
+    {id:'netflix',name:'Netflix',amount:1600,day:4,start:'2027-01-04',mode:'auto',categoryId:'personal',subcategory:'Subscriptions',accountId:'card'},
+    {id:'utilities',name:'Utilities',amount:8900,day:12,start:'2027-01-12',mode:'manual',categoryId:'home',subcategory:'Utilities',accountId:'bank'}
+  ].map(b=>({...b,currency:'USD',frequency:'monthly',active:true}));
+  const post=e=>addTransaction(s,{currency:'USD',accountId:'bank',...e});
+  post({id:'salary-current',date:'2026-12-27',type:'income',amount:320000,payee:'Demo employer'});
+  payOccurrence(s,'rent@2026-12-28',{id:'rent-current',date:'2026-12-27'});
+  const payees=['Demo supermarket','Demo cafe','Demo fuel station','Demo home shop','Demo pharmacy','Demo retailer'];
+  const current=[3200,1800,1400,500,300,200],prior=[4300,2500,2000,500,300,200];
+  cats.forEach((c,i)=>{
+    post({id:'current-'+i,type:'expense',date:'2026-12-28',amount:current[i],categoryId:c,payee:payees[i],accountId:i===0?'card':i===1?'wallet':'bank'});
+    post({id:'prior-'+i,type:'expense',date:'2026-11-28',amount:prior[i],categoryId:c,payee:payees[i],accountId:'bank'});
+  });
+  post({id:'salary-prior',date:'2026-11-27',type:'income',amount:320000,payee:'Demo employer'});
+  post({id:'rent-prior',date:'2026-11-27',type:'expense',amount:90000,categoryId:'home',subcategory:'Rent',payee:'Rent',fixed:true});
+  // Earlier completed cycles demonstrate reports without altering current vs prior same-day totals.
+  for(let m=6;m<=9;m++){
+    const month=String(m+1).padStart(2,'0');
+    post({id:'salary-hist-'+m,type:'income',date:'2026-'+month+'-27',amount:320000,payee:'Demo employer'});
+    post({id:'rent-hist-'+m,type:'expense',date:'2026-'+month+'-27',amount:90000,categoryId:'home',subcategory:'Rent',payee:'Rent',fixed:true});
+    cats.forEach((c,i)=>post({id:'hist-'+m+'-'+i,type:'expense',date:'2026-'+month+'-28',amount:prior[i]+(m-5)*100*(i+1),categoryId:c,payee:payees[i]}));
+  }
+  // Opening balances are fictional starting balances, not income. Preserve the approved current account examples.
+  const balances=accountBalances(s,s.settings.demoDate);
+  for(let i=0;i<defs.length;i++)s.accounts[i].opening=defs[i][5]-balances[i].balance;
+  validateState(s);return s;
+}
