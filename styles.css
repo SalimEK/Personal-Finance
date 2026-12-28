@@ -122,3 +122,14 @@ body:not([data-page="home"]) #app{padding-top:calc(max(8px,env(safe-area-inset-t
  body[data-page="accounts"]:has(.pf-account-list) #nav .icon{width:19px;height:19px}
  body[data-page="accounts"]:has(.pf-account-list) #nav .add-icon{width:34px;height:34px;padding:7px}
 }
+
+/* Crisp metallic title below the iPhone status-bar blur region. */
+.wordmark{filter:drop-shadow(1px 1px 0 #738ba1);-webkit-text-stroke:.5px #647d9b}
+@media(max-width:600px){
+ body[data-page="home"] #app{padding-top:calc(max(5px,var(--home-top)) + 18px)}
+ body[data-page="home"] .home-header{margin-bottom:5px}
+ body[data-page="home"] .cycle-card{margin-bottom:5px}
+ body[data-page="home"] .home-section{margin-top:5px}
+ body[data-page="home"] .account-grid{row-gap:3px}
+ body[data-page="home"] #nav{margin-top:5px}
+}

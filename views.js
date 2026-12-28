@@ -224,7 +224,7 @@ function renderCategories(container,ctx,date){
  const current=C.spendingReport(ctx.state,{start:d.cycle.start,end:date});
  let html=header(cat?cat.name:'Spending categories',cat?'Actual expenses, refunds and subcategory activity.':'Browse your spending by category. Set limits separately in Budget.');
  if(!cat){
-  html+=card('<p>'+e(titleDate(d.cycle.start,false)+' – '+titleDate(date))+'</p><div class="v-list">'+d.categories.filter(c=>!c.archived&&c.active!==false||current.categories.some(x=>x.id===c.id&&x.spent)).map((c,i)=>{const all=current.categories.find(x=>x.id===c.id)?.spent||0;return '<button type="button" class="v-category-row" data-category-link="'+e(c.id)+'"><span class="report-name"><i style="background:'+chartColors[i%chartColors.length]+'"></i><span><strong>'+e(c.name)+'</strong><small>'+e('Flexible '+baseAmount(c.spent,ctx)+' · prior '+baseAmount(c.prior,ctx))+'</small></span></span><span><strong>'+e(baseAmount(all,ctx))+'</strong><small>All posted</small></span><span>›</span></button>'}).join('')+'</div>'+btn('Manage categories in Settings','data-category-settings','v-quiet'));
+  html+=card('<p>'+e(titleDate(d.cycle.start,false)+' – '+titleDate(date))+'</p><div class="v-list">'+d.categories.filter(c=>!c.archived&&c.active!==false||current.categories.some(x=>x.id===c.id&&x.spent)).map((c,i)=>{const all=current.categories.find(x=>x.id===c.id)?.spent||0;return '<button type="button" class="v-category-row" data-category-link="'+e(c.id)+'"><span class="report-name"><i style="background:'+chartColors[i%chartColors.length]+'"></i><span><strong>'+e(c.name)+'</strong><small>'+e('Flexible '+baseAmount(c.spent,ctx)+' · prior '+baseAmount(c.prior,ctx))+'</small></span></span><span><strong>'+e(baseAmount(all,ctx))+'</strong><small>All posted</small></span><span>›</span></button>'}).join('')+'</div>'+btn('Manage categories & payees','data-category-settings','v-quiet'));
  }else{
   const row=d.categories.find(c=>c.id===cat.id),r=C.spendingReport(ctx.state,{start:d.cycle.start,end:date,categoryId:cat.id});
   const groups=groupValues(r,'subcategory',ctx,{});
@@ -237,7 +237,7 @@ function renderCategories(container,ctx,date){
  container.innerHTML=html;
  bind(container,'[data-category-link]','click',(_,el)=>ctx.navigate('categories',{categoryId:el.dataset.categoryLink}));
  bind(container,'[data-category-back]','click',()=>ctx.navigate('categories'));
- bind(container,'[data-category-settings]','click',()=>ctx.navigate('settings'));
+ bind(container,'[data-category-settings]','click',()=>ctx.navigate('lists'));
  bind(container,'[data-category-add]','click',()=>ctx.openEntry({type:'expense',categoryId:cat.id}));
  bind(container,'[data-category-trends]','click',()=>{model.trends.category=cat.id;model.trends.subcategory='';ctx.navigate('trends')});
  entryEvents(container,ctx);

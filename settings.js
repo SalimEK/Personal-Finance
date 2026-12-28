@@ -177,35 +177,21 @@ export async function checkAppUpdate(version,url='./version.json'){
  const a=String(latest).split('.').map(Number),b=String(version).split('.').map(Number);let newer=String(latest)!==String(version);if(a.every(Number.isFinite)&&b.every(Number.isFinite)){newer=false;for(let i=0;i<Math.max(a.length,b.length);i++){let d=(a[i]??0)-(b[i]??0);if(d){newer=d>0;break;}}}return {latest:String(latest),available:newer};
 }
 
-export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNavigate=()=>{}}={}){
+export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNavigate=()=>{},listsOnly=false}={}){
  let host=el('div','pf-settings');root.replaceChildren(host);
- let heading=node(el('header','pf-settings-heading'),btn('‹ Back',()=>onNavigate('home')),el('h1',null,'Settings'));
+ let heading=node(el('header','pf-settings-heading'),btn('‹ Back',()=>onNavigate(listsOnly?'more':'home')),el('h1',null,listsOnly?'Categories & Payees':'Settings'));
  host.append(heading);
  let notice=el('p','pf-setting-notice');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');notice.hidden=true;host.append(notice);
  function notify(message,error=false){notice.textContent=message?.message??String(message);notice.hidden=false;notice.classList.toggle('error',error)}
  const run=fn=>{try{return fn()}catch(e){notify(e,true)}};
- const refresh=(message)=>{let expanded=[...host.querySelectorAll('details[open]')].map(d=>d.dataset.detail).filter(Boolean),top=window.scrollY;onChange();if(host.isConnected)renderSettings(root,{store,onChange,version,onNavigate});for(let d of root.querySelectorAll('details'))if(expanded.includes(d.dataset.detail))d.open=true;requestAnimationFrame(()=>window.scrollTo(0,top));if(message){let n=root.querySelector('.pf-setting-notice');if(n){n.textContent=message;n.hidden=false;}}};
+ const refresh=(message)=>{let expanded=[...host.querySelectorAll('details[open]')].map(d=>d.dataset.detail).filter(Boolean),top=window.scrollY;onChange();if(host.isConnected)renderSettings(root,{store,onChange,version,onNavigate,listsOnly});for(let d of root.querySelectorAll('details'))if(expanded.includes(d.dataset.detail))d.open=true;requestAnimationFrame(()=>window.scrollTo(0,top));if(message){let n=root.querySelector('.pf-setting-notice');if(n){n.textContent=message;n.hidden=false;}}};
  const edit=(fn,message='Saved.')=>run(()=>{store.update(fn);refresh(message)});
  let state,prefs,mode;
  try{prefs=store.getPreferences();mode=store.getMode();state=store.getState()}catch(e){notify(e,true);state=null;mode=store.getMode();prefs=store.getPreferences()}
  const isDemo=mode==='demo';
 
- let plan=card(host,'Pay cycle','Set your payday and monthly targets. Expected salary is a plan, not money received.');
- if(state){
-  let payday=field('Payday (day of month)','number',state.settings.payday),income=field('Expected monthly income (USD)','number',dollar(state.settings.expectedIncome)),savings=field('Monthly savings target (USD)','number',dollar(state.settings.savingsTarget));
-  validAmountInput(payday.inp,1,31);validAmountInput(income.inp,0,undefined,'.01');validAmountInput(savings.inp,0,undefined,'.01');
-  let form=el('form','pf-setting-form');form.append(payday.wrap,income.wrap,savings.wrap);if(prefs.privacy==='private'){income.wrap.hidden=savings.wrap.hidden=true;let reveal=btn('Show planned amounts',()=>{let shown=!income.wrap.hidden;income.wrap.hidden=savings.wrap.hidden=shown;reveal.textContent=shown?'Show planned amounts':'Hide planned amounts'});form.append(reveal)}let save=btn('Save pay cycle',()=>{},'primary');save.type='submit';form.append(save);
-  form.addEventListener('submit',e=>{e.preventDefault();edit(s=>{let p=Number(payday.inp.value);if(!Number.isInteger(p)||p<1||p>31)throw Error('Payday must be between 1 and 31.');s.settings.payday=p;s.settings.expectedIncome=usdMinor(income.inp.value);s.settings.savingsTarget=usdMinor(savings.inp.value);return s})});plan.append(form);
- }
-
- let privacy=card(host,'Privacy','Choose how amounts appear while using the app. Private mode is display privacy only; it does not encrypt data or lock the device.');
- let choice=el('div','pf-setting-segments');for(let [value,label] of [['standard','Standard'],['private','Private']]){let b=btn(label,()=>run(()=>{store.setPreferences({privacy:value});refresh('Privacy preference saved.')}),prefs.privacy===value?'primary':'secondary');b.setAttribute('aria-pressed',String(prefs.privacy===value));choice.append(b)}privacy.append(choice);
-
- let reminders=card(host,'Reminders','Upcoming or overdue bills can be shown inside the app. No bank confirmation or background delivery is assumed; web notifications are not guaranteed.');
- let lead=field('Show reminders this many days before due date','number',prefs.reminderLeadDays);validAmountInput(lead.inp,0,30);
- reminders.append(lead.wrap,btn('Save reminder preferences',()=>run(()=>{let n=Number(lead.inp.value);if(!Number.isInteger(n)||n<0||n>30)throw Error('Choose between 0 and 30 days.');store.setPreferences({reminderLeadDays:n});refresh('Reminder preference saved.')}),'primary'));
-
- let lists=card(host,'Edit custom lists','Manage categories, subcategories and payees centrally. Renaming keeps existing records connected. Presets are retained. Removing a referenced category archives it rather than changing financial history.');
+ if(listsOnly){
+ let lists=card(host,'Transaction lists','Manage categories, subcategories and payees centrally. Renaming keeps existing records connected. Presets are retained. Removing a referenced category archives it rather than changing financial history.');
  if(state){
   let catNew=field('New category');lists.append(catNew.wrap,btn('Add category',()=>edit(s=>addCategory(s,catNew.inp.value))));
   let presets=Core.createState().categories;
@@ -228,6 +214,24 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
   let pNew=field('New payee');body.append(pNew.wrap,btn('Add payee',()=>edit(s=>addPayee(s,pNew.inp.value))));
   for(let payee of Core.uniquePayees(state.payees)){let p=field('Payee','text',payee),confirm=el('div','pf-setting-confirm');body.append(node(el('div','pf-setting-list-row'),p.wrap,node(el('div','pf-setting-actions'),btn('Rename',()=>edit(s=>renamePayee(s,payee,p.inp.value))),btn('Remove',()=>confirmLine(confirm,'Remove this payee from suggestions? Historical transactions keep their original payee.',()=>{store.update(s=>deletePayee(s,payee));refresh('Payee removed from suggestions.')},notify),'danger')),confirm))}
  }
+
+  return host;
+ }
+
+ let plan=card(host,'Pay cycle','Set your payday and monthly targets. Expected salary is a plan, not money received.');
+ if(state){
+  let payday=field('Payday (day of month)','number',state.settings.payday),income=field('Expected monthly income (USD)','number',dollar(state.settings.expectedIncome)),savings=field('Monthly savings target (USD)','number',dollar(state.settings.savingsTarget));
+  validAmountInput(payday.inp,1,31);validAmountInput(income.inp,0,undefined,'.01');validAmountInput(savings.inp,0,undefined,'.01');
+  let form=el('form','pf-setting-form');form.append(payday.wrap,income.wrap,savings.wrap);if(prefs.privacy==='private'){income.wrap.hidden=savings.wrap.hidden=true;let reveal=btn('Show planned amounts',()=>{let shown=!income.wrap.hidden;income.wrap.hidden=savings.wrap.hidden=shown;reveal.textContent=shown?'Show planned amounts':'Hide planned amounts'});form.append(reveal)}let save=btn('Save pay cycle',()=>{},'primary');save.type='submit';form.append(save);
+  form.addEventListener('submit',e=>{e.preventDefault();edit(s=>{let p=Number(payday.inp.value);if(!Number.isInteger(p)||p<1||p>31)throw Error('Payday must be between 1 and 31.');s.settings.payday=p;s.settings.expectedIncome=usdMinor(income.inp.value);s.settings.savingsTarget=usdMinor(savings.inp.value);return s})});plan.append(form);
+ }
+
+ let privacy=card(host,'Privacy','Choose how amounts appear while using the app. Private mode is display privacy only; it does not encrypt data or lock the device.');
+ let choice=el('div','pf-setting-segments');for(let [value,label] of [['standard','Standard'],['private','Private']]){let b=btn(label,()=>run(()=>{store.setPreferences({privacy:value});refresh('Privacy preference saved.')}),prefs.privacy===value?'primary':'secondary');b.setAttribute('aria-pressed',String(prefs.privacy===value));choice.append(b)}privacy.append(choice);
+
+ let reminders=card(host,'Reminders','Upcoming or overdue bills can be shown inside the app. No bank confirmation or background delivery is assumed; web notifications are not guaranteed.');
+ let lead=field('Show reminders this many days before due date','number',prefs.reminderLeadDays);validAmountInput(lead.inp,0,30);
+ reminders.append(lead.wrap,btn('Save reminder preferences',()=>run(()=>{let n=Number(lead.inp.value);if(!Number.isInteger(n)||n<0||n>30)throw Error('Choose between 0 and 30 days.');store.setPreferences({reminderLeadDays:n});refresh('Reminder preference saved.')}),'primary'));
 
  let backup=card(host,'Backup & restore','Export a JSON backup, then open it in Files to verify that it was saved. Keep it in a private folder such as iCloud Drive. Backups are not encrypted. The app cannot verify an external copy for you.');
  let last=prefs.lastBackups?.[mode]??prefs.lastBackup;backup.append(para(last&&last.mode===mode?'You confirmed a safe copy on '+new Date(last.verifiedAt).toLocaleDateString()+'.':'No safe copy confirmed yet.','pf-setting-state'));
