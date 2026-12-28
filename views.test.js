@@ -5,7 +5,7 @@ import {renderView,reportWindows} from './views.js';
 function screen(){return {classList:{add(){}},querySelectorAll(){return []},querySelector(){return null},innerHTML:'',prepend(){throw Error('Rendering unexpectedly failed')}}}
 function render(name,state,extra={}){const root=screen();renderView(name,root,{state,date:state.settings.demoDate||'2026-12-28',privacy:false,onChange(){},navigate(){},openEntry(){},...extra});return root.innerHTML}
 test('all detail screens render using both empty and demo data',()=>{
- for(const state of [createState(),demoState()])for(const name of ['activity','trends','budget','bills'])assert.ok(render(name,state).length>500)
+ for(const state of [createState(),demoState()])for(const name of ['activity','trends','budget','bills','categories','dashboard','reports'])assert.ok(render(name,state).length>500)
 });
 test('same elapsed reports use current period and exactly requested prior periods',()=>{
  const windows=reportWindows('2026-12-28','cycle',3,'elapsed',27);
@@ -39,4 +39,18 @@ test('trends payee filter and grouping use one display label and sum spelling va
  renderView('trends',root,ctx);assert.equal((root.innerHTML.match(/value="demo mart"/g)||[]).length,1);assert.match(root.innerHTML,/value="demo mart west"/);
  handlers.change({}); assert.match(root.innerHTML,/<strong>Demo Mart<\/strong><strong>\$25<\/strong>/);assert.doesNotMatch(root.innerHTML,/<strong>demo mart<\/strong>/);
  root.querySelectorAll=selector=>selector==='[data-filter]'?[{addEventListener(type,fn){handlers.change=fn},dataset:{filter:'payee'},value:'demo mart'}]:[];renderView('trends',root,ctx);handlers.change({});assert.match(root.innerHTML,/v-value">\$25<\/strong>/);assert.match(root.innerHTML,/Prior: \$5/);
+});
+
+test('category details are actual transactions, distinguish fixed bills and include subcategory breakdown',()=>{
+ const html=render('categories',demoState(),{categoryId:'home'});
+ assert.match(html,/<h1>Home<\/h1>/);assert.match(html,/Flexible spending<\/p><strong>\$5/);assert.match(html,/Fixed bill spending<\/p><strong>\$900/);
+ assert.match(html,/Subcategories/);assert.match(html,/Transactions/);assert.doesNotMatch(html,/Monthly plan/);
+});
+test('dashboard charts reflect posted income and expenses, and hide monetary values and proportions in private mode',()=>{
+ const state=demoState(),html=render('dashboard',state);
+ assert.match(html,/conic-gradient/);assert.match(html,/\$3,200/);assert.match(html,/\$974/);
+ const privateHtml=render('dashboard',state,{privacy:true});assert.doesNotMatch(privateHtml,/conic-gradient|\$3,200|\$974/);
+});
+test('reports support a dedicated date-range editor and show actual posted total, not the budget',()=>{
+ const html=render('reports',demoState());assert.match(html,/name="start"/);assert.match(html,/name="end"/);assert.match(html,/\$974/);assert.match(html,/Matching transactions/);assert.doesNotMatch(html,/Monthly plan/);
 });

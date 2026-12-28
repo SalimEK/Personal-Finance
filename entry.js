@@ -46,8 +46,8 @@ export function renderEntry(root,ctx,opts={}){
   accountAmount:original?.accountAmount!=null?moneyInput(original.accountAmount,s.accounts.find(a=>a.id===original.accountId)?.currency):'',direction:original?.direction||'increase',
   toAccountId:original?.toAccountId||'', amount:original?moneyInput(original.amount,original.currency):occ?moneyInput(occ.amount,occ.currency):'',
   toAmount:original?.toAmount!=null?moneyInput(original.toAmount,s.accounts.find(a=>a.id===original.toAccountId)?.currency):'',
-  fx:original?.fx??(occ?.fx||bill?.fx||''),categoryId:original?.categoryId||src?.categoryId||occ?.categoryId||bill?.categoryId||'',
-  subcategory:original?.subcategory||src?.subcategory||occ?.subcategory||bill?.subcategory||'',payee:original?.payee||src?.payee||bill?.payee||occ?.name||'',
+  fx:original?.fx??(occ?.fx||bill?.fx||''),categoryId:original?.categoryId||src?.categoryId||occ?.categoryId||bill?.categoryId||opts.categoryId||'',
+  subcategory:original?.subcategory||src?.subcategory||occ?.subcategory||bill?.subcategory||opts.subcategory||'',payee:original?.payee||src?.payee||bill?.payee||occ?.name||'',
   note:original?.note||'',refundOf:original?.refundOf||src?.id||'',savingsContribution:original?.savingsContribution||false
  };
  const lockKind=!!(original||occ||src||type==='adjustment');
@@ -128,7 +128,7 @@ export function renderAccounts(root,ctx,accountId){
  const balance=a=>typeof balances?.[a.id]==='number'?balances[a.id]:balances?.[a.id]?.balance??a.opening??0;
  function back(){ctx.navigate('home');}
  function list(){
-  root.innerHTML='<section class="pf-entry">'+heading('All accounts','Opening balances and actual money movements.','Home')+'<div class="pf-account-grid">'+s.accounts.filter(a=>!a.archived&&a.active!==false).map(a=>{const [bg,fg]=colors(a);return '<button type="button" class="pf-account-orb" style="--orb-bg:'+bg+';--orb-fg:'+fg+'" data-account="'+esc(a.id)+'">'+picture(a.icon)+'<span>'+esc(a.name)+'</span><strong>'+esc(money(balance(a),a.currency,ctx.privacy))+'</strong><small>'+esc(a.currency)+'</small></button>';}).join('')+'</div>'
+  root.innerHTML='<section class="pf-entry pf-account-list">'+heading('All accounts','Opening balances and actual money movements.','Home')+'<div class="pf-account-grid">'+s.accounts.filter(a=>!a.archived&&a.active!==false).map(a=>{const [bg,fg]=colors(a);return '<button type="button" class="pf-account-orb" style="--orb-bg:'+bg+';--orb-fg:'+fg+'" data-account="'+esc(a.id)+'">'+picture(a.icon)+'<span>'+esc(a.name)+'</span><strong>'+esc(money(balance(a),a.currency,ctx.privacy))+'</strong><small>'+esc(a.currency)+'</small></button>';}).join('')+'</div>'
   +'<button type="button" class="pf-primary" data-new-account>+ Add account</button>'
   +(s.accounts.some(a=>a.archived||a.active===false)?'<div class="pf-form-card"><h2>Archived accounts</h2>'+s.accounts.filter(a=>a.archived||a.active===false).map(a=>'<button type="button" class="pf-account-row" data-account="'+esc(a.id)+'"><span>'+esc(a.name)+' · '+esc(a.currency)+'</span><strong>'+esc(money(balance(a),a.currency,ctx.privacy))+'</strong></button>').join('')+'</div>':'')
   +'<p class="pf-entry-note">Transfers between your accounts are not income or expenses. Opening balances are separate from your salary.</p></section>';

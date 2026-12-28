@@ -36,7 +36,7 @@ const displayTransaction=(t,ctx)=>{
  return '<div class="v-list-item"><div class="v-row"><strong class="v-wrap">'+e(label)+'</strong><strong class="v-number '+(t.type==='income'||t.type==='refund'?'v-positive':'')+'">'+e(prefix+am)+'</strong></div><div class="v-row"><span class="v-muted v-wrap">'+e(descr||kind)+'</span>'+btn('View / edit','data-edit-entry="'+e(t.id)+'"','v-quiet')+'</div>'+ (t.note?'<p>'+e(t.note)+'</p>':'')+'</div>';
 };
 const model={activity:{day:null,month:null,filter:'all'},trends:{period:'cycle',count:3,basis:'elapsed',category:'',account:'',payee:'',subcategory:'',group:'category'},lastDemo:null};
-function setup(ctx){const date=ctx.date||C.today();if(model.lastDemo!==ctx.state.demo||!model.activity.day){model.activity={day:date,month:monthStart(date),filter:'all'};model.trends={period:'cycle',count:3,basis:'elapsed',category:'',account:'',payee:'',subcategory:'',group:'category'};model.lastDemo=ctx.state.demo;editingBill=null;revealBudget=false}return date}
+function setup(ctx){const date=ctx.date||C.today();if(model.lastDemo!==ctx.state.demo||!model.activity.day){model.activity={day:date,month:monthStart(date),filter:'all'};model.trends={period:'cycle',count:3,basis:'elapsed',category:'',account:'',payee:'',subcategory:'',group:'category'};model.lastDemo=ctx.state.demo;editingBill=null;revealBudget=false;visualPeriod="cycle";reportFilter=null;reportError=""}return date}
 function selectedClass(active){return active?'v-selected':''}
 function mutate(ctx,fn){const draft=clone(ctx.state);const result=fn(draft);ctx.onChange(result&&result.version?result:draft)}
 function mountError(container,error){let target=container.querySelector('[data-view-error]');if(!target){target=document.createElement('p');target.className='v-error';target.dataset.viewError='';container.prepend(target)}target.textContent=error?.message||String(error)}
@@ -207,9 +207,82 @@ function renderBills(container,ctx,date){
  bind(container,'[data-bill-form]','submit',(ev,form)=>{ev.preventDefault();const f=Object.fromEntries(new FormData(form)),name=f.name.trim(),currency=f.currency,amount=nonnegative(f.amount,currency),fx=String(f.fx||'').trim()||'1',day=Number(f.day);if(!name||amount<=0)throw new Error('Enter a name and positive amount.');if(currency==='LBP'&&(!Number(f.fx)||Number(f.fx)<=0))throw new Error('Enter a valid transaction exchange rate.');if(!Number.isInteger(day)||day<1||day>31)throw new Error('Due day must be 1–31.');const a=accounts.find(a=>a.id===f.accountId);if(!a)throw new Error('Choose a valid account.');if(a.currency!==currency){if(!Number(f.fx)||Number(f.fx)<=0)throw new Error('Enter the exchange rate for this cross-currency bill.');}const bill={id:b?.id||C.uid(),name,amount,currency,fx,accountId:f.accountId,categoryId:f.categoryId,subcategory:f.subcategory||'',day,mode:f.mode,frequency:f.frequency,start:f.start,active:true};const effectiveDate=b?f.effectiveDate:date;if(b&&effectiveDate<date)throw new Error('Future schedule changes cannot take effect before today.');editingBill=null;mutate(ctx,d=>{if(C.upsertBill)return C.upsertBill(d,bill,effectiveDate);if(b){const index=d.bills.findIndex(x=>x.id===b.id);d.bills[index]={...b,active:false,end:plus(effectiveDate,-1)};bill.id=C.uid()}d.bills.push(bill)});
  });
 }
+// Categories are transaction drill-downs. Budget remains the plan editor.
+function rangePresets(date,payday){
+ const cy=C.cycleFor(date,payday);
+ return {cycle:[cy.start,date],previous:[C.cycleFor(plus(cy.start,-1),payday).start,plus(cy.start,-1)],month:[monthStart(date),date],lastmonth:[monthOffset(date,-1),plus(monthStart(date),-1)],year:[date.slice(0,4)+'-01-01',date]};
+}
+const rangeLabels=[['cycle','This pay cycle'],['previous','Last pay cycle'],['month','This month'],['lastmonth','Last month'],['year','This year']];
+const chartColors=['#4c82b8','#8c6abb','#dc9d69','#59a47b','#c96b91','#c6a34c','#56a4a9','#9b87bf','#8297ad'];
+function dateRange(state,date,mode){const [start,end]=rangePresets(date,state.settings.payday)[mode]||rangePresets(date,state.settings.payday).cycle;return {start,end}}
+function periodSelect(mode,attr,custom=false){return '<select '+attr+' aria-label="Period">'+opts(custom?[...rangeLabels,['custom','Custom dates']]:rangeLabels,mode)+'</select>'}
+function spendRows(rows,ctx,clickable=false){
+ return rows.map(([name,n,id],i)=>'<div class="v-list-item"><div class="v-row"><span class="report-name"><i style="background:'+chartColors[i%chartColors.length]+'"></i>'+e(name)+'</span><strong class="v-number">'+e(baseAmount(n,ctx))+'</strong></div>'+(clickable?btn('View category','data-report-category="'+e(id)+'"','v-quiet'):'')+'</div>').join('')||'<div class="v-empty">No matching spending.</div>';
+}
+function renderCategories(container,ctx,date){
+ const d=C.derive(ctx.state,date),cat=ctx.state.categories.find(c=>c.id===ctx.categoryId);
+ const current=C.spendingReport(ctx.state,{start:d.cycle.start,end:date});
+ let html=header(cat?cat.name:'Spending categories',cat?'Actual expenses, refunds and subcategory activity.':'Browse your spending by category. Set limits separately in Budget.');
+ if(!cat){
+  html+=card('<p>'+e(titleDate(d.cycle.start,false)+' – '+titleDate(date))+'</p><div class="v-list">'+d.categories.filter(c=>!c.archived&&c.active!==false||current.categories.some(x=>x.id===c.id&&x.spent)).map((c,i)=>{const all=current.categories.find(x=>x.id===c.id)?.spent||0;return '<button type="button" class="v-category-row" data-category-link="'+e(c.id)+'"><span class="report-name"><i style="background:'+chartColors[i%chartColors.length]+'"></i><span><strong>'+e(c.name)+'</strong><small>'+e('Flexible '+baseAmount(c.spent,ctx)+' · prior '+baseAmount(c.prior,ctx))+'</small></span></span><span><strong>'+e(baseAmount(all,ctx))+'</strong><small>All posted</small></span><span>›</span></button>'}).join('')+'</div>'+btn('Manage categories in Settings','data-category-settings','v-quiet'));
+ }else{
+  const row=d.categories.find(c=>c.id===cat.id),r=C.spendingReport(ctx.state,{start:d.cycle.start,end:date,categoryId:cat.id});
+  const groups=groupValues(r,'subcategory',ctx,{});
+  const entries=r.transactions.filter(t=>['expense','refund'].includes(t.type));
+  html+=card(btn('‹ All categories','data-category-back','v-quiet')+'<p>'+e(titleDate(d.cycle.start,false)+' – '+titleDate(date))+'</p><strong class="v-value">'+e(baseAmount(r.expenses,ctx))+'</strong><p>Total net posted spending, including fixed bills.</p><div class="v-grid2"><div><p>Flexible spending</p><strong>'+e(baseAmount(row.spent,ctx))+'</strong></div><div><p>Fixed bill spending</p><strong>'+e(baseAmount(r.expenses-row.spent,ctx))+'</strong></div><div><p>Prior flexible · same day</p><strong>'+e(baseAmount(row.prior,ctx))+'</strong></div><div><p>Budget limit</p><strong>'+e(row.limit?baseAmount(row.limit,ctx):'Not set')+'</strong></div></div>'+(!cat.archived&&cat.active!==false?btn('+ Add expense','data-category-add','v-primary'):''),'v-glass');
+  html+=card('<h2>Subcategories</h2>'+spendRows(Object.entries(groups).sort((a,b)=>b[1]-a[1]),ctx));
+  html+=card('<h2>Transactions</h2>'+(entries.map(t=>'<div class="v-report-transaction"><p>'+e(titleDate(t.date))+'</p>'+displayTransaction(t,ctx)+'</div>').join('')||'<div class="v-empty">No transactions this pay cycle.</div>'));
+  html+=card(btn('Compare periods','data-category-trends','v-primary'));
+ }
+ container.innerHTML=html;
+ bind(container,'[data-category-link]','click',(_,el)=>ctx.navigate('categories',{categoryId:el.dataset.categoryLink}));
+ bind(container,'[data-category-back]','click',()=>ctx.navigate('categories'));
+ bind(container,'[data-category-settings]','click',()=>ctx.navigate('settings'));
+ bind(container,'[data-category-add]','click',()=>ctx.openEntry({type:'expense',categoryId:cat.id}));
+ bind(container,'[data-category-trends]','click',()=>{model.trends.category=cat.id;model.trends.subcategory='';ctx.navigate('trends')});
+ entryEvents(container,ctx);
+}
+let visualPeriod='cycle', reportFilter=null, reportError='';
+function renderDashboard(container,ctx,date){
+ const w=dateRange(ctx.state,date,visualPeriod),r=C.spendingReport(ctx.state,w),d=C.derive(ctx.state,date);
+ const expenses=r.transactions.filter(t=>t.type==='expense'),refunds=sum(r.transactions.filter(t=>t.type==='refund'),transactionUSD),gross=sum(expenses,transactionUSD);
+ const groups=Object.create(null);
+ expenses.forEach(t=>{const key=nameOf(ctx.state.categories,t.categoryId,'Unclassified');groups[key]=(groups[key]||0)+transactionUSD(t)});
+ const values=Object.entries(groups).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]);let pos=0;
+ const segments=values.map(([,n],i)=>{let start=pos;pos+=n/gross*100;return chartColors[i%chartColors.length]+' '+start.toFixed(4)+'% '+pos.toFixed(4)+'%'});
+ const donut=ctx.privacy||!gross?'#dce6f1':('conic-gradient('+segments.join(',')+')');
+ let html=header('Dashboards','Visual overview of your actual finances.');
+ html+=card('<div class="v-row"><h2>Period</h2><div>'+periodSelect(visualPeriod,'data-dashboard-period')+'</div></div><p>'+e(titleDate(w.start,false)+' – '+titleDate(w.end))+'</p><div class="v-grid2"><div><p>Income received</p><strong class="v-value v-positive">'+e(baseAmount(r.income,ctx))+'</strong></div><div><p>Net expenses</p><strong class="v-value">'+e(baseAmount(r.expenses,ctx))+'</strong></div><div><p>Net cash flow</p><strong>'+e(baseAmount(r.net,ctx))+'</strong></div><div><p>Refunds</p><strong>'+e(baseAmount(refunds,ctx))+'</strong></div></div>','v-glass');
+ html+=card('<h2>Spending by category</h2><p>Gross posted expenses; refunds are shown separately above.</p><div class="finance-donut" style="background:'+donut+'" role="img" aria-label="'+(ctx.privacy?'Chart hidden':'Gross expenses by category')+'"><div><small>Total expenses</small><strong>'+e(baseAmount(gross,ctx))+'</strong></div></div>'+spendRows(values,ctx));
+ const bars=[['Income',r.income,'#60a681'],['Net expenses',r.expenses,'#c97192'],['Net cash flow',r.net,'#5d8dbd']],max=Math.max(1,...bars.map(x=>Math.abs(x[1])));
+ html+=card('<h2>Income and spending</h2>'+bars.map(([name,n,color])=>'<div><div class="v-row"><span>'+e(name)+'</span><strong>'+e(baseAmount(n,ctx))+'</strong></div><div class="v-track"><span style="background:'+color+';width:'+(ctx.privacy?0:Math.abs(n)/max*100)+'%"></span></div></div>').join(''));
+ html+=card('<h2>Current payday cycle</h2><div class="v-grid2"><div><p>Available to spend</p><strong>'+e(baseAmount(d.available,ctx))+'</strong></div><div><p>Fixed bills remaining</p><strong>'+e(baseAmount(d.remainingBills,ctx))+'</strong></div></div><p>Flexible budget used</p><div class="v-track"><span style="width:'+(ctx.privacy||!d.flexibleBudget?0:Math.min(100,Math.max(0,d.flexibleSpent/d.flexibleBudget*100)))+'%"></span></div><p>'+e(baseAmount(d.flexibleSpent,ctx))+' / '+e(baseAmount(d.flexibleBudget,ctx))+'</p>');
+ html+=card(btn('Detailed reports','data-dashboard-reports','v-primary')+btn('Spending trends','data-dashboard-trends','v-quiet'));
+ container.innerHTML=html;
+ bind(container,'[data-dashboard-period]','change',(_,el)=>{visualPeriod=el.value;renderDashboard(container,ctx,date)});
+ bind(container,'[data-dashboard-reports]','click',()=>ctx.navigate('reports'));
+ bind(container,'[data-dashboard-trends]','click',()=>ctx.navigate('trends'));
+}
+function renderReports(container,ctx,date){
+ if(!reportFilter){const current=dateRange(ctx.state,date,'cycle');reportFilter={mode:'cycle',...current,category:'',account:'',payee:'',subcategory:'',group:'category'}}
+ const f=reportFilter;
+ let html=header('Reports','Choose dates and filters for a precise breakdown of posted transactions.');
+ html+=card('<h2>Report filters</h2>'+field('Period',periodSelect(f.mode,'data-report-period',true))+'<form data-report-dates class="v-form"><div class="v-grid2">'+field('From','<input type="date" name="start" required value="'+e(f.start)+'">')+field('To','<input type="date" name="end" required value="'+e(f.end)+'">')+'</div>'+'<button type="submit" class="v-primary">Apply dates</button>'+'</form>'+(reportError?'<p class="v-error">'+e(reportError)+'</p>':'')+'<div class="v-grid2">'+field('Category','<select data-report-filter="category">'+opts([['','All categories'],...ctx.state.categories.map(x=>[x.id,x.name])],f.category)+'</select>')+field('Account','<select data-report-filter="account">'+opts([['','All accounts'],...ctx.state.accounts.map(x=>[x.id,x.name])],f.account)+'</select>')+field('Payee','<select data-report-filter="payee">'+opts([['','All payees'],...C.uniquePayees([...ctx.state.payees,...ctx.state.transactions.map(x=>x.payee)]).sort((a,b)=>a.localeCompare(b)).map(x=>[C.payeeKey(x),x])],f.payee)+'</select>')+field('Subcategory','<select data-report-filter="subcategory">'+opts([['','All subcategories'],...[...new Set(ctx.state.categories.filter(c=>!f.category||c.id===f.category).flatMap(c=>c.subcategories))].sort().map(x=>[x,x])],f.subcategory)+'</select>')+field('Breakdown by','<select data-report-filter="group">'+opts([['category','Category'],['subcategory','Subcategory'],['payee','Payee'],['account','Account']],f.group)+'</select>')+'</div>');
+ const r=C.spendingReport(ctx.state,{start:f.start,end:f.end,categoryId:f.category||undefined,accountId:f.account||undefined,payee:f.payee||undefined,subcategory:f.subcategory||undefined});
+ const groups=groupValues(r,f.group,ctx,f);
+ html+=card('<p>'+e(titleDate(f.start)+' – '+titleDate(f.end))+'</p><strong class="v-value">'+e(baseAmount(r.expenses,ctx))+'</strong><p>Net spending (expenses less refunds)</p><div class="v-grid2"><div><p>Income received</p><strong>'+e(baseAmount(r.income,ctx))+'</strong></div><div><p>Net cash flow</p><strong>'+e(baseAmount(r.net,ctx))+'</strong></div></div>','v-glass');
+ html+=card('<h2>Breakdown by '+e(f.group)+'</h2>'+spendRows(Object.entries(groups).sort((a,b)=>b[1]-a[1]),ctx));
+ html+=card('<h2>Matching transactions</h2>'+(r.transactions.map(t=>'<div class="v-report-transaction"><p>'+e(titleDate(t.date))+'</p>'+displayTransaction(t,ctx)+'</div>').join('')||'<div class="v-empty">No matching transactions.</div>'));
+ container.innerHTML=html;
+ bind(container,'[data-report-period]','change',(_,el)=>{f.mode=el.value;if(f.mode!=='custom')Object.assign(f,dateRange(ctx.state,date,f.mode));reportError='';renderReports(container,ctx,date)});
+ bind(container,'[data-report-dates]','submit',(ev,form)=>{ev.preventDefault();const start=form.querySelector('[name=start]').value,end=form.querySelector('[name=end]').value;if(!start||!end||start>end){reportError='Choose a valid start and end date.';renderReports(container,ctx,date);return}try{C.spendingReport(ctx.state,{start,end});Object.assign(f,{mode:'custom',start,end});reportError=''}catch(err){reportError=err.message}renderReports(container,ctx,date)});
+ bind(container,'[data-report-filter]','change',(_,el)=>{f[el.dataset.reportFilter]=el.value;if(el.dataset.reportFilter==='category')f.subcategory='';renderReports(container,ctx,date)});
+ entryEvents(container,ctx);
+}
+
 export function renderView(name,container,ctx){
  const date=setup(ctx);if(name==='activity'&&/^\d{4}-\d{2}-\d{2}$/.test(ctx.selectedDate||'')){model.activity.day=ctx.selectedDate;model.activity.month=monthStart(ctx.selectedDate)}if(name!=='budget')revealBudget=false;
  container.classList.add('pf-view');
- try{if(name==='activity')renderActivity(container,ctx,date);else if(name==='trends')renderTrends(container,ctx,date);else if(name==='budget')renderBudget(container,ctx,date);else if(name==='bills')renderBills(container,ctx,date);else throw new Error('Unknown detail page: '+name)}catch(error){container.innerHTML='';mountError(container,error)}
+ try{if(name==='activity')renderActivity(container,ctx,date);else if(name==='trends')renderTrends(container,ctx,date);else if(name==='budget')renderBudget(container,ctx,date);else if(name==='bills')renderBills(container,ctx,date);else if(name==='categories')renderCategories(container,ctx,date);else if(name==='dashboard')renderDashboard(container,ctx,date);else if(name==='reports')renderReports(container,ctx,date);else throw new Error('Unknown detail page: '+name)}catch(error){container.innerHTML='';mountError(container,error)}
 }
 export {reportWindows};

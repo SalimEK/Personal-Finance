@@ -63,3 +63,20 @@
 .pf-recent>span{font-size:.78rem;color:#5c6f8b;font-weight:650;}
 .pf-recent>div{display:flex;flex-wrap:wrap;gap:6px}
 .pf-recent button{border:1px solid #c1d5eb;border-radius:20px;background:#e9f2fd;color:#426590;font:inherit;font-size:.78rem;padding:7px 11px;cursor:pointer;min-height:38px;text-align:left;}
+
+/* Two airy columns, four rows on a Pro Max, preserving the actual circles. */
+@media(max-width:600px){
+ .pf-account-list{padding:0 0 6px}
+ .pf-account-list .pf-entry-head{margin-bottom:9px}
+ .pf-account-list .pf-entry-head h1{font-size:23px;margin:2px 0;line-height:1.1}
+ .pf-account-list .pf-entry-head p{font-size:11px;margin:3px 0;line-height:1.3}
+ .pf-account-list .pf-back{min-height:32px;font-size:1.4rem}
+ .pf-account-list .pf-account-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:9px 0 12px;justify-items:center}
+ .pf-account-list .pf-account-orb{width:100%;max-width:clamp(104px,13.5dvh,126px);gap:3px;padding:7px}
+ .pf-account-list .pf-account-orb svg{width:22px;height:22px}
+ .pf-account-list .pf-account-orb span{font-size:12px;line-height:1.2}
+ .pf-account-list .pf-account-orb strong{font-size:18px}
+ .pf-account-list .pf-account-orb small{font-size:10px}
+ .pf-account-list .pf-primary{min-height:43px;padding:8px 14px;font-size:13px}
+ .pf-account-list .pf-entry-note{font-size:10px;line-height:1.35;margin-top:6px}
+}

@@ -10,3 +10,18 @@
 .pf-view .v-day .v-negative{color:#a43d57}
 .pf-view .v-day small{max-width:100%;text-overflow:ellipsis;overflow:hidden}
 .pf-view .v-list-item .v-actions>*{flex:1 1 auto}
+
+/* Real transaction drill-downs and visual summaries. */
+.pf-view .v-category-row{display:grid;grid-template-columns:minmax(0,1fr) auto 12px;align-items:center;gap:9px;width:100%;text-align:left;border:0;border-radius:0;padding:11px 0;background:transparent}
+.pf-view .v-category-row:not(:last-child){border-bottom:1px solid var(--v-line)}
+.pf-view .v-category-row small{display:block;font-size:10px;font-weight:400;color:var(--v-muted);margin-top:3px}
+.pf-view .v-category-row>span:nth-child(2){text-align:right}
+.report-name{display:flex;align-items:center;gap:7px;min-width:0;overflow-wrap:anywhere}
+.report-name i{width:10px;height:10px;border-radius:50%;flex:none}
+.pf-view .finance-donut{width:158px;aspect-ratio:1;margin:5px auto 9px;border-radius:50%;display:grid;place-items:center;box-shadow:0 3px 10px #45658d1c}
+.pf-view .finance-donut>div{background:#fcfdff;border-radius:50%;width:71%;height:71%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center}
+.pf-view .finance-donut small{color:var(--v-muted);font-size:10px}
+.pf-view .finance-donut strong{font-size:19px;max-width:100%;overflow-wrap:anywhere}
+.pf-view .v-report-transaction{border-bottom:1px solid var(--v-line);padding:5px 0}
+.pf-view .v-report-transaction:last-child{border-bottom:0}
+.pf-view .v-report-transaction .v-list-item{padding-top:4px}
