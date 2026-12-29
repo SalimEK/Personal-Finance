@@ -28,14 +28,14 @@ const nameOf=(items,id,fallback='')=>items.find(x=>x.id===id)?.name||fallback;
 const sum=(xs,fn)=>xs.reduce((a,x)=>a+fn(x),0);
 const displayTransaction=(t,ctx)=>{
  const account=nameOf(ctx.state.accounts,t.accountId,'Account');
- const kind=t.reimbursement?'Reimbursement':({expense:'Expense',refund:'Refund',income:'Income',transfer:'Transfer',adjustment:'Balance adjustment'}[t.type]||'Transaction');
+ const kind=t.transferFeeOf?'Transfer fee':t.reimbursement?'Reimbursement':({expense:'Expense',refund:'Refund',income:'Income',transfer:'Transfer',adjustment:'Balance adjustment'}[t.type]||'Transaction');
  const category=t.allocations?.length?'Split · '+t.allocations.length+' allocations':nameOf(ctx.state.categories,t.categoryId,'');
  const descr=t.type==='transfer'?account+' → '+nameOf(ctx.state.accounts,t.toAccountId,'Account'):[t.reimbursement?'Reimbursement':'',account,category,t.subcategory].filter(Boolean).join(' · ');
  const matched=t.allocations?.length&&ctx.reportAllocations?ctx.reportAllocations.filter(a=>a.transactionId===t.id):null;
  const matchedAmount=matched?.length?sum(matched,a=>a.amount):t.amount;
  const am=fmtCurrency(matchedAmount,t.currency||'USD',ctx);
  const prefix=t.type==='expense'?'−':t.type==='income'||t.type==='refund'?'+':'';
- const label=t.payee||kind;
+ const label=t.transferFeeOf?'Transfer fee · '+(t.payee||'Bank'):t.payee||kind;
  return '<div class="v-list-item"><div class="v-row"><strong class="v-wrap">'+e(label)+'</strong><strong class="v-number '+(t.type==='income'||t.type==='refund'?'v-positive':'')+'">'+e(prefix+am)+'</strong></div><div class="v-row"><span class="v-muted v-wrap">'+e(descr||kind)+'</span>'+btn('View / edit','data-edit-entry="'+e(t.id)+'"','v-quiet')+'</div>'+ (t.allocations?.length?'<div class="v-split-detail">'+(matchedAmount!==t.amount?'<small>Total transaction: '+e(fmtCurrency(t.amount,t.currency,ctx))+'</small>':'')+(matched||C.transactionAllocations(t)).map(a=>'<p>'+e(nameOf(ctx.state.categories,a.categoryId,'Category')+(a.subcategory?' · '+a.subcategory:''))+' <strong>'+e(fmtCurrency(a.amount,t.currency,ctx))+'</strong></p>').join('')+'</div>':'')+(t.tipAmount?'<p>Tip included: '+e(fmtCurrency(t.tipAmount,t.currency,ctx))+'</p>':'')+(t.cashChange?'<p>Cash tendered '+e(fmtCurrency(t.cashChange.tenderedAmount,'USD',ctx))+' · Change '+e(fmtCurrency(t.cashChange.receivedAmount,'LBP',ctx))+' → '+e(nameOf(ctx.state.accounts,t.cashChange.accountId,'Account'))+'</p>':'')+(t.note?'<p>'+e(t.note)+'</p>':'')+'</div>';
 };
 const model={activity:{day:null,month:null,filter:'all'},trends:{period:'cycle',count:3,basis:'elapsed',category:'',account:'',payee:'',subcategory:'',group:'category'},lastDemo:null};

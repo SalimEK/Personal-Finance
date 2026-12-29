@@ -29,7 +29,7 @@ class Root {
  this.form=form;
  }
  this.err=new Node();this.err.hidden=true;
- const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','reconcile-preview','change-preview','change-calculate','archive-account','restore-account','delete-account','account-fx'];
+ const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','reconcile-preview','change-preview','change-calculate','fee-preview','archive-account','restore-account','delete-account','account-fx'];
  for(const name of dnames){if(html.includes('data-'+name))this.buttons['[data-'+name+']']=new Node();}
  for(const m of html.matchAll(/data-(kind|recent|account|tx|calc-key|sub-chip|ledger-group)="([^"]+)"/g)){const n=new Node();n.dataset[m[1].replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=unesc(m[2]);(this.buttons['[data-'+m[1]+']']??=[]).push(n);}
  }
@@ -349,4 +349,26 @@ test('cash change rate starts with default, calculates expected LBP, and actual 
  assert.equal(h.root.controls.changeRate.value,'89500');h.root.set('changeTender','20');h.root.querySelector('[data-change-calculate]').click();assert.equal(h.root.controls.changeReceived.value,'537000');
  h.root.set('changeReceived','540000');h.root.controls.changeReceived.oninput();assert.equal(h.root.controls.changeRate.value,'90000');h.root.submit();
  assert.equal(h.state.transactions[0].cashChange.fx,'90000');assert.equal(h.state.settings.fx,'89500');assert.equal(C.derive(h.state,h.ctx.date).expenses,1400);
+});
+
+test('transfer with bank fee produces two linked entries, exact account debits and fee-only spending',async()=>{
+ const C=await import('./core.js'),s=createState();s.accounts.push({id:'bank',name:'Bank USD',currency:'USD',kind:'checking',opening:1000000},{id:'cash',name:'Cash USD',currency:'USD',kind:'cash',opening:0});
+ s.categories.push({id:'bankfees',name:'Bank',subcategories:['Withdrawal fee'],color:'#426590',icon:'bank'});
+ const h=harness(s);renderEntry(h.root,h.ctx,{type:'transfer',accountId:'bank'});
+ h.root.set('toAccountId','cash');h.root.controls.toAccountId.onchange();h.root.set('amount','5000');h.root.controls.withTransferFee.checked=true;h.root.controls.withTransferFee.onchange();
+ assert.equal(h.root.controls.feeCategoryId.value,'bankfees');assert.equal(h.root.controls.feeSubcategory.value,'Withdrawal fee');h.root.set('feeAmount','62.50');h.root.submit();
+ const transfer=h.state.transactions[0],fee=h.state.transactions[1];assert.equal(h.state.transactions.length,2);assert.equal(transfer.type,'transfer');assert.equal(fee.transferFeeOf,transfer.id);assert.equal(fee.amount,6250);assert.deepEqual(C.accountBalances(h.state,h.ctx.date).map(a=>a.balance),[493750,500000]);assert.equal(C.derive(h.state,h.ctx.date).expenses,6250);assert.equal(C.derive(h.state,h.ctx.date).income,0);
+ renderEntry(h.root,h.ctx,{transactionId:fee.id});assert.match(h.root.innerHTML,/Edit transfer/);assert.equal(h.root.controls.feeAmount.value,'62.5');h.root.set('feeAmount','70');h.root.submit();
+ assert.deepEqual(C.accountBalances(h.state,h.ctx.date).map(a=>a.balance),[493000,500000]);assert.equal(h.state.transactions[1].id,fee.id);assert.equal(C.derive(h.state,h.ctx.date).expenses,7000);
+ renderEntry(h.root,h.ctx,{transactionId:transfer.id});h.root.controls.withTransferFee.checked=false;h.root.controls.withTransferFee.onchange();h.root.submit();assert.equal(h.state.transactions.length,1);assert.equal(C.derive(h.state,h.ctx.date).expenses,0);
+});
+test('transfer fee deletion, invalid fee rollback and CSV pairing are atomic',async()=>{
+ const C=await import('./core.js'),s=createState();s.accounts.push({id:'bank',name:'Bank',currency:'USD',opening:1000000},{id:'cash',name:'Cash',currency:'USD',opening:0});
+ const input={type:'transfer',date:'2026-12-28',accountId:'bank',toAccountId:'cash',amount:500000,toAmount:500000,currency:'USD',fx:1};
+ assert.throws(()=>C.saveTransferWithFee(s,input,{amount:6250,categoryId:'missing'}));assert.equal(s.transactions.length,0);
+ const t=C.saveTransferWithFee(s,input,{amount:6250,categoryId:'bills',payee:'Bank'}),fee=s.transactions[1];
+ assert.throws(()=>C.deleteTransaction(s,fee.id));assert.throws(()=>C.updateTransaction(s,t.id,{amount:100}));
+ const orphan=structuredClone(s);orphan.transactions.shift();assert.throws(()=>C.validateState(orphan));
+ const {previewCSV,exportTransactionsCSV}=await import('./settings.js');let empty=structuredClone(s);empty.transactions=[];const imported=previewCSV(exportTransactionsCSV(s),empty).state;assert.equal(imported.transactions[1].transferFeeOf,t.id);assert.equal(C.validateState(imported),true);
+ C.deleteTransaction(s,t.id);assert.equal(s.transactions.length,0);assert.deepEqual(C.accountBalances(s,'2026-12-28').map(a=>a.balance),[1000000,0]);
 });

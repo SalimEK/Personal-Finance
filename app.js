@@ -5,7 +5,7 @@ import {renderPayees} from './payees.js';
 import {renderEntry,renderAccounts} from './entry.js';
 import {renderLegal} from './legal.js';
 import {createDraftGuard,isFinanceStorageEvent} from './drafts.js';
-const VERSION='1.0.21';
+const VERSION='1.0.22';
 const app=document.querySelector('#app'), nav=document.querySelector('#nav'), toastEl=document.querySelector('#toast');
 let store;
 try{store=createStore({storage:localStorage,makeEmpty:createState,makeDemo:demoState,validate:validateState});}

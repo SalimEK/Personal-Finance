@@ -97,7 +97,7 @@ export function createStore({storage=globalThis.localStorage,makeEmpty=Core.crea
  };
 }
 
-const FIELDS=['id','type','date','amount','currency','fx','accountId','accountAmount','toAccountId','toAmount','usdMinor','categoryId','subcategory','payee','note','occurrenceId','refundOf','reimbursement','reimbursementExpectedUSD','tipAmount','direction','savingsContribution','fixed','createdAt','updatedAt'];
+const FIELDS=['id','type','date','amount','currency','fx','accountId','accountAmount','toAccountId','toAmount','usdMinor','categoryId','subcategory','payee','note','occurrenceId','refundOf','reimbursement','reimbursementExpectedUSD','tipAmount','transferFeeOf','direction','savingsContribution','fixed','createdAt','updatedAt'];
 const NUMBERS=new Set(['amount','accountAmount','toAmount','usdMinor','reimbursementExpectedUSD','tipAmount']);
 const BOOLS=new Set(['savingsContribution','fixed','reimbursement']);
 const FORMULA=/^[\s]*[=+\-@]|^['\t\r\n]/;

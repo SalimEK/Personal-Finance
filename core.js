@@ -203,6 +203,11 @@ function normaliseEntry(s,input,existing={}){
       }
     }else{delete e.categoryId;delete e.subcategory;delete e.refundOf;}
   }
+  if(e.transferFeeOf){
+    const transfer=s.transactions.find(t=>t.id===e.transferFeeOf);
+    ensure(e.type==='expense'&&transfer?.type==='transfer'&&e.accountId===transfer.accountId&&e.currency===findAcc(s,transfer.accountId).currency&&e.date===transfer.date,'Transfer fee must match its linked transfer account, currency and date.');
+    ensure(!e.occurrenceId&&!e.allocations&&!e.cashChange&&!e.tipAmount&&!e.reimbursementExpectedUSD&&!e.refundOf&&!e.reimbursement,'Linked transfer fee cannot contain another linked operation.');
+  }else delete e.transferFeeOf;
   if(e.type==='adjustment')ensure(['increase','decrease'].includes(e.direction),'Choose adjustment direction.');else delete e.direction;
   if(e.occurrenceId)ensure(e.type==='expense','Only expenses can settle a bill occurrence.');else {delete e.occurrence;delete e.autoRecorded;}
   if(e.autoRecorded!==undefined)ensure(e.autoRecorded===true&&e.occurrenceId,'Invalid automatic recording marker.');
@@ -282,6 +287,7 @@ function addPayee(s,entry){if(entry.payee&&!s.payees.some(p=>payeeKey(p)===payee
 export function addTransaction(s,input){
   const e=normaliseEntry(s,input);
   ensure(!s.transactions.some(t=>t.id===e.id),'Transaction ID already exists.');
+  if(e.transferFeeOf)ensure(!s.transactions.some(t=>t.transferFeeOf===e.transferFeeOf),'This transfer already has a linked fee.');
   if(e.occurrenceId){
     const previous=s.transactions.find(t=>t.occurrenceId===e.occurrenceId);if(previous)return previous;
     e.occurrence=occurrenceRaw(s,e.occurrenceId);
@@ -292,6 +298,7 @@ export function addTransaction(s,input){
 }
 export function updateTransaction(s,id,input){
   const idx=s.transactions.findIndex(t=>t.id===id);ensure(idx!==-1,'Transaction not found.');const old=s.transactions[idx];
+  ensure(!old.transferFeeOf&&!s.transactions.some(t=>t.transferFeeOf===id),'Edit a transfer and its linked fee together.');
   ensure(input.occurrenceId===undefined||input.occurrenceId===old.occurrenceId,'Cannot move a linked bill payment to another occurrence.');
   const combined={...input,id,occurrenceId:old.occurrenceId,occurrence:old.occurrence};
   // Recompute saved original-account amount whenever transaction amount/currency/rate changes.
@@ -313,15 +320,33 @@ export function updateTransaction(s,id,input){
   }
   s.transactions[idx]=e;addPayee(s,e);return e;
 }
+// A transfer and its actual fee are posted in a single state change. The fee
+// remains an ordinary category expense for budgets and reports.
+export function saveTransferWithFee(s,input,fee=null,existingId=null){
+  ensure(input.type==='transfer','Choose a transfer.');
+  const work=copy(s),oldFee=existingId?work.transactions.find(t=>t.transferFeeOf===existingId):null;
+  if(oldFee){ensure(!work.transactions.some(t=>t.refundOf===oldFee.id),'Resolve refunds linked to this fee before editing the transfer.');work.transactions=work.transactions.filter(t=>t.id!==oldFee.id);}
+  const transfer=existingId?updateTransaction(work,existingId,input):addTransaction(work,input);
+  if(fee){
+    const source=findAcc(work,transfer.accountId);
+    ensure(fee.amount>0,'Enter a positive transfer fee.');
+    const postedFee=addTransaction(work,{id:oldFee?.id||uid(),createdAt:oldFee?.createdAt,type:'expense',date:transfer.date,accountId:transfer.accountId,currency:source.currency,amount:fee.amount,fx:source.currency==='LBP'?transfer.fx:1,categoryId:fee.categoryId,subcategory:fee.subcategory||'',payee:fee.payee||source.name,note:'Transfer fee',transferFeeOf:transfer.id});
+    const index=work.transactions.findIndex(t=>t.id===transfer.id);work.transactions.pop();work.transactions.splice(index+1,0,postedFee);
+  }
+  validateState(work);Object.assign(s,work);return transfer;
+}
 export function deleteTransaction(s,id){
   const idx=s.transactions.findIndex(t=>t.id===id);ensure(idx!==-1,'Transaction not found.');
-  ensure(!s.transactions.some(t=>t.refundOf===id),'Delete or unlink associated refunds and reimbursements first.');
+  ensure(!s.transactions[idx].transferFeeOf,'Edit the linked transfer to remove its fee.');
+  const feeIds=s.transactions.filter(t=>t.transferFeeOf===id).map(t=>t.id);
+  ensure(!s.transactions.some(t=>t.refundOf===id||feeIds.includes(t.refundOf)),'Delete or unlink associated refunds and reimbursements first.');
   const [removed]=s.transactions.splice(idx,1);
+  if(feeIds.length)s.transactions=s.transactions.filter(t=>!feeIds.includes(t.id));
   if(removed.occurrence){s.occurrenceSnapshots??={};s.occurrenceSnapshots[removed.occurrenceId]=copy(removed.occurrence);if(removed.occurrence.autoRecordFrom)s.billStatuses[removed.occurrenceId]='failed';}
   return removed;
 }
 // Explicit reconciliation is deliberately separate from recording a new debit.
-function eligibleExpense(t,asOf){return t.type==='expense'&&!t.occurrenceId&&t.date<=asOf;}
+function eligibleExpense(t,asOf){return t.type==='expense'&&!t.occurrenceId&&!t.transferFeeOf&&t.date<=asOf;}
 function closeMatch(t,o){return t.accountId===o.accountId&&t.currency===o.currency&&t.amount===o.amount&&payeeKey(t.payee)===payeeKey(o.payee)&&Math.abs(days(t.date,o.dueDate))<=7;}
 function possibleAutoMatch(t,o){return t.accountId===o.accountId&&t.currency===o.currency&&t.categoryId===o.categoryId&&(t.subcategory||'')===(o.subcategory||'')&&payeeKey(t.payee)===payeeKey(o.payee)&&Math.abs(days(t.date,o.dueDate))<=7;}
 export function existingBillExpenses(s,id,asOf=stateDate(s)){
@@ -609,7 +634,7 @@ export function recordDueBills(s,asOf=stateDate(s)){
 // Turn today's actual expense into a recurring settlement without a second debit.
 export function createRecurringFromExpense(s,transactionId,input={}){
   const t=s.transactions.find(x=>x.id===transactionId);
-  ensure(t?.type==='expense'&&!t.occurrenceId,'Choose an unlinked, posted expense.');
+  ensure(t?.type==='expense'&&!t.occurrenceId&&!t.transferFeeOf,'Choose an unlinked, posted expense.');
   ensure(!t.allocations?.length,'A split expense cannot be made a recurring bill.');
   const id=uid(),name=text(input.name)||t.payee||findCat(s,t.categoryId).name,frequency=input.frequency??'monthly';
   const kind=input.kind??'repeat',mode=input.mode==='auto'?'auto':'manual';
@@ -689,9 +714,10 @@ export function validateState(s){
     if(o.kind!==undefined)ensure(['repeat','subscription','installment'].includes(o.kind),'Invalid occurrence recurrence type.');
   }
   for(const [id,o] of Object.entries(s.occurrenceSnapshots??{}))validateOccurrence(o,id);
-  const linkedIds=new Set();
+  const linkedIds=new Set(),feeParents=new Set();
   for(const t of s.transactions){
     const normal=normaliseEntry(s,t,t);
+    if(t.transferFeeOf){ensure(!feeParents.has(t.transferFeeOf),'Duplicate linked transfer fee.');feeParents.add(t.transferFeeOf);}
     if(t.allocations?.length)ensure(normal.categoryId===t.categoryId&&(normal.subcategory||'')===(t.subcategory||''),'Split primary category does not match allocations.');
     if(t.usdMinor!==undefined)ensure(t.usdMinor===normal.usdMinor,'Invalid historical currency conversion.');
     if(t.cashChange)ensure(t.cashChange.fx===normal.cashChange.fx&&t.accountAmount===normal.accountAmount,'Invalid saved cash change details.');

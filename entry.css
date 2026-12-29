@@ -218,3 +218,4 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
 .pf-cash-change .pf-account-date{margin:7px 0}.pf-cash-change .pf-reconcile-preview{margin-bottom:0;line-height:1.4}
 .pf-tip-card .pf-field{margin-bottom:0}.pf-last-tip{font-size:11px;color:#426590;line-height:1.35;margin:4px 0 0}
 .pf-change-calc{min-height:36px!important;font-size:12px!important;margin-bottom:8px;padding:7px 10px!important}
+.pf-transfer-fee .pf-check-field{margin:0 0 6px}.pf-transfer-fee .pf-reconcile-preview{margin-bottom:0}
