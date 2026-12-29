@@ -132,3 +132,14 @@ test('actual Settings recovery screen exposes a guarded preferences-only recover
   ok=true;btn.listeners.click();assert.equal(committed,1);assert.equal(store.getPreferences().privacy,'private');assert.equal(storage.getItem(store.storageKey('real')),real);
  }finally{for(const k of ['document','window','requestAnimationFrame'])delete globalThis[k]}
 });
+test('CSV duplicate detection compares all present structured columns, even without recordJSON',()=>{
+ const s=fixture();
+ const t=C.addTransaction(s,{id:'qa-json-duplicate',type:'expense',date:today,amount:10000,currency:'USD',accountId:'bank',categoryId:'groceries',payee:'Fictional shop',tags:['Christmas'],allocations:[{categoryId:'groceries',amount:7000},{categoryId:'home',amount:3000}]});
+ const rows=parseCSV(exportTransactionsCSV(s)),header=rows[0];const row=rows[1],column=n=>header.indexOf(n);
+ const csv=()=>rows.map(r=>r.map(v=>'"'+v.replaceAll('"','""')+'"').join(',')).join('\n');
+ row[column('recordJSON')]='';assert.equal(previewCSV(csv(),s).duplicates,1);
+ row[column('tagsJSON')]=JSON.stringify(['Valentine']);assert.throws(()=>previewCSV(csv(),s),/ID conflict/);
+ row[column('tagsJSON')]=JSON.stringify(t.tags);row[column('allocationsJSON')]=JSON.stringify([{categoryId:'groceries',amount:6000},{categoryId:'home',amount:4000}]);assert.throws(()=>previewCSV(csv(),s),/ID conflict/);
+ row[column('allocationsJSON')]=JSON.stringify(t.allocations);row[column('tagsJSON')]='';assert.throws(()=>previewCSV(csv(),s),/ID conflict/);
+ assert.deepEqual(s.transactions[0].tags,['Christmas']);
+});

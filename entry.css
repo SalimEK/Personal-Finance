@@ -262,3 +262,5 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
 .pf-tag-suggestions button[hidden]{display:none}
 
 .pf-payee-history{color:#667891;font-size:11px;line-height:1.4;margin-top:5px}
+
+.pf-income-classification .pf-secondary{min-height:34px;font-size:.8rem;margin:2px 0 7px}.pf-income-category{display:flex;align-items:center;gap:4px}.pf-income-category .pf-fav-open{flex:1;min-width:0}.pf-income-add-category{font-size:1.15rem;min-width:38px}

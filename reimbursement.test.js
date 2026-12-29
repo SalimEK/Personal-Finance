@@ -57,3 +57,13 @@ test('net spending reports attribute linked reimbursement to original expense pa
  assert.equal(C.spendingReport(s,{payee:'QA Doctor'}).transactions.find(t=>t.id===r.id).payee,'QA Insurer');
  assert.equal(C.spendingReport(s).allocationRows.find(a=>a.transactionId===r.id).payee,'QA Doctor');
 });
+
+test('changing single-category original expense reclassifies every linked ordinary refund and reimbursement without changing actual credits',()=>{
+ const {s,expense}=make(),credit=receipt(s,expense),refund=C.addTransaction(s,{type:'refund',refundOf:expense.id,currency:'USD',accountId:'cash',amount:1000,date:'2026-12-28',categoryId:'health',subcategory:'Doctor',payee:'QA merchant'});
+ const before=balances(s),actual=({amount,currency,accountId,date,payee,accountAmount,fx})=>({amount,currency,accountId,date,payee,accountAmount,fx});
+ const creditBefore=actual(credit),refundBefore=actual(refund);
+ C.updateTransaction(s,expense.id,{categoryId:'home',subcategory:'Maintenance'});
+ for(const [t,expected] of [[credit,creditBefore],[refund,refundBefore]]){const linked=s.transactions.find(x=>x.id===t.id);assert.equal(linked.categoryId,'home');assert.equal(linked.subcategory,'Maintenance');assert.deepEqual(actual(linked),expected);}
+ assert.deepEqual(balances(s),before);assert.equal(C.reimbursementClaim(s,expense.id).netCost,3000);assert.equal(C.validateState(s),true);
+ C.updateTransaction(s,expense.id,{subcategory:''});assert.equal(s.transactions.find(x=>x.id===refund.id).subcategory,undefined);assert.equal(C.validateState(s),true);
+});

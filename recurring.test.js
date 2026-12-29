@@ -125,3 +125,32 @@ test('new automatic foreign currency postings use configured current rate withou
  C.setDefaultExchangeRate(s,'100000');s.settings.demoDate='2027-01-28';
  assert.equal(C.recordDueBills(s).recorded,1);assert.equal(s.transactions[1].usdMinor,8950);assert.equal(s.transactions[1].fx,'100000');assert.equal(old.usdMinor,10000);assert.equal(old.fx,'89500');assert.equal(C.validateState(s),true);
 });
+
+test('pausing a finite plan reschedules every unpaid term without dropping the different first/final payments',()=>{
+ const s=setup('2026-12-31');
+ const plan={total:60000,firstAmount:15000,regularAmount:8000,finalAmount:13000,remainingCount:5};
+ const b=rule(s,{id:'pause-inst',kind:'installment',start:'2026-09-01',day:1,amount:plan.regularAmount,installmentPlan:plan});
+ const paid=C.payOccurrence(s,b.id+'@2026-09-01',{date:'2026-09-01'}),history=JSON.stringify(paid),balance=C.accountBalances(s)[0].balance;
+ C.pauseBill(s,b.id,'2026-10-01');C.resumeBill(s,b.id,'2026-12-01');
+ const rows=C.occurrences(s,'2026-09-01','2027-06-30');
+ assert.deepEqual(rows.map(o=>o.dueDate),['2026-09-01','2026-12-01','2027-01-01','2027-02-01','2027-03-01','2027-04-01']);
+ assert.deepEqual(rows.map(o=>o.amount),[15000,8000,8000,8000,8000,13000]);
+ assert.equal(C.installmentProgress(s,b).remainingScheduled,5);assert.equal(C.installmentProgress(s,b).outstanding,45000);
+ assert.equal(JSON.stringify(s.transactions[0]),history);assert.equal(C.accountBalances(s)[0].balance,balance);assert.equal(C.validateState(s),true);
+ // Settle remaining on their new dates; pause/resume again without changing the contract.
+ C.payOccurrence(s,b.id+'@2026-12-01',{date:'2026-12-01'});C.pauseBill(s,b.id,'2027-01-01');
+ s.settings.demoDate='2027-03-31';C.resumeBill(s,b.id,'2027-03-01');
+ assert.deepEqual(C.occurrences(s,'2026-09-01','2027-12-31').map(o=>o.dueDate),['2026-09-01','2026-12-01','2027-03-01','2027-04-01','2027-05-01','2027-06-01']);
+ assert.equal(C.installmentProgress(s,b).remainingScheduled,4);assert.equal(C.installmentProgress(s,b).outstanding,37000);assert.equal(C.validateState(s),true);
+});
+test('rescheduled automatic finite installment preserves prepaid later dates, skipped unpaid terms and total native amounts',()=>{
+ const s=setup('2027-01-31');const p={total:59000,firstAmount:15000,regularAmount:11000,finalAmount:11000,remainingCount:4};
+ const b=rule(s,{id:'prepaid-inst',kind:'installment',start:'2026-11-30',day:30,amount:p.regularAmount,installmentPlan:p,mode:'auto',autoRecordFrom:'2026-11-30'});
+ C.recordDueBills(s); // November, December, January.
+ C.payOccurrence(s,b.id+'@2027-03-30',{date:'2027-01-31'}); // prepaid final.
+ C.setOccurrenceStatus(s,b.id+'@2027-02-28','skipped');
+ C.pauseBill(s,b.id,'2027-02-01');s.settings.demoDate='2027-04-30';C.resumeBill(s,b.id,'2027-04-01');
+ const next=C.occurrences(s,'2026-11-30','2027-05-31');assert.deepEqual(next.map(o=>o.dueDate),['2026-11-30','2026-12-30','2027-01-30','2027-03-30','2027-04-30']);
+ assert.equal(C.recordDueBills(s).recorded,1);assert.equal(C.recordDueBills(s).recorded,0);
+ assert.equal(C.installmentProgress(s,b).outstanding,0);assert.equal(C.installmentProgress(s,b).remainingScheduled,0);assert.equal(C.validateState(s),true);
+});

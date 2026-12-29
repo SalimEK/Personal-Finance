@@ -1,3 +1,4 @@
+import { mountExternalImport } from './external-import.js';
 /** Local data and settings for Stamilevo: Finance. No third parties, no financial data in source. */
 import * as Core from './core.js';
 // Stable legacy storage and backup identifiers: renaming them would orphan existing records.
@@ -6,8 +7,23 @@ const copy=v=>JSON.parse(JSON.stringify(v));
 const modeKey=mode=>ROOT+mode;
 const isObject=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const str=(v,name,max=200)=>{let x=String(v??'').trim();if(!x||x.length>max)throw Error(name+' is required (maximum '+max+' characters).');return x};
-const validPrefs=p=>isObject(p)&&['standard','private'].includes(p.privacy)&&['real','demo'].includes(p.activeMode)&&Number.isInteger(p.reminderLeadDays)&&p.reminderLeadDays>=0&&p.reminderLeadDays<=30;
-const defaultPrefs=()=>({privacy:'standard',activeMode:'real',reminderLeadDays:3,lastBackup:null,lastBackups:{},licenseAccepted:null,licenseAcceptanceHistory:[],importedLegalReceipts:[]});
+const BACKUP_INTERVALS={off:0,weekly:7,monthly:30};
+const validBackupInterval=v=>typeof v==='string'&&Object.hasOwn(BACKUP_INTERVALS,v);
+const validBackupReminderModes=v=>v===undefined||(isObject(v)&&Object.keys(v).every(k=>['real','demo'].includes(k)&&validBackupInterval(v[k])));
+const reminderForMode=(p,mode)=>p.backupReminderByMode?.[mode]??'off';
+// Count local calendar days, not elapsed hours (DST must not change the due date).
+const calendarDay=t=>Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())/86400000;
+export function backupReminderStatus(p,mode,now=new Date().toISOString()){
+ const interval=reminderForMode(p,mode),days=BACKUP_INTERVALS[interval]??0;
+ if(!days)return {interval:'off',days:0,due:false,verifiedAt:null};
+ const last=p.lastBackups?.[mode]??(p.lastBackup?.mode===mode?p.lastBackup:null);
+ const current=new Date(now),verified=new Date(last?.verifiedAt??NaN);
+ const valid=last?.mode===mode&&typeof last.verifiedAt==='string'&&Number.isFinite(verified.getTime())&&Number.isFinite(current.getTime())&&calendarDay(verified)<=calendarDay(current);
+ if(!valid)return {interval,days,due:true,verifiedAt:null};
+ return {interval,days,due:calendarDay(current)-calendarDay(verified)>=days,verifiedAt:last.verifiedAt};
+}
+const validPrefs=p=>isObject(p)&&validBackupReminderModes(p.backupReminderByMode)&&['standard','private'].includes(p.privacy)&&['real','demo'].includes(p.activeMode)&&Number.isInteger(p.reminderLeadDays)&&p.reminderLeadDays>=0&&p.reminderLeadDays<=30;
+const defaultPrefs=()=>({privacy:'standard',activeMode:'real',reminderLeadDays:3,backupReminderByMode:{},lastBackup:null,lastBackups:{},licenseAccepted:null,licenseAcceptanceHistory:[],importedLegalReceipts:[]});
 function safeLegalReceipt(r){
  if(!isObject(r)||r.version!=='1.0'||typeof r.date!=='string'||!Number.isFinite(Date.parse(r.date)))return null;
  const receipt={version:r.version,date:r.date};
@@ -16,12 +32,12 @@ function safeLegalReceipt(r){
 }
 const validReceipts=rows=>Array.isArray(rows)?rows.map(safeLegalReceipt).filter(Boolean):[];
 const uniqueReceipts=rows=>[...new Map(rows.map(r=>[JSON.stringify(r),r])).values()];
-function exportedPreferences(p){
- return {privacy:p.privacy,reminderLeadDays:p.reminderLeadDays,licenseAccepted:safeLegalReceipt(p.licenseAccepted),licenseAcceptanceHistory:validReceipts(p.licenseAcceptanceHistory),importedLegalReceipts:validReceipts(p.importedLegalReceipts)}
+function exportedPreferences(p,mode){
+ return {privacy:p.privacy,reminderLeadDays:p.reminderLeadDays,...(mode?{backupReminderInterval:reminderForMode(p,mode)}:p.backupReminderInterval!==undefined?{backupReminderInterval:p.backupReminderInterval}:{}),licenseAccepted:safeLegalReceipt(p.licenseAccepted),licenseAcceptanceHistory:validReceipts(p.licenseAcceptanceHistory),importedLegalReceipts:validReceipts(p.importedLegalReceipts)}
 }
 function parsePreferences(p){
  if(p===undefined)return null; // Version 1 backups before the preferences extension remain supported.
- if(!isObject(p)||!['standard','private'].includes(p.privacy)||!Number.isInteger(p.reminderLeadDays)||p.reminderLeadDays<0||p.reminderLeadDays>30)throw Error('Backup contains invalid preferences. No records were changed.');
+ if(!isObject(p)||(p.backupReminderInterval!==undefined&&!validBackupInterval(p.backupReminderInterval))||!['standard','private'].includes(p.privacy)||!Number.isInteger(p.reminderLeadDays)||p.reminderLeadDays<0||p.reminderLeadDays>30)throw Error('Backup contains invalid preferences. No records were changed.');
  return exportedPreferences(p); // Invalid or foreign legal receipts never become acknowledgements.
 }
 export function createStore({storage=globalThis.localStorage,makeEmpty=Core.createState,makeDemo=Core.demoState,validate=Core.validateState,now=()=>new Date().toISOString()}={}){
@@ -39,16 +55,17 @@ export function createStore({storage=globalThis.localStorage,makeEmpty=Core.crea
  };
  const mode=()=>readPrefs().activeMode;
  const getState=()=>{let m=mode(),r=envelope(m),s=copy(r.state);reads[m]=r.revision;revisions.set(s,{mode:m,revision:r.revision});return s};
- const save=state=>{
+ const saveState=(state,guardAccounts=true)=>{
   let m=mode(),record=envelope(m),snapshot=revisions.get(state),expected=snapshot?.revision??reads[m];
   if(snapshot&&snapshot.mode!==m)throw Error('You switched between demo and your records. Reopen this screen before saving.');
   if(expected!==undefined&&record.revision!==expected)throw Error('Records changed in another window. Reopen the screen to review them and try again.');
   if(state.demo!==(m==='demo'))throw Error('Demo and personal records cannot be mixed.');
-  let next=copy(state);check(next);let replacement={schema:REV,revision:record.revision+1,mode:m,updatedAt:now(),state:next};
+  let next=copy(state);check(next);if(guardAccounts)Core.assertAccountChangesAllowed(record.state,next);let replacement={schema:REV,revision:record.revision+1,mode:m,updatedAt:now(),state:next};
   // One write per financial operation. Quota/security errors propagate; existing record remains.
   try{storage.setItem(modeKey(m),JSON.stringify(replacement))}catch(error){if(error?.name==='QuotaExceededError'||error?.code===22)throw Error('Device storage is full. Nothing was saved. Export a backup, remove unneeded receipts or free device storage, then try again.');throw error;}reads[m]=replacement.revision;
   revisions.set(state,{mode:m,revision:replacement.revision});return copy(next);
  };
+ const save=state=>saveState(state);
  const update=mutator=>{let draft=getState(),result=mutator(draft);return save(isObject(result)&&Array.isArray(result.transactions)?result:draft)};
  const parseBackup=text=>{
   if(typeof text!=='string'||text.length>50_000_000)throw Error('Backup is too large or unreadable.');
@@ -61,12 +78,18 @@ export function createStore({storage=globalThis.localStorage,makeEmpty=Core.crea
   // Explicit restore replaces a complete validated dataset. Allow recovery from corrupt storage,
   // while preserving the old raw data if possible, and never clear it prematurely.
   let old=storage.getItem(modeKey(m)),oldPrefs=storage.getItem(PREF),r=0;try{r=envelope(m,false)?.revision??0}catch{}
-  if(old!==null)storage.setItem(ROOT+'before-restore.'+m,old);
-  if(oldPrefs!==null)storage.setItem(ROOT+'before-restore.preferences',oldPrefs);
+  try{
+   if(old!==null)storage.setItem(ROOT+'before-restore.'+m,old);
+   if(oldPrefs!==null)storage.setItem(ROOT+'before-restore.preferences',oldPrefs);
+  }catch(error){
+   if(error?.name==='QuotaExceededError'||error?.code===22||/quota/i.test(error?.message||''))throw Error('Storage quota prevents keeping a recovery copy. Existing records are unchanged. Export and verify your current backup, then free device storage or remove unneeded attachments before restoring.');
+   throw error;
+  }
   const lastBackups={...(prefs.lastBackups??{})};delete lastBackups[m];
   const nextPrefs={...prefs,lastBackups,lastBackup:prefs.lastBackup?.mode===m?null:prefs.lastBackup};
   if(parsed.preferences){
    const incoming=parsed.preferences;nextPrefs.privacy=incoming.privacy;nextPrefs.reminderLeadDays=incoming.reminderLeadDays;
+   if(incoming.backupReminderInterval!==undefined)nextPrefs.backupReminderByMode={...(prefs.backupReminderByMode??{}),[m]:incoming.backupReminderInterval};
    // A restored receipt is reference evidence only, never a fresh local acceptance.
    nextPrefs.importedLegalReceipts=uniqueReceipts([...validReceipts(prefs.importedLegalReceipts),...validReceipts([incoming.licenseAccepted,...incoming.licenseAcceptanceHistory,...incoming.importedLegalReceipts])]);
   }
@@ -83,8 +106,8 @@ export function createStore({storage=globalThis.localStorage,makeEmpty=Core.crea
   setPreferences:patch=>{if(!isObject(patch)||'activeMode'in patch)throw Error('Use the explicit demo controls to change datasets.');return writePrefs({...readPrefs(),...patch})},
   enterDemo(){envelope('demo');return writePrefs({...readPrefs(),activeMode:'demo'})},
   exitDemo(){envelope('real');return writePrefs({...readPrefs(),activeMode:'real'})},
-  resetDemo(){if(mode()!=='demo')throw Error('Switch to demo first.');let state=copy(makeDemo());state.demo=true;check(state);getState();return save(state)},
-  backup(){let state=getState(),prefs=readPrefs();return JSON.stringify({format:BACKUP,schema:REV,mode:prefs.activeMode,createdAt:now(),state,preferences:exportedPreferences(prefs)},null,2)},
+  resetDemo(){if(mode()!=='demo')throw Error('Switch to demo first.');let state=copy(makeDemo());state.demo=true;check(state);getState();return saveState(state,false)},
+  backup(){let state=getState(),prefs=readPrefs();return JSON.stringify({format:BACKUP,schema:REV,mode:prefs.activeMode,createdAt:now(),state,preferences:exportedPreferences(prefs,prefs.activeMode)},null,2)},
   recoverPreferences(){
    let corrupt=false;try{readPrefs()}catch{corrupt=true}
    if(!corrupt)throw Error('Preferences are readable. Recovery is not needed.');
@@ -92,12 +115,14 @@ export function createStore({storage=globalThis.localStorage,makeEmpty=Core.crea
    return writePrefs({...defaultPrefs(),privacy:'private'}); // Protect display; recover personal mode, leave both ledgers untouched.
   },
   parseBackup,restoreBackup,
+  getBackupReminder(){return backupReminderStatus(readPrefs(),mode(),now())},
+  setBackupReminder(interval){if(!validBackupInterval(interval))throw Error('Choose Off, Weekly or Monthly.');let p=readPrefs(),m=p.activeMode;return writePrefs({...p,backupReminderByMode:{...(p.backupReminderByMode??{}),[m]:interval}})},
   recordBackupVerified(){let p=readPrefs(),m=mode(),record={mode:m,verifiedAt:now()};return writePrefs({...p,lastBackup:record,lastBackups:{...(p.lastBackups??{}),[m]:record}})},
   storageKey:modeKey
  };
 }
 
-const FIELDS=['id','type','date','amount','currency','fx','accountId','accountAmount','toAccountId','toAmount','usdMinor','categoryId','subcategory','payee','note','occurrenceId','refundOf','reimbursement','reimbursementExpectedUSD','tipAmount','transferFeeOf','direction','savingsContribution','fixed','createdAt','updatedAt'];
+const FIELDS=['id','type','date','amount','currency','fx','accountId','accountAmount','toAccountId','toAmount','usdMinor','categoryId','subcategory','incomeCategoryId','incomeSubcategory','payee','note','occurrenceId','refundOf','reimbursement','reimbursementExpectedUSD','tipAmount','transferFeeOf','direction','savingsContribution','fixed','createdAt','updatedAt'];
 const NUMBERS=new Set(['amount','accountAmount','toAmount','usdMinor','reimbursementExpectedUSD','tipAmount']);
 const BOOLS=new Set(['savingsContribution','fixed','reimbursement']);
 const FORMULA=/^[\s]*[=+\-@]|^['\t\r\n]/;
@@ -110,7 +135,7 @@ const same=(a,b)=>JSON.stringify(ordered(a))===JSON.stringify(ordered(b));
 export function exportTransactionsCSV(state){
  let rows=[['dataset',...FIELDS,'accountName','categoryName','toAccountName','allocationsJSON','cashChangeJSON','paymentsJSON','tagsJSON','recordJSON']];
  for(let t of state.transactions){
-  let account=state.accounts.find(a=>a.id===t.accountId)?.name??'',category=state.categories.find(c=>c.id===t.categoryId)?.name??'',dest=state.accounts.find(a=>a.id===t.toAccountId)?.name??'';
+  let account=state.accounts.find(a=>a.id===t.accountId)?.name??'',category=t.type==='income'?Core.incomeCategoryName(state,t.incomeCategoryId):state.categories.find(c=>c.id===t.categoryId)?.name??'',dest=state.accounts.find(a=>a.id===t.toAccountId)?.name??'';
   rows.push([state.demo?'demo':'real',...FIELDS.map(k=>NUMBERS.has(k)||BOOLS.has(k)?String(t[k]??''):excelSafe(t[k])),excelSafe(account),excelSafe(category),excelSafe(dest),t.allocations?.length?JSON.stringify(t.allocations):'',t.cashChange?JSON.stringify(t.cashChange):'',t.payments?JSON.stringify(t.payments):'',t.tags?.length?JSON.stringify(t.tags):'',JSON.stringify(t)]);
  }
  return '\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
@@ -150,28 +175,23 @@ export function previewCSV(text,state,validate=Core.validateState){
   }else{
    for(let k of FIELDS){let v=at(k);if(v==='')continue;if(NUMBERS.has(k)){if(!/^\d+$/.test(v)||!Number.isSafeInteger(Number(v)))throw Error('Invalid '+k+' on CSV row '+(i+2)+'.');t[k]=Number(v)}else if(BOOLS.has(k)){if(v!=='true'&&v!=='false')throw Error('Invalid '+k+' on CSV row '+(i+2)+'.');t[k]=v==='true'}else t[k]=excelDecode(v)}
   }
-  if(headers.includes('allocationsJSON')&&at('allocationsJSON')){
-   let list;try{list=JSON.parse(at('allocationsJSON'))}catch{throw Error('Invalid split allocations JSON on row '+(i+2)+'.')}
-   if(record&&!same(t.allocations??[],list))throw Error('Split allocations and record JSON disagree on row '+(i+2)+'.');
-   if(!record)t.allocations=list;
-  }
-  if(headers.includes('cashChangeJSON')&&at('cashChangeJSON')){
-   let value;try{value=JSON.parse(at('cashChangeJSON'))}catch{throw Error('Invalid cash change JSON on row '+(i+2)+'.')}
-   if(record&&!same(t.cashChange??null,value))throw Error('Cash change and record JSON disagree on row '+(i+2)+'.');
-   if(!record)t.cashChange=value;
-  }
-  if(headers.includes('paymentsJSON')&&at('paymentsJSON')){
-   let value;try{value=JSON.parse(at('paymentsJSON'))}catch{throw Error('Invalid payments JSON on row '+(i+2)+'.')}
-   if(record&&!same(t.payments??null,value))throw Error('Payments and record JSON disagree on row '+(i+2)+'.');
-   if(!record)t.payments=value;
-  }
-  if(headers.includes('tagsJSON')&&at('tagsJSON')){
-   let value;try{value=JSON.parse(at('tagsJSON'))}catch{throw Error('Invalid tag JSON on row '+(i+2)+'.')}
-   if(record&&!same(t.tags??[],value))throw Error('Tags and record JSON disagree on row '+(i+2)+'.');
-   if(!record)t.tags=value;
+  const jsonFields=[['allocationsJSON','allocations',[]],['cashChangeJSON','cashChange',null],['paymentsJSON','payments',null],['tagsJSON','tags',[]]];
+  const canonical=(value,fallback)=>value==null?fallback:value;
+  for(const [column,key,fallback] of jsonFields){
+   if(!headers.includes(column))continue;
+   const raw=at(column);let value=fallback;
+   if(raw)try{value=JSON.parse(raw)}catch{throw Error('Invalid '+column+' on row '+(i+2)+'.')}
+   if(record&&!same(canonical(t[key],fallback),value))throw Error(column+' and record JSON disagree on row '+(i+2)+'.');
+   if(!record&&raw)t[key]=value;
   }
   if(!t.id)throw Error('Missing transaction ID on CSV row '+(i+2)+'.');
-  if(ids.has(t.id)){let old=ids.get(t.id);if(record?same(old,t):FIELDS.every(k=>!headers.includes(k)||String(old[k]??'')===String(t[k]??''))){duplicates++;continue}throw Error('Transaction ID conflict on row '+(i+2)+'. No records were imported.')}
+  if(ids.has(t.id)){
+   let old=ids.get(t.id);
+   const sameScalar=FIELDS.every(k=>!headers.includes(k)||String(old[k]??'')===String(t[k]??''));
+   const sameJSON=jsonFields.every(([column,key,fallback])=>!headers.includes(column)||same(canonical(old[key],fallback),canonical(t[key],fallback)));
+   if(record?same(old,t):sameScalar&&sameJSON){duplicates++;continue}
+   throw Error('Transaction ID conflict on row '+(i+2)+'. No records were imported.');
+  }
   if(record){
    if(t.occurrenceId&&draft.billStatuses[t.occurrenceId])throw Error('A linked occurrence already has an incompatible saved status. Resolve it before importing.');
    draft.transactions.push(t);
@@ -184,6 +204,7 @@ export function previewCSV(text,state,validate=Core.validateState){
   if(t.payee&&!draft.payees.some(p=>Core.payeeKey(p)===Core.payeeKey(t.payee)))draft.payees.push(t.payee);
  }
  if(validate(draft)!==true)throw Error('Invalid imported transactions.');
+ Core.assertAccountChangesAllowed(state,draft);
  return {state:draft,added,duplicates};
 }
 
@@ -286,7 +307,7 @@ export async function activateUpdate(registration, serviceWorker, timeoutMs=2000
  });
 }
 
-export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNavigate=()=>{},listsOnly=false,beforeCommit=()=>true,onCommitted=()=>{},confirmDiscard=()=>true,effectivePrivacy=()=>store.getPreferences().privacy==='private',onPrivacyChange=()=>{}}={}){
+export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNavigate=()=>{},listsOnly=false,focusSection=null,beforeCommit=()=>true,onCommitted=()=>{},confirmDiscard=()=>true,effectivePrivacy=()=>store.getPreferences().privacy==='private',onPrivacyChange=()=>{}}={}){
  let host=el('div','pf-settings');root.replaceChildren(host);
  let heading=node(el('header','pf-settings-heading'),btn('‹ Back',()=>onNavigate(listsOnly?'more':'home')),el('h1',null,listsOnly?'Categories & Payees':'Settings'));
  host.append(heading);
@@ -325,6 +346,20 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
     let row=el('div','pf-setting-list-row');if(preset?.subcategories?.includes(sub))row.append(el('span',null,sub+' · Preset'));else{
      let name=field('Subcategory','text',sub);let confirmation=el('div','pf-setting-confirm');row.append(name.wrap,node(el('div','pf-setting-actions'),btn('Rename',()=>edit(s=>renameSubcategory(s,c.id,sub,name.inp.value))),btn('Remove',()=>confirmAction(confirmation,'Remove this custom subcategory? Existing records keep the parent category but will no longer have this subcategory. No transactions will be deleted.',()=>{store.update(s=>deleteSubcategory(s,c.id,sub));refresh('Subcategory removed.')},notify),'danger')),confirmation);
     }body.append(row)
+   }
+  }
+  const income=el('details','pf-setting-details');income.dataset.detail='income-categories';income.append(el('summary',null,'Income categories'));const ibody=el('div','pf-setting-detail-body');income.append(ibody);lists.append(income);
+  ibody.append(para('Income categories are independent of spending categories. Linked reimbursements stay on their original expense. Unclassified older income stays unclassified.'));
+  const incomeNew=field('New income category');ibody.append(node(el('div','pf-draft-field-group'),incomeNew.wrap,btn('Add income category',()=>edit(s=>{Core.addIncomeCategory(s,incomeNew.inp.value);return s}))));
+  for(const c of Core.incomeCategories(state)){
+   const details=el('details','pf-setting-details');details.dataset.detail='income-category:'+c.id;details.append(el('summary',null,c.name+(c.archived?' (Archived)':'')));const body=el('div','pf-setting-detail-body');details.append(body);ibody.append(details);
+   {
+    const name=field('Income category name','text',c.name),confirm=el('div','pf-setting-confirm');body.append(node(el('div','pf-draft-field-group'),name.wrap,btn('Rename category',()=>edit(s=>Core.renameIncomeCategory(s,c.id,name.inp.value)))));
+    body.append(btn(c.archived?'Restore category':'Remove category',()=>{if(c.archived)edit(s=>Core.restoreIncomeCategory(s,c.id));else confirmAction(confirm,'Remove this income category? Referenced income and favourites are preserved and the category is archived.',()=>{store.update(s=>Core.removeIncomeCategory(s,c.id));refresh('Income category removed or archived.')},notify)},'danger'),confirm);
+   }
+   const subNew=field('New income subcategory');body.append(node(el('div','pf-draft-field-group'),subNew.wrap,btn('Add subcategory',()=>edit(s=>Core.addIncomeSubcategory(s,c.id,subNew.inp.value)))));
+   for(const sub of c.subcategories){
+     const row=el('div','pf-setting-list-row'),name=field('Income subcategory','text',sub),confirm=el('div','pf-setting-confirm');row.append(name.wrap,node(el('div','pf-setting-actions'),btn('Rename',()=>edit(s=>Core.renameIncomeSubcategory(s,c.id,sub,name.inp.value))),btn('Remove',()=>confirmAction(confirm,'Remove this subcategory? Income keeps its parent category and amount. No transactions are deleted.',()=>{store.update(s=>Core.removeIncomeSubcategory(s,c.id,sub));refresh('Income subcategory removed.')},notify),'danger')),confirm);body.append(row);
    }
   }
   let payees=el('details','pf-setting-details');payees.dataset.detail='payees';payees.append(el('summary',null,'Payees'));let body=el('div','pf-setting-detail-body');payees.append(body);lists.append(payees);
@@ -372,7 +407,16 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
  reminders.append(lead.wrap,btn('Save reminder preferences',()=>run(()=>{let n=Number(lead.inp.value);if(!Number.isInteger(n)||n<0||n>30)throw Error('Choose between 0 and 30 days.');store.setPreferences({reminderLeadDays:n});refresh('Reminder preference saved.')}),'primary'));
 
  let backup=card(host,'Backup & restore','Export a JSON backup, then open it in Files to verify that it was saved. Keep it in a private folder such as iCloud Drive. Backups include this dataset and privacy/reminder preferences; local license receipt copies are exported for reference. Backups are not encrypted. The app cannot verify an external copy for you.');
- let last=prefs.lastBackups?.[mode]??prefs.lastBackup;backup.append(para(last&&last.mode===mode?'You confirmed a safe copy on '+new Date(last.verifiedAt).toLocaleDateString()+'.':'No safe copy confirmed yet.','pf-setting-state'));
+ backup.id='backup-settings';
+ let last=prefs.lastBackups?.[mode]??prefs.lastBackup;backup.append(para(last&&last.mode===mode&&typeof last.verifiedAt==='string'&&Number.isFinite(Date.parse(last.verifiedAt))?'You confirmed a safe copy on '+new Date(last.verifiedAt).toLocaleDateString()+'.':'No safe copy confirmed yet.','pf-setting-state'));
+ const frequency=reminderForMode(prefs,mode),reminderChoices=el('div','pf-setting-segments');
+ backup.append(el('h3',null,'Backup reminder'),para('Optional in-app reminder for '+(isDemo?'demo':'personal')+' records. Only appears on Home when a backup is due (7 or 30 calendar days). Exporting alone does not reset it; confirm the external copy after opening it in Files.'));
+ for(const [value,label] of [['off','Off'],['weekly','Weekly'],['monthly','Monthly']]){
+  const choice=btn(label,()=>run(()=>{store.setBackupReminder(value);refresh('Backup reminder preference saved.')}),frequency===value?'primary':'secondary');choice.setAttribute('aria-pressed',String(frequency===value));reminderChoices.append(choice);
+ }
+ backup.append(reminderChoices);
+ if(store.getBackupReminder().due)backup.append(para('Backup reminder: external copy due.','pf-setting-state'));
+ if(focusSection==='backup')requestAnimationFrame(()=>backup.scrollIntoView?.({behavior:'auto',block:'start'}));
  let restorePreview=el('div','pf-setting-confirm'),restoreFile=filePicker('.json,application/json',async f=>{
   try{if(f.size>50_000_000)throw Error('Backup is too large.');let raw=await f.text(),p=store.parseBackup(raw);if(p.mode!==mode)throw Error('Switch to '+(p.mode==='demo'?'Demo':'Personal')+' mode to restore this backup.');
    confirmAction(restorePreview,'Restore '+p.accounts+' accounts, '+p.transactions+' transactions and '+p.bills+' bills from '+(p.mode==='demo'?'demo':'personal')+' backup? This replaces the current dataset and, if included, privacy and reminder preferences. License receipts from the file are kept as reference only. Export your current records first.',()=>{store.restoreBackup(raw);onPrivacyChange();refresh('Backup restored.')},notify);
@@ -385,6 +429,9 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
   try{let raw=await f.text(),p=previewCSV(raw,store.getState());confirmAction(csvPreview,'Import '+p.added+' new transactions? '+p.duplicates+' identical IDs will be skipped. Existing records will not be replaced.',()=>{store.update(s=>previewCSV(raw,s).state);refresh('CSV import completed.')},notify)}catch(e){notify(e,true)}
  });
  csv.append(btn('Export transaction CSV',()=>run(()=>saveDownload('stamilevo-finance-'+mode+'-transactions.csv',exportTransactionsCSV(store.getState()),'text/csv;charset=utf-8'),false),'primary'),btn('Import transaction CSV',()=>csvFile.click()),csvFile,csvPreview,para('Amounts use integer minor units (USD cents, LBP pounds). The recordJSON column preserves actual FX, account debits, bill links and timestamps. Imported rows must pass financial and reference validation.'));
+
+ let external=card(host,'Import Budget / external CSV','Migrate a transaction export without replacing your existing ledger. Categorization and account mappings are explicit; linked reimbursements must be recorded manually.');
+ mountExternalImport(external,{store,parse:parseCSV,notify,beforeCommit,onComplete:refresh,effectivePrivacy});
 
  let storage=card(host,'Storage protection','Records are kept locally in this browser. Browser data deletion or eviction can remove them.');
  let storageStatus=para('Checking browser storage protection…','pf-setting-state');storage.append(storageStatus);

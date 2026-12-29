@@ -29,7 +29,7 @@ class Root {
  this.form=form;
  }
  this.err=new Node();this.err.hidden=true;
- const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','favourite-entry','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','account-verify','verification-preview','verification-count','verify-submit','save-checks','reconcile-preview','change-preview','change-calculate','fee-preview','payment-add','payment-total','tag-add','archive-account','restore-account','delete-account','account-fx'];
+ const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','favourite-entry','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','account-verify','verification-preview','verification-count','verify-submit','save-checks','reconcile-preview','change-preview','change-calculate','fee-preview','income-category-new','income-subcategory-new','payment-add','payment-total','tag-add','archive-account','restore-account','delete-account','account-fx'];
  for(const name of dnames){if(html.includes('data-'+name))this.buttons['[data-'+name+']']=new Node();}
  for(const m of html.matchAll(/data-(kind|recent|account|tx|calc-key|sub-chip|ledger-group|payment-fill|payment-remove|tag-pick|tag-remove)="([^"]+)"/g)){const n=new Node();n.dataset[m[1].replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=unesc(m[2]);(this.buttons['[data-'+m[1]+']']??=[]).push(n);}
  }
@@ -489,4 +489,45 @@ test('possible duplicate warning lets user decline without saving and intentiona
   allow=true;h.root.submit();assert.equal(h.state.transactions.length,n+1);assert.notEqual(h.state.transactions.at(-1).id,source.id);assert.equal(prompts.length,2);
   renderEntry(h.root,h.ctx,{transactionId:source.id});h.root.submit();assert.equal(prompts.length,2);assert.equal(h.state.transactions.length,n+1);
  }finally{delete globalThis.window}
+});
+
+test('income entry supports inline category/subcategory creation, history prefill, edit and favourite',async()=>{
+ const C=await import('./core.js'),h=harness(demoState()),prior=C.derive(h.state).income;
+ globalThis.window={prompt:()=> 'QA income category',confirm:()=>true};
+ try{
+  renderEntry(h.root,h.ctx,{type:'income',accountId:'bank'});
+  assert.equal(h.root.controls.incomeCategoryId.value,'');assert.equal(h.root.controls.categoryId,undefined);
+  h.root.set('amount','123.45');h.root.set('payee','QA payer independent');h.root.querySelector('[data-income-category-new]').click();
+  const cat=C.incomeCategories(h.state).at(-1);assert.equal(cat.name,'QA income category');assert.equal(h.root.controls.incomeCategoryId.value,cat.id);
+  assert.equal(h.root.controls.amount.value,'123.45');assert.equal(h.root.controls.payee.value,'QA payer independent');
+  window.prompt=()=> 'QA income subcategory';h.root.querySelector('[data-income-subcategory-new]').click();assert.equal(h.root.controls.incomeSubcategory.value,'QA income subcategory');
+  h.root.submit();const saved=h.state.transactions.at(-1);assert.equal(saved.incomeCategoryId,cat.id);assert.equal(saved.incomeSubcategory,'QA income subcategory');assert.equal(saved.accountId,'bank');assert.equal(C.derive(h.state).income,prior+12345);
+  renderEntry(h.root,h.ctx,{transactionId:saved.id});assert.equal(h.root.controls.incomeCategoryId.value,cat.id);assert.equal(h.root.controls.incomeSubcategory.value,'QA income subcategory');
+  h.root.set('amount','124.45');h.root.submit();assert.equal(C.derive(h.state).income,prior+12445);
+  const f=C.toggleFavourite(h.state,saved.id);renderEntry(h.root,h.ctx,{favoriteId:f.id});assert.equal(h.root.controls.incomeCategoryId.value,cat.id);assert.equal(h.root.controls.incomeSubcategory.value,'QA income subcategory');
+  renderEntry(h.root,h.ctx,{type:'income',incomeCategoryId:cat.id,incomeSubcategory:'QA income subcategory'});assert.equal(h.root.controls.incomeCategoryId.value,cat.id);assert.equal(h.root.controls.incomeSubcategory.value,'QA income subcategory');
+ }finally{delete globalThis.window;}
+});
+
+test('closed accounts cannot be made nonzero by editing old transfers or opening balance, and legacy imbalance invites reopening',async()=>{
+ const C=await import('./core.js'),s=createState();
+ s.accounts.push({id:'old',name:'Old cash',currency:'USD',kind:'cash',opening:10000},{id:'new',name:'New cash',currency:'USD',kind:'cash',opening:0});
+ const h=harness(s),t=C.addTransaction(s,{type:'transfer',currency:'USD',amount:10000,date:h.ctx.date,accountId:'old',toAccountId:'new',toAmount:10000});
+ globalThis.window={confirm:()=>true};
+ try{
+  renderAccounts(h.root,h.ctx,'old');h.root.querySelector('[data-edit-account]').click();h.root.querySelector('[data-archive-account]').click();
+  renderEntry(h.root,h.ctx,{transactionId:t.id});h.root.set('amount','90');assert.throws(()=>h.root.submit(),/Reopen Old cash/);assert.equal(C.accountBalances(h.state,h.ctx.date)[0].balance,0);
+  renderAccounts(h.root,h.ctx,'old');h.root.querySelector('[data-edit-account]').click();h.root.set('opening','110');assert.throws(()=>h.root.submit(),/Reopen Old cash/);
+  h.state.accounts[0].opening=11000;renderAccounts(h.root,h.ctx,'old');assert.match(h.root.innerHTML,/This closed account has a nonzero balance/);
+  h.root.querySelector('[data-edit-account]').click();h.root.querySelector('[data-restore-account]').click();assert.equal(h.state.accounts[0].archived,false);
+  renderEntry(h.root,h.ctx,{transactionId:t.id});h.root.set('amount','90');h.root.submit();assert.equal(C.accountBalances(h.state,h.ctx.date)[0].balance,2000);
+ }finally{delete globalThis.window;}
+});
+test('never offer Delete empty account for a positive or negative opening balance, and protect zero-balance verified account',async()=>{
+ const C=await import('./core.js'),s=createState();
+ s.accounts.push({id:'positive',name:'Cash',currency:'USD',kind:'cash',opening:500},{id:'negative',name:'Card',currency:'USD',kind:'card',opening:-1000},{id:'zero',name:'Empty',currency:'USD',kind:'cash',opening:0});
+ const h=harness(s);
+ for(const id of ['positive','negative']){renderAccounts(h.root,h.ctx,id);h.root.querySelector('[data-edit-account]').click();assert.equal(h.root.querySelector('[data-delete-account]'),null);assert.match(h.root.innerHTML,/Permanent deletion is only available for unused zero-balance accounts/);}
+ renderAccounts(h.root,h.ctx,'zero');h.root.querySelector('[data-edit-account]').click();assert.ok(h.root.querySelector('[data-delete-account]'));
+ C.verifyAccountBalance(h.state,'zero',h.ctx.date,0,[]);renderAccounts(h.root,h.ctx,'zero');h.root.querySelector('[data-edit-account]').click();assert.equal(h.root.querySelector('[data-delete-account]'),null);
 });

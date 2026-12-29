@@ -208,3 +208,7 @@ body:not([data-page="home"]) #app{padding-top:calc(max(8px,env(safe-area-inset-t
 
 .quick-add-favourite-link{display:flex;align-items:center;gap:7px;width:100%;border:1px solid #d5deeb;background:#f7f9fc;color:#405c81;border-radius:12px;padding:9px 12px;margin:0 0 12px;font-weight:650;text-align:left}
 .quick-add-favourite-link .icon{color:#ac791f;width:20px;height:20px}
+
+button.summary-pill{text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer}
+/* Backup reminders only occupy a row when explicitly enabled and due. */
+.backup-reminder{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #e5d5a4;border-radius:12px;background:#fff7df;color:#805f27;padding:7px 10px;margin:0 0 8px;font-size:12px;font-weight:600;min-height:34px;text-align:left}.backup-reminder span:last-child{white-space:nowrap;font-weight:700}.backup-reminder:focus-visible{outline:2px solid #805f27;outline-offset:2px}

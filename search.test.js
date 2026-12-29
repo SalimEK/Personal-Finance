@@ -69,3 +69,12 @@ test('Activity shows search icon; search updates results live, filters, opens or
 test('app routes search as Activity and no new runtime module is required',()=>{
  const app=readFileSync(new URL('./app.js',import.meta.url),'utf8');assert.match(app,/const routes=new Set\(\['home','activity','search'/);assert.match(app,/if\(n==='search'\)n='activity'/);
 });
+
+test('hashtag search never mistakes note text for a tag, and quoted multiword tags work',()=>{
+ const {s,shop,receipt}=data();
+ const noteOnly=addTransaction(s,{type:'expense',date:'2024-12-26',amount:2500,currency:'USD',accountId:'wallet',categoryId:'groceries',payee:'Christmas market',note:'Christmas Wedding Anniversary'});
+ const tagged=addTransaction(s,{type:'expense',date:'2024-12-27',amount:1500,currency:'USD',accountId:'wallet',categoryId:'groceries',payee:'Bakery',tags:['Wedding Anniversary']});
+ assert.deepEqual(searchTransactions(s,{query:'#christmas'}).map(t=>t.id),[receipt.id,shop.id]);
+ assert.ok(searchTransactions(s,{query:'Christmas'}).some(t=>t.id===noteOnly.id));
+ assert.deepEqual(searchTransactions(s,{query:'#"Wedding Anniversary"'}).map(t=>t.id),[tagged.id]);
+});

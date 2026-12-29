@@ -95,3 +95,17 @@
 .pf-view .v-search-result>p{padding-bottom:8px}
 .pf-view .v-search-group h2{font-size:13px;color:var(--v-blue);margin:0 0 2px}
 .pf-view .v-search-result .v-number{white-space:normal;text-align:right;overflow-wrap:anywhere}
+.pf-view .v-bulk-panel[hidden]{display:none}
+.v-bulk-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pf-view .v-bulk-actions button{min-height:40px;padding:6px 8px}
+.pf-view .v-bulk-check{display:flex;align-items:center;gap:7px;color:#436489;margin:4px 0;font-size:12px}
+.pf-view .v-bulk-check input{min-height:22px;width:22px;accent-color:#436489}
+.v-bulk-linked{display:block;font-size:11px;color:#63778c;padding:6px 0}
+.pf-view .v-bulk-panel textarea{border:1px solid #cddbea;border-radius:12px;min-height:70px;width:100%;font:inherit;font-size:16px;padding:9px 11px}
+.v-bulk-tag-chips{display:flex;flex-wrap:wrap;gap:5px;max-height:120px;overflow:auto}
+.pf-view .v-bulk-tag-chips button{min-height:32px;border:1px solid #cddbea;border-radius:20px;background:#f4f8fd;padding:4px 10px;font-size:12px}
+.v-bulk-preview{display:grid;gap:8px;border-top:1px solid #d6e1ef;padding-top:12px}
+.v-bulk-preview-rows{display:grid;gap:6px;max-height:380px;overflow:auto;overscroll-behavior:contain}
+.v-bulk-preview-rows>div{border:1px solid #d6e1ef;background:#f8fbff;border-radius:9px;padding:8px;overflow-wrap:anywhere}
+.v-bulk-preview-rows small{display:block;font-size:11px;color:#63778c}
+.v-bulk-preview-rows p{margin-top:5px}

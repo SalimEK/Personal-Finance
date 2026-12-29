@@ -88,7 +88,7 @@ export function cycleFor(date,payday=27){
 function ids(array,label){ensure(Array.isArray(array),label+' must be a list.');const seen=new Set();for(const a of array){ensure(a&&typeof a==='object','Invalid '+label+' entry.');const id=nonempty(a.id,label+' ID');ensure(!(id in Object.prototype)&&id!=='prototype','Invalid '+label+' ID.');ensure(!seen.has(id),'Duplicate '+label+' ID.');seen.add(id);}return seen;}
 // Favourites are reusable snapshots, not posted ledger records. Their source is
 // informational: removing or editing the original must not remove the shortcut.
-const favouriteFields=['type','amount','currency','accountId','accountAmount','fx','categoryId','subcategory','payee','note','toAccountId','toAmount','savingsContribution','tipAmount','allocations','cashChange','payments','tags','reimbursementExpectedUSD'];
+const favouriteFields=['type','amount','currency','accountId','accountAmount','fx','categoryId','subcategory','incomeCategoryId','incomeSubcategory','payee','note','toAccountId','toAmount','savingsContribution','tipAmount','allocations','cashChange','payments','tags','reimbursementExpectedUSD'];
 export const canFavourite=t=>!!t&&['expense','income','transfer'].includes(t.type)&&!t.transferFeeOf;
 export function favouriteFor(s,transactionId){return (s.favouriteTransactions||[]).find(f=>f.sourceTransactionId===transactionId)||null;}
 export function toggleFavourite(s,transactionId){
@@ -119,7 +119,7 @@ function validateFavourites(list){
   nonempty(f.name,'Favourite name');string(f.name,'favourite name',100);nonempty(f.sourceTransactionId,'Favourite source');ensure(!sources.has(f.sourceTransactionId),'Duplicate favourite source.');sources.add(f.sourceTransactionId);
   const t=f.template;ensure(t&&typeof t==='object'&&!Array.isArray(t)&&canFavourite(t)&&Object.keys(t).every(k=>favouriteFields.includes(k)||k==='transferFee'),'Invalid favourite template.');
   curr(t.currency);positive(t.amount);nonempty(t.accountId,'Favourite account');
-  for(const k of ['categoryId','subcategory','payee','note','toAccountId'])if(t[k]!==undefined)string(t[k],k);
+  for(const k of ['categoryId','subcategory','incomeCategoryId','incomeSubcategory','payee','note','toAccountId'])if(t[k]!==undefined)string(t[k],k);
   if(t.fx!==undefined&&t.fx!=='')rateRatio(t.fx);
   if(t.accountAmount!==undefined)positive(t.accountAmount);
   if(t.toAmount!==undefined)positive(t.toAmount);
@@ -140,8 +140,74 @@ function validateFavourites(list){
   if(t.transferFee!==undefined){const fee=t.transferFee;ensure(t.type==='transfer'&&fee&&typeof fee==='object','Invalid favourite transfer fee.');curr(fee.currency);positive(fee.amount);nonempty(fee.categoryId,'Favourite fee category');for(const k of ['subcategory','payee'])if(fee[k]!==undefined)string(fee[k],k);}
  }
 }
+// Income categories are intentionally separate from spending categories. Old
+// ledgers have no field, so the empty list is available without migrating any entry.
+const incomeKey=value=>String(value??'').trim().normalize('NFC').toLowerCase();
+export function incomeCategories(s){return s.incomeCategories??[];}
+const writableIncomeCategories=s=>s.incomeCategories??=[];
+const incomeLabel=(value,label)=>{const name=nonempty(value,label);ensure(name.length<=100,label+' must be 100 characters or less.');return name;};
+export function addIncomeCategory(s,value){
+ const name=incomeLabel(value,'Income category'),list=incomeCategories(s);
+ ensure(!list.some(c=>incomeKey(c.name)===incomeKey(name)),'Income category already exists.');
+ const cat={id:'income-'+uid(),name,subcategories:[]};writableIncomeCategories(s).push(cat);return cat;
+}
+export function renameIncomeCategory(s,id,value){
+ const name=incomeLabel(value,'Income category'),list=incomeCategories(s),cat=list.find(c=>c.id===id);
+ ensure(cat,'Income category not found.');
+ ensure(!list.some(c=>c.id!==id&&incomeKey(c.name)===incomeKey(name)),'Income category already exists.');
+ writableIncomeCategories(s).find(c=>c.id===id).name=name;return s;
+}
+function incomeReferences(s){return [...s.transactions,...(s.favouriteTransactions||[]).map(f=>f.template)];}
+export function removeIncomeCategory(s,id){
+ const list=incomeCategories(s),cat=list.find(c=>c.id===id);
+ ensure(cat,'Income category not found.');
+ if(incomeReferences(s).some(t=>t.incomeCategoryId===id))writableIncomeCategories(s).find(c=>c.id===id).archived=true;
+ else s.incomeCategories=list.filter(c=>c.id!==id);return s;
+}
+export function restoreIncomeCategory(s,id){
+ const cat=writableIncomeCategories(s).find(c=>c.id===id);ensure(cat,'Income category not found.');delete cat.archived;return s;
+}
+export function addIncomeSubcategory(s,id,value){
+ const name=incomeLabel(value,'Income subcategory'),cat=incomeCategories(s).find(c=>c.id===id);
+ ensure(cat,'Income category not found.');ensure(!cat.subcategories.some(n=>incomeKey(n)===incomeKey(name)),'Income subcategory already exists.');
+ writableIncomeCategories(s).find(c=>c.id===id).subcategories.push(name);return s;
+}
+export function renameIncomeSubcategory(s,id,old,value){
+ const name=incomeLabel(value,'Income subcategory'),cat=incomeCategories(s).find(c=>c.id===id);
+ ensure(cat?.subcategories.includes(old),'Income subcategory not found.');
+ ensure(!cat.subcategories.some(n=>n!==old&&incomeKey(n)===incomeKey(name)),'Income subcategory already exists.');
+ writableIncomeCategories(s).find(c=>c.id===id).subcategories=cat.subcategories.map(n=>n===old?name:n);
+ for(const t of incomeReferences(s))if(t.incomeCategoryId===id&&t.incomeSubcategory===old)t.incomeSubcategory=name;return s;
+}
+export function removeIncomeSubcategory(s,id,name){
+ const cat=incomeCategories(s).find(c=>c.id===id);ensure(cat?.subcategories.includes(name),'Income subcategory not found.');
+ writableIncomeCategories(s).find(c=>c.id===id).subcategories=cat.subcategories.filter(n=>n!==name);
+ for(const t of incomeReferences(s))if(t.incomeCategoryId===id&&t.incomeSubcategory===name)delete t.incomeSubcategory;return s;
+}
+export function incomeCategoryName(s,id){return id?incomeCategories(s).find(c=>c.id===id)?.name||'Uncategorised':'Uncategorised';}
+function validateIncomeCategories(s){
+ if(s.incomeCategories!==undefined)ensure(Array.isArray(s.incomeCategories),'Income categories must be a list.');
+ const list=incomeCategories(s),keys=ids(list,'income category'),names=new Set();
+ ensure(list.length<=1000,'Too many income categories.');
+ for(const c of list){
+   const name=incomeLabel(c.name,'Income category'),key=incomeKey(name);ensure(!names.has(key),'Duplicate income category.');names.add(key);
+   ensure(Array.isArray(c.subcategories)&&c.subcategories.length<=1000,'Invalid income subcategories.');
+   const subs=new Set;for(const sub of c.subcategories){const value=incomeLabel(sub,'Income subcategory');ensure(!subs.has(incomeKey(value)),'Duplicate income subcategory.');subs.add(incomeKey(value));}
+   if(c.archived!==undefined)ensure(typeof c.archived==='boolean','Invalid income category archive flag.');
+   ensure(!s.categories.some(x=>x.id===c.id),'Income and spending categories must have different IDs.');
+ }
+ return keys;
+}
+function normaliseIncomeClassification(s,e,existing={}){
+ if(e.incomeSubcategory!==undefined&&e.incomeSubcategory!==null)ensure(typeof e.incomeSubcategory==='string','Invalid income subcategory.');
+ if(e.incomeCategoryId===''||e.incomeCategoryId==null){ensure(!e.incomeSubcategory,'Choose an income category first.');delete e.incomeCategoryId;delete e.incomeSubcategory;return;}
+ ensure(e.type==='income','Income categories only apply to income transactions.');
+ const cat=incomeCategories(s).find(c=>c.id===e.incomeCategoryId);ensure(cat,'Choose a valid income category.');
+ ensure(!cat.archived||existing.incomeCategoryId===cat.id,'Choose an active income category.');
+ if(e.incomeSubcategory){ensure(cat.subcategories.includes(e.incomeSubcategory),'Invalid income subcategory.');}else delete e.incomeSubcategory;
+}
 export function createState(){
-  return {version:VERSION,settings:{payday:27,expectedIncome:0,savingsTarget:0,carryover:0,buffer:0,privacy:'standard'},accounts:[],categories:PALETTE.map(([name,icon,color,subcategories])=>({id:name.toLowerCase().replace(/ /g,'-'),name,color,icon,subcategories,preset:true})),payees:[],budgets:{},budgetPeriods:{},bills:[],transactions:[],favouriteTransactions:[],billStatuses:{},demo:false};
+  return {version:VERSION,settings:{payday:27,expectedIncome:0,savingsTarget:0,carryover:0,buffer:0,privacy:'standard'},accounts:[],incomeCategories:[],categories:PALETTE.map(([name,icon,color,subcategories])=>({id:name.toLowerCase().replace(/ /g,'-'),name,color,icon,subcategories,preset:true})),payees:[],budgets:{},budgetPeriods:{},bills:[],transactions:[],favouriteTransactions:[],billStatuses:{},demo:false};
 }
 const findAcc=(s,id)=>s.accounts.find(x=>x.id===id)??fail('Choose a valid account.');
 const findCat=(s,id)=>s.categories.find(x=>x.id===id)??fail('Choose a valid category.');
@@ -351,6 +417,7 @@ function normaliseEntry(s,input,existing={}){
   if(e.type==='adjustment')ensure(['increase','decrease'].includes(e.direction),'Choose adjustment direction.');else delete e.direction;
   if(e.occurrenceId)ensure(e.type==='expense','Only expenses can settle a bill occurrence.');else {delete e.occurrence;delete e.autoRecorded;}
   if(e.autoRecorded!==undefined)ensure(e.autoRecorded===true&&e.occurrenceId,'Invalid automatic recording marker.');
+  normaliseIncomeClassification(s,e,existing);
   normaliseReceipts(e);
   const tags=normaliseTags(e.tags,s.tags||[]);if(tags.length)e.tags=tags;else delete e.tags;
   e.payee=text(e.payee);e.note=text(e.note);
@@ -361,6 +428,7 @@ function normaliseEntry(s,input,existing={}){
 const occurrenceId=(billId,d)=>billId+'@'+d;
 function installmentSchedule(b){
   const p=b.installmentPlan; if(!p)return [];
+  if(b.installmentDates)return b.installmentDates.map(x=>({...x})).sort((a,b)=>a.date.localeCompare(b.date));
   const dates=[b.start];
   for(let i=1;i<=p.remainingCount;i++){
     const d=b.frequency==='weekly'?shiftDate(b.start,i*7):monthOffset(b.start,i*(b.frequency==='yearly'?12:1),b.day??dateObj(b.start).getUTCDate());
@@ -442,7 +510,8 @@ export function lastPaidExpense(s,{payee,categoryId,subcategory='',date=stateDat
 
 export function uniquePayees(names){const seen=new Set(), result=[];for(const value of names){const label=text(value),key=payeeKey(label);if(key&&!seen.has(key)){seen.add(key);result.push(label);}}return result;}
 function addPayee(s,entry){if(entry.payee&&!s.payees.some(p=>payeeKey(p)===payeeKey(entry.payee)))s.payees.push(entry.payee);}
-export function addTransaction(s,input){
+export function addTransaction(s,input){return addTransactionInternal(s,input);}
+function addTransactionInternal(s,input,guard=true){
   const e=normaliseEntry(s,input);
   ensure(!s.transactions.some(t=>t.id===e.id),'Transaction ID already exists.');
   if(e.receipts?.length)checkReceiptBudget(s,e.receipts);
@@ -451,11 +520,13 @@ export function addTransaction(s,input){
     const previous=s.transactions.find(t=>t.occurrenceId===e.occurrenceId);if(previous)return previous;
     e.occurrence=occurrenceRaw(s,e.occurrenceId);
     ensure(s.billStatuses[e.occurrenceId]!=='skipped','Restore the skipped occurrence before recording payment.');
-    delete s.billStatuses[e.occurrenceId];
   }
+  if(guard)guardClosedTransactionChange(s,()=>[...s.transactions,e]);
+  if(e.occurrenceId)delete s.billStatuses[e.occurrenceId];
   s.transactions.push(e);addPayee(s,e);registerTags(s,e.tags);return e;
 }
-export function updateTransaction(s,id,input){
+export function updateTransaction(s,id,input){return updateTransactionInternal(s,id,input);}
+function updateTransactionInternal(s,id,input,guard=true){
   const idx=s.transactions.findIndex(t=>t.id===id);ensure(idx!==-1,'Transaction not found.');const old=s.transactions[idx];
   ensure(!old.transferFeeOf&&!s.transactions.some(t=>t.transferFeeOf===id),'Edit a transfer and its linked fee together.');
   ensure(input.occurrenceId===undefined||input.occurrenceId===old.occurrenceId,'Cannot move a linked bill payment to another occurrence.');
@@ -465,15 +536,17 @@ export function updateTransaction(s,id,input){
   if((input.amount!==undefined||input.currency!==undefined||input.fx!==undefined||input.accountId!==undefined||input.toAccountId!==undefined)&&input.toAmount===undefined)combined.toAmount=undefined;
   const e=normaliseEntry(s,combined,old);
   if(e.receipts?.length)checkReceiptBudget(s,e.receipts,id);
+  if(guard)guardClosedTransactionChange(s,()=>s.transactions.map((t,i)=>i===idx?e:t));
   const refunds=s.transactions.filter(t=>t.refundOf===id);
   if(refunds.length){
     ensure(e.type==='expense'&&refunds.every(r=>r.date>=e.date),'This expense has linked returns. Review the linked records first.');
     ensure(sum(refunds.map(postedUSD))<=e.usdMinor,'Amount cannot be below linked refunds and reimbursements.');
     if(old.allocations?.length||e.allocations?.length){ensure(e.allocations?.length||!refunds.some(r=>r.allocations?.length),'Keep the original split while it has linked split returns.');validateSplitReturns(e,refunds);}
     else{
-      ensure(refunds.every(r=>r.reimbursement||r.categoryId===e.categoryId),'This expense has linked refunds. Review the linked records first.');
-      // A single-category reimbursement follows its original expense.
-      for(const r of refunds.filter(t=>t.reimbursement)){
+      // A single-category linked return follows its original expense, whether
+      // it was a merchant refund or insurance reimbursement. Never change the
+      // return's actual date, native amount, account, currency or payer.
+      for(const r of refunds){
         r.categoryId=e.categoryId;if(e.subcategory)r.subcategory=e.subcategory;else delete r.subcategory;
       }
     }
@@ -486,20 +559,21 @@ export function saveTransferWithFee(s,input,fee=null,existingId=null){
   ensure(input.type==='transfer','Choose a transfer.');
   const work=copy(s),oldFee=existingId?work.transactions.find(t=>t.transferFeeOf===existingId):null;
   if(oldFee){ensure(!work.transactions.some(t=>t.refundOf===oldFee.id),'Resolve refunds linked to this fee before editing the transfer.');work.transactions=work.transactions.filter(t=>t.id!==oldFee.id);}
-  const transfer=existingId?updateTransaction(work,existingId,input):addTransaction(work,input);
+  const transfer=existingId?updateTransactionInternal(work,existingId,input,false):addTransactionInternal(work,input,false);
   if(fee){
     const source=findAcc(work,transfer.accountId);
     ensure(fee.amount>0,'Enter a positive transfer fee.');
-    const postedFee=addTransaction(work,{id:oldFee?.id||uid(),createdAt:oldFee?.createdAt,type:'expense',date:transfer.date,accountId:transfer.accountId,currency:source.currency,amount:fee.amount,fx:source.currency==='LBP'?transfer.fx:1,categoryId:fee.categoryId,subcategory:fee.subcategory||'',payee:fee.payee||source.name,note:'Transfer fee',transferFeeOf:transfer.id});
+    const postedFee=addTransactionInternal(work,{id:oldFee?.id||uid(),createdAt:oldFee?.createdAt,type:'expense',date:transfer.date,accountId:transfer.accountId,currency:source.currency,amount:fee.amount,fx:source.currency==='LBP'?transfer.fx:1,categoryId:fee.categoryId,subcategory:fee.subcategory||'',payee:fee.payee||source.name,note:'Transfer fee',transferFeeOf:transfer.id},false);
     const index=work.transactions.findIndex(t=>t.id===transfer.id);work.transactions.pop();work.transactions.splice(index+1,0,postedFee);
   }
-  validateState(work);Object.assign(s,work);return transfer;
+  validateState(work);assertAccountChangesAllowed(s,work);Object.assign(s,work);return transfer;
 }
 export function deleteTransaction(s,id){
   const idx=s.transactions.findIndex(t=>t.id===id);ensure(idx!==-1,'Transaction not found.');
   ensure(!s.transactions[idx].transferFeeOf,'Edit the linked transfer to remove its fee.');
   const feeIds=s.transactions.filter(t=>t.transferFeeOf===id).map(t=>t.id);
   ensure(!s.transactions.some(t=>t.refundOf===id||feeIds.includes(t.refundOf)),'Delete or unlink associated refunds and reimbursements first.');
+  guardClosedTransactionChange(s,()=>s.transactions.filter(t=>t.id!==id&&!feeIds.includes(t.id)));
   const [removed]=s.transactions.splice(idx,1);
   if(feeIds.length)s.transactions=s.transactions.filter(t=>!feeIds.includes(t.id));
   if(removed.occurrence){s.occurrenceSnapshots??={};s.occurrenceSnapshots[removed.occurrenceId]=copy(removed.occurrence);if(removed.occurrence.autoRecordFrom)s.billStatuses[removed.occurrenceId]='failed';}
@@ -577,6 +651,45 @@ export function accountLedger(s,accountId,asOf=stateDate(s)){
     const delta=incoming?amount:-amount;balance=int(balance+delta,'Running balance',true);return {transaction:t,delta,balance};
   });
 }
+const accountClosed=a=>!!a&&(a.archived||a.active===false);
+// An account with a saved movement, recurring/bill snapshot, favourite, or
+// recorded verification is history-bearing. Preserve those references.
+export function accountHasReferences(s,id){
+  const a=s.accounts.find(a=>a.id===id);
+  return !!(a?.verification||a?.checkedMovements?.length||
+    s.transactions.some(t=>transactionUsesAccount(t,id)||t.occurrence?.accountId===id)||
+    s.bills.some(b=>b.accountId===id)||
+    Object.values(s.occurrenceSnapshots||{}).some(o=>o.accountId===id)||
+    (s.favouriteTransactions||[]).some(f=>transactionUsesAccount(f.template,id)));
+}
+// Compare the final native ledger state atomically, not intermediate
+// movements. Existing older closed accounts with a nonzero balance can
+// load unchanged or be reconciled to zero; changing their nonzero balance
+// requires reopening first. Ordinary historical zero-impact edits remain valid.
+export function assertAccountChangesAllowed(previous,next){
+  const nextById=new Map(next.accounts.map(a=>[a.id,a]));
+  const previousById=new Map(previous.accounts.map(a=>[a.id,a]));
+  const removed=previous.accounts.filter(a=>!nextById.has(a.id));
+  const closed=next.accounts.filter(accountClosed);
+  if(!removed.length&&!closed.length)return true;
+  const asof=stateDate(next);
+  const oldBalances=new Map(accountBalances(previous,asof).map(a=>[a.id,a.balance]));
+  const newBalances=new Map(accountBalances(next,asof).map(a=>[a.id,a.balance]));
+  for(const a of removed){
+    ensure(oldBalances.get(a.id)===0,'Settle the remaining balance in '+a.name+' before permanently deleting it.');
+    ensure(!accountHasReferences(previous,a.id),'This account has financial history or saved references. Close it instead of deleting it.');
+  }
+  for(const a of closed){
+    const balance=newBalances.get(a.id),wasClosed=accountClosed(previousById.get(a.id));
+    // Preserve legacy nonzero closed balances only if they remain unchanged.
+    ensure(balance===0||(wasClosed&&oldBalances.get(a.id)===balance),'Reopen '+a.name+' before changing its balance. Closed accounts must have a zero balance.');
+  }
+  return true;
+}
+function guardClosedTransactionChange(s,makeTransactions){
+  if(s.accounts.some(accountClosed))assertAccountChangesAllowed(s,{...s,transactions:makeTransactions()});
+}
+
 export function accountNetWorth(s,asOf=stateDate(s)){
   let assets=0,liabilities=0;const unvalued=[];
   for(const a of accountBalances(s,asOf)){
@@ -636,6 +749,22 @@ export function spendingReport(s,{start,end,categoryId,accountId,payee,subcatego
   const reimbursements=sum(allocationRows.filter(a=>a.type==='refund'&&a.reimbursement).map(a=>a.usdMinor));
   const refunds=sum(allocationRows.filter(a=>a.type==='refund'&&!a.reimbursement).map(a=>a.usdMinor));
   return {start,end,income,expenses,net:income-expenses,flexibleSpent,categories,transactions,allocationRows,grossExpenses,reimbursements,refunds};
+}
+// Real posted income only. Reimbursements are shown separately as recovered
+// cash, never included in the income or category totals.
+export function incomeReport(s,{start,end,categoryId,accountId,payer,subcategory}={}){
+ const date=stateDate(s),cycle=cycleFor(date,s.settings.payday);start??=cycle.start;end??=date;dateObj(start);dateObj(end);ensure(start<=end,'Invalid income report date range.');
+ const source=between(s,start,end).filter(t=>(!accountId||t.accountId===accountId)&&(!payer||payeeKey(t.payee)===payeeKey(payer))).sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt||'').localeCompare(a.createdAt||''));
+ const all=source.filter(t=>t.type==='income');
+ const transactions=all.filter(t=>(categoryId===undefined||(t.incomeCategoryId||'')===categoryId)&&(!subcategory||t.incomeSubcategory===subcategory));
+ const categories=[...incomeCategories(s),{id:'',name:'Uncategorised',subcategories:[]}].map(c=>{
+  const rows=all.filter(t=>(t.incomeCategoryId||'')===c.id);
+  const totals=c.subcategories.map(name=>({name,received:sum(rows.filter(t=>t.incomeSubcategory===name).map(postedUSD))}));
+  return {...c,received:sum(rows.map(postedUSD)),count:rows.length,subcategoryTotals:totals};
+ });
+ const recovered=categoryId===undefined&&!subcategory?source.filter(t=>t.type==='refund'&&t.reimbursement):[];
+ const income=sum(transactions.map(postedUSD)),reimbursements=sum(recovered.map(postedUSD));
+ return {start,end,transactions,categories,income,reimbursements,recovered,cashInflows:int(income+reimbursements,'Cash inflows')};
 }
 export function priorCycles(s,date=stateDate(s),count=6,sameElapsed=true){
   const cycle=cycleFor(date,s.settings.payday);ensure(Number.isInteger(count)&&count>0&&count<=120,'Invalid comparison range.');
@@ -726,6 +855,14 @@ function validateBill(s,b){
     ensure(Number.isInteger(p.remainingCount)&&p.remainingCount>=1&&p.remainingCount<=360,'Choose 1–360 remaining installments.');
     ensure(p.firstAmount>0&&p.regularAmount>0&&p.finalAmount>0,'Installment amounts must be positive.');
     ensure(sum([p.firstAmount,p.finalAmount,...Array.from({length:p.remainingCount-1},()=>p.regularAmount)])===p.total,'First, regular and final payments must add up to the purchase total.');
+    if(b.installmentDates!==undefined){
+      ensure(Array.isArray(b.installmentDates)&&b.installmentDates.length===p.remainingCount+1,'Rescheduled installment count does not match purchase plan.');
+      const dates=new Set();
+      for(const row of b.installmentDates){ensure(row&&typeof row==='object','Invalid rescheduled installment.');dateObj(row.date);int(row.amount);ensure(row.amount>0&&!dates.has(row.date),'Rescheduled installments require distinct dates and positive amounts.');dates.add(row.date);}
+      const amounts=b.installmentDates.map(x=>x.amount).sort((a,b)=>a-b),expected=[p.firstAmount,p.finalAmount,...Array.from({length:p.remainingCount-1},()=>p.regularAmount)].sort((a,b)=>a-b);
+      ensure(amounts.every((n,i)=>n===expected[i]),'Rescheduled installments must preserve all original payment amounts.');
+    }
+
   }
   return b;
 }
@@ -745,7 +882,13 @@ export function upsertBill(s,input,effectiveDate=stateDate(s)){
   const b={frequency:'monthly',mode:'manual',active:true,...old,...input,id:input.id||uid()};
   if(b.mode!=='auto')delete b.autoRecordFrom;
   if(input.autoRecordFrom===null)delete b.autoRecordFrom;
-  if(b.kind!=='installment')delete b.installmentPlan;
+  if(old?.installmentDates&&old.kind==='installment'){
+    // A resumed finite plan has explicit dates that protect its paid terms.
+    // Ordinary metadata and recording-mode edits remain available. Avoid
+    // silently regenerating this historical contract from its original start.
+    ensure(b.kind==='installment'&&b.start===old.start&&(b.day??dateObj(b.start).getUTCDate())===(old.day??dateObj(old.start).getUTCDate())&&b.frequency===old.frequency&&b.currency===old.currency&&['total','firstAmount','regularAmount','finalAmount','remainingCount'].every(k=>b.installmentPlan?.[k]===old.installmentPlan[k]),'This installment plan was rescheduled. Keep its dates and payment terms; edit individual actual payments or end it and create a new plan.');
+  }
+  if(b.kind!=='installment'){delete b.installmentPlan;delete b.installmentDates;}
   validateBill(s,b);
   if(!old){s.bills.push(b);return b;}
   // An already-paid future occurrence keeps its original due date. Changing its
@@ -771,12 +914,45 @@ export function archiveBill(s,id,effectiveDate=stateDate(s)){
   const b=s.bills.find(x=>x.id===id);ensure(b,'Bill not found.');
   snapshotPrior(s,b,effectiveDate);b.active=false;const end=shiftDate(effectiveDate,-1);b.end=b.end&&b.end<end?b.end:end;delete b.paused;return b;
 }
+// A prospectively edited finite plan may retain historical occurrence IDs
+// from earlier contract terms. Do not reschedule ambiguous historical terms.
+function ensureInstallmentReschedulable(s,b){
+  if(b.kind!=='installment')return;
+  const ids=new Set(installmentSchedule(b).map(x=>occurrenceId(b.id,x.date)));
+  ensure(s.transactions.filter(t=>t.occurrence?.billId===b.id).every(t=>ids.has(t.occurrenceId))&&Object.values(s.occurrenceSnapshots??{}).filter(o=>o.billId===b.id).every(o=>ids.has(o.id)),'This installment plan has earlier schedule changes. Edit its future schedule instead of pausing or resuming ambiguous payments.');
+}
 export function pauseBill(s,id,effectiveDate=stateDate(s)){
+  const existing=s.bills.find(x=>x.id===id);ensure(existing,'Bill not found.');ensureInstallmentReschedulable(s,existing);
   const b=archiveBill(s,id,effectiveDate);b.paused=true;return b;
 }
 export function resumeBill(s,id,effectiveDate=stateDate(s)){
   const b=s.bills.find(x=>x.id===id);ensure(b?.paused&&b.active===false,'Bill is not paused.');
-  dateObj(effectiveDate);b.active=true;b.effectiveStart=effectiveDate;delete b.paused;delete b.end;
+  dateObj(effectiveDate);
+  if(b.kind==='installment'){
+    ensureInstallmentReschedulable(s,b);
+    // Unlike repeat bills, a finite purchase still owes all unpaid terms.
+    // Preserve paid occurrences, and relocate every unpaid scheduled term
+    // (including previously skipped terms) to cadence dates on/after resume.
+    // Remove obsolete unpaid snapshots so nothing is reserved twice.
+    const schedule=installmentSchedule(b),paidIds=new Set(s.transactions.filter(t=>t.occurrence?.billId===b.id).map(t=>t.occurrenceId));
+    const paid=schedule.filter(x=>paidIds.has(occurrenceId(b.id,x.date))),remaining=schedule.filter(x=>!paidIds.has(occurrenceId(b.id,x.date)));
+    const used=new Set(paid.map(x=>x.date));
+    const cadence={...b,kind:'repeat',active:true};delete cadence.end;delete cadence.effectiveStart;
+    const first=billDates(cadence,effectiveDate,shiftDate(effectiveDate,370))[0];
+    if(remaining.length)ensure(first,'Cannot resolve the next installment date.');
+    const moved=[];let next=first,i=0;
+    for(const term of remaining){
+      while(used.has(next)){i++;next=b.frequency==='weekly'?shiftDate(first,i*7):monthOffset(first,i*(b.frequency==='yearly'?12:1),b.day??dateObj(b.start).getUTCDate());}
+      moved.push({date:next,amount:term.amount});used.add(next);
+    }
+    const dates=[...paid,...moved].sort((a,b)=>a.date.localeCompare(b.date));
+    const resumed={...b,installmentDates:dates,active:true,effectiveStart:effectiveDate};delete resumed.paused;delete resumed.end;
+    if(resumed.autoRecordFrom)resumed.autoRecordFrom=effectiveDate;
+    validateBill(s,resumed);
+    for(const term of remaining){const oldId=occurrenceId(b.id,term.date);delete s.occurrenceSnapshots?.[oldId];delete s.billStatuses[oldId];}
+    Object.assign(b,resumed);delete b.paused;delete b.end;return b;
+  }
+  b.active=true;b.effectiveStart=effectiveDate;delete b.paused;delete b.end;
   if(b.autoRecordFrom)b.autoRecordFrom=effectiveDate;
   return b;
 }
@@ -934,6 +1110,8 @@ export function validateState(s){
     ensure(Array.isArray(c.subcategories),'Subcategories must be a list.');
     const set=new Set();for(const ss of c.subcategories){const item=nonempty(ss,'Subcategory');ensure(!set.has(item.toLowerCase()),'Duplicate subcategory.');set.add(item.toLowerCase());}
   }
+  validateIncomeCategories(s);
+  for(const f of s.favouriteTransactions||[])normaliseIncomeClassification(s,{...f.template},f.template);
   validateTags(s.tags,100000);
   ensure(Array.isArray(s.payees)&&s.payees.every(p=>typeof p==='string'&&p.trim()),'Invalid payees.');
   function validateBudgets(value){

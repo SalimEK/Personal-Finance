@@ -14,9 +14,9 @@ export function renderFavourites(root,ctx){
  const account=id=>state.accounts.find(a=>a.id===id),category=id=>state.categories.find(c=>c.id===id);
  const active=a=>a&&!a.archived&&a.active!==false;
  const row=f=>{
-  const t=f.template,a=account(t.accountId),c=category(t.categoryId);
-  const summary=t.type==='transfer'?[(a?.name||'Choose account')+' → '+(account(t.toAccountId)?.name||'Choose destination')]:[t.payee,t.allocations?.length?'Split categories':c?.name,t.subcategory,t.payments?.length?'Split payment · '+t.payments.length+' accounts':a?.name].filter(Boolean);
-  const needsReview=!active(a)||!!t.payments?.some(p=>!active(account(p.accountId)))||(t.type==='transfer'&&!active(account(t.toAccountId)))||(t.type==='expense'&&(!active(c)||t.allocations?.some(a=>!active(category(a.categoryId)))));
+  const t=f.template,a=account(t.accountId),c=category(t.categoryId),ic=core.incomeCategories(state).find(c=>c.id===t.incomeCategoryId);
+  const summary=t.type==='transfer'?[(a?.name||'Choose account')+' → '+(account(t.toAccountId)?.name||'Choose destination')]:[t.payee,t.allocations?.length?'Split categories':(t.type==='income'?ic?.name:c?.name),t.type==='income'?t.incomeSubcategory:t.subcategory,t.payments?.length?'Split payment · '+t.payments.length+' accounts':a?.name].filter(Boolean);
+  const needsReview=(t.type==='income'&&!!t.incomeCategoryId&&!active(ic))||!active(a)||!!t.payments?.some(p=>!active(account(p.accountId)))||(t.type==='transfer'&&!active(account(t.toAccountId)))||(t.type==='expense'&&(!active(c)||t.allocations?.some(a=>!active(category(a.categoryId)))));
   return '<div class="v-list-item pf-fav-row"><button type="button" class="pf-fav-open" data-use-favourite="'+esc(f.id)+'"><span class="pf-fav-icon" aria-hidden="true">★</span><span><strong>'+esc(f.name)+'</strong><small>'+esc(summary.join(' · ')||t.type)+'</small>'+(needsReview?'<small class="v-negative">Review account or category</small>':'')+'</span><span class="v-number">'+esc(ctx.privacy?'••••':core.formatMoney(t.amount,t.currency))+' ›</span></button><div class="pf-fav-actions"><button type="button" class="v-quiet" data-rename-favourite="'+esc(f.id)+'">Rename</button><button type="button" class="v-quiet" data-remove-favourite="'+esc(f.id)+'" aria-label="Remove '+esc(f.name)+' from favourites">Remove</button></div></div>';
  };
  root.classList?.add('pf-view','pf-favourites-page');

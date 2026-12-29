@@ -1,3 +1,4 @@
+import {createBulkUI,clearBulkSelection,clearBulkPreview,bulkRowControl,renderBulkControls} from './bulk.js';
 import {transactionTags} from './tags-data.js';
 import * as C from './core.js';
 import {favouriteStar,toggleFavouriteFromView} from './favourites.js';
@@ -31,7 +32,7 @@ const sum=(xs,fn)=>xs.reduce((a,x)=>a+fn(x),0);
 const displayTransaction=(t,ctx)=>{
  const account=t.payments?.length?'Split payment · '+t.payments.length+' accounts':nameOf(ctx.state.accounts,t.accountId,'Account');
  const kind=t.transferFeeOf?'Transfer fee':t.reimbursement?'Reimbursement':({expense:'Expense',refund:'Refund',income:'Income',transfer:'Transfer',adjustment:'Balance adjustment'}[t.type]||'Transaction');
- const category=t.allocations?.length?'Split · '+t.allocations.length+' allocations':nameOf(ctx.state.categories,t.categoryId,'');
+ const category=t.type==='income'?C.incomeCategoryName(ctx.state,t.incomeCategoryId)+(t.incomeSubcategory?' · '+t.incomeSubcategory:''):t.allocations?.length?'Split · '+t.allocations.length+' allocations':nameOf(ctx.state.categories,t.categoryId,'');
  const descr=t.type==='transfer'?account+' → '+nameOf(ctx.state.accounts,t.toAccountId,'Account'):[t.reimbursement?'Reimbursement':'',account,category,t.subcategory].filter(Boolean).join(' · ');
  const matched=(t.allocations?.length||t.payments?.length)&&ctx.reportAllocations?ctx.reportAllocations.filter(a=>a.transactionId===t.id):null;
  const matchedAmount=matched?.length?sum(matched,a=>a.amount):t.amount;
@@ -106,8 +107,8 @@ function indexedAmounts(s,t){
  return amounts;
 }
 function queryWords(query){
- return searchText(query).replace(/\b(?:usd|lbp)\s+(?=\d)/g,m=>m.trim()+':')
-  .replace(/\$\s+(?=\d)/g,'$').split(/\s+/).filter(Boolean);
+ const normalized=searchText(query).replace(/\b(?:usd|lbp)\s+(?=\d)/g,m=>m.trim()+':').replace(/\$\s+(?=\d)/g,'$');
+ return (normalized.match(/#"[^"]+"|"[^"]+"|\S+/g)||[]).map(word=>word.startsWith('#"')&&word.endsWith('"')?'#'+word.slice(2,-1):word.startsWith('"')&&word.endsWith('"')?word.slice(1,-1):word);
 }
 function currencyAmountMatches(word,amounts){
  const match=word.match(/^(?:(usd|lbp):?|\$)?(-?\d[\d,]*(?:\.\d+)?)$/);
@@ -130,23 +131,25 @@ function makeSearchIndex(s,privacy){
  return s.transactions.map(t=>{
   const kind=searchType(t);
   if(!dateCache.has(t.date)){const date=D(t.date);dateCache.set(t.date,[t.date,...searchDateFormats.map(fmt=>fmt.format(date))])}
-  const categoryFields=[t.categoryId?cats.get(t.categoryId):'',t.subcategory,...(t.allocations||[]).flatMap(a=>[cats.get(a.categoryId),a.subcategory])];
+  const categoryFields=[t.type==='income'?C.incomeCategoryName(s,t.incomeCategoryId):'',t.incomeSubcategory,t.categoryId?cats.get(t.categoryId):'',t.subcategory,...(t.allocations||[]).flatMap(a=>[cats.get(a.categoryId),a.subcategory])];
   const accountFields=[t.accountId,t.toAccountId,t.cashChange?.accountId,...(t.payments||[]).map(p=>p.accountId)].filter(Boolean).map(id=>accounts.get(id));
   const dateFields=dateCache.get(t.date);
   const kinds=kind==='reimbursement'?'reimbursement refund':kind==='fee'?'transfer fee expense':kind;
-  const fields=[t.payee,t.note,...categoryFields,...accountFields,...dateFields,kinds,...transactionTags(s,t)].map(searchText);
+  const tags=transactionTags(s,t).map(searchText);
+  const fields=[t.payee,t.note,...categoryFields,...accountFields,...dateFields,kinds,...tags].map(searchText);
   // Amount lookup is entirely unavailable in private mode; visible text/date fields remain searchable.
   const amounts=privacy?[]:indexedAmounts(s,t);
-  return {t,kind,fields,amounts,currencies:amounts.map(a=>searchText(a.code))};
+  return {t,kind,fields,tags,amounts,currencies:amounts.map(a=>searchText(a.code))};
  }).sort((a,b)=>b.t.date.localeCompare(a.t.date)||(b.t.createdAt||'').localeCompare(a.t.createdAt||'')||b.t.id.localeCompare(a.t.id));
 }
 function querySearchIndex(index,{query='',type='all',account=''}={}){
  const words=queryWords(query);
- return index.filter(({t,kind,fields,amounts,currencies})=>{
+ return index.filter(({t,kind,fields,tags,amounts,currencies})=>{
   if(type!=='all'&&!(type==='expense'?t.type==='expense':kind===type))return false;
   if(account&&!C.transactionUsesAccount(t,account))return false;
   return words.every(word=>{
    const w=word.replace(/^#/,'');
+   if(word.startsWith('#'))return !!w&&tags.some(tag=>tag.includes(w));
    const explicitAmount=/^(?:usd|lbp):?\d|^\$-?\d/.test(w);
    if(explicitAmount)return currencyAmountMatches(w,amounts);
    return fields.some(f=>f.includes(w))||currencies.includes(w)||currencyAmountMatches(w,amounts);
@@ -158,13 +161,13 @@ export function searchTransactions(s,{query='',type='all',account='',privacy=fal
  return querySearchIndex(makeSearchIndex(s,privacy),{query,type,account});
 }
 function renderSearch(container,ctx){
- const state=model.search;
+ const state=model.search,bulk=createBulkUI();
  if(state.privacy!==ctx.privacy){state.query='';state.limit=50;state.privacy=ctx.privacy}
  container.innerHTML='<header class="v-search-header"><button type="button" data-search-back class="v-quiet">‹ Activity</button><h1>Search transactions</h1><p>Search all dates in your posted transaction history.</p></header>'+
  card('<label>Search<input data-global-search type="search" placeholder="'+e(ctx.privacy?'Payee, category, tag, note or date':'Payee, category, tag, note, amount or date')+'" value="'+e(state.query)+'" autocomplete="off" spellcheck="false" /></label>'+
  '<div class="v-grid2">'+field('Type','<select data-search-type>'+opts(searchTypes,state.type)+'</select>')+field('Account','<select data-search-account>'+opts([['','All accounts'],...ctx.state.accounts.map(a=>[a.id,a.name+' · '+a.currency])],state.account)+'</select>')+'</div>'+
- (ctx.privacy?'<p>Private mode: balances and amounts are hidden, and amounts are not searchable.</p>':'<p>Try a payee, #tag, date, or an exact amount such as $24.50 or LBP 537,000.</p>')+
- '<button type="button" data-search-clear class="v-quiet">Clear search and filters</button>','v-search-controls')+'<div data-search-results class="v-search-results"></div>';
+ (ctx.privacy?'<p>Private mode: balances and amounts are hidden, and amounts are not searchable.</p>':'<p>Try a payee, #tag (use quotes for a multiword tag), date, or an exact amount such as $24.50 or LBP 537,000.</p>')+
+ '<div class="v-bulk-actions"><button type="button" data-search-clear class="v-quiet">Clear search and filters</button><button type="button" data-bulk-mode aria-pressed="false" class="v-quiet">Bulk edit</button></div>','v-search-controls')+'<section data-bulk-panel class="v-card v-bulk-panel" hidden></section><div data-search-results class="v-search-results"></div>';
  const results=container.querySelector('[data-search-results]');if(!results)return;
  const index=makeSearchIndex(ctx.state,ctx.privacy);
  function draw(){
@@ -178,15 +181,19 @@ function renderSearch(container,ctx){
    return '';
   };
   results.innerHTML='<p class="v-search-count" role="status">'+all.length+' '+(all.length===1?'transaction':'transactions')+(all.length>visible.length?' · Showing '+visible.length:'')+'</p>'+
-   ([...groups].map(([day,rows])=>card('<h2>'+e(titleDate(day))+'</h2><div class="v-list">'+rows.map(t=>'<div class="v-search-result">'+displayTransaction(t,ctx)+transactionDetail(t)+'</div>').join('')+'</div>','v-search-group')).join('')||card('<div class="v-empty">No matching transactions. Try a different search or clear the filters.</div>'))+
+   ([...groups].map(([day,rows])=>card('<h2>'+e(titleDate(day))+'</h2><div class="v-list">'+rows.map(t=>'<div class="v-search-result">'+bulkRowControl(bulk,t)+displayTransaction(t,ctx)+transactionDetail(t)+'</div>').join('')+'</div>','v-search-group')).join('')||card('<div class="v-empty">No matching transactions. Try a different search or clear the filters.</div>'))+
    (all.length>visible.length?btn('Show more','data-search-more','v-primary'):'');
+  const toggle=container.querySelector('[data-bulk-mode]');if(toggle){toggle.textContent=bulk.active?'Exit bulk edit':'Bulk edit';toggle.setAttribute?.('aria-pressed',String(bulk.active));}
+  renderBulkControls(container.querySelector('[data-bulk-panel]'),ctx,bulk,all,visible,draw);
+  bind(results,'[data-bulk-check]','change',(_,el)=>{if(el.checked)bulk.selected.add(el.dataset.bulkCheck);else bulk.selected.delete(el.dataset.bulkCheck);clearBulkPreview(bulk);draw()});
   entryEvents(results,ctx);bind(results,'[data-search-more]','click',()=>{state.limit+=50;draw()});
  }
  const input=container.querySelector('[data-global-search]'),type=container.querySelector('[data-search-type]'),account=container.querySelector('[data-search-account]');
- bind(container,'[data-global-search]','input',(_,el)=>{state.query=el.value;state.limit=50;draw()});
- bind(container,'[data-search-type]','change',(_,el)=>{state.type=el.value;state.limit=50;draw()});
- bind(container,'[data-search-account]','change',(_,el)=>{state.account=el.value;state.limit=50;draw()});
- bind(container,'[data-search-clear]','click',()=>{state.query='';state.type='all';state.account='';state.limit=50;input.value='';type.value='all';account.value='';draw();input.focus()});
+ bind(container,'[data-global-search]','input',(_,el)=>{state.query=el.value;state.limit=50;clearBulkSelection(bulk);draw()});
+ bind(container,'[data-search-type]','change',(_,el)=>{state.type=el.value;state.limit=50;clearBulkSelection(bulk);draw()});
+ bind(container,'[data-search-account]','change',(_,el)=>{state.account=el.value;state.limit=50;clearBulkSelection(bulk);draw()});
+ bind(container,'[data-search-clear]','click',()=>{state.query='';state.type='all';state.account='';state.limit=50;clearBulkSelection(bulk);input.value='';type.value='all';account.value='';draw();input.focus()});
+ bind(container,'[data-bulk-mode]','click',()=>{bulk.active=!bulk.active;clearBulkSelection(bulk);draw()});
  bind(container,'[data-search-back]','click',()=>ctx.navigate('activity'));
  draw();
 }
@@ -324,8 +331,8 @@ function renderBills(container,ctx,date){
  bind(container,'[data-bill-edit]','click',(_,el)=>{if(ctx.confirmDiscard?.()===false)return;editingBill=el.dataset.billEdit;renderBills(container,ctx,date);container.querySelector('[data-bill-form]').scrollIntoView?.({block:'center'})});
  bind(container,'[data-cancel-bill]','click',()=>{if(ctx.confirmDiscard?.()===false)return;editingBill=null;renderBills(container,ctx,date)});
  bind(container,'[data-bill-archive]','click',(_,el)=>{if(confirm('End future occurrences? Past payments and historical bills remain.'))mutate(ctx,d=>C.archiveBill(d,el.dataset.billArchive,date))});
- bind(container,'[data-bill-pause]','click',(_,el)=>{if(confirm('Pause future occurrences? Past payments are retained.'))mutate(ctx,d=>C.pauseBill(d,el.dataset.billPause,date))});
- bind(container,'[data-bill-resume]','click',(_,el)=>{if(confirm('Resume future occurrences from today? Skipped dates while paused will not be recorded.'))mutate(ctx,d=>C.resumeBill(d,el.dataset.billResume,date))});
+ bind(container,'[data-bill-pause]','click',(_,el)=>{const finite=state.bills.find(b=>b.id===el.dataset.billPause)?.kind==='installment';if(confirm(finite?'Pause this installment plan? Actual payments remain. When resumed, every unpaid installment will move to new dates.':'Pause future occurrences? Past payments are retained.'))mutate(ctx,d=>C.pauseBill(d,el.dataset.billPause,date))});
+ bind(container,'[data-bill-resume]','click',(_,el)=>{const finite=state.bills.find(b=>b.id===el.dataset.billResume)?.kind==='installment';if(confirm(finite?'Resume this installment plan and move all unpaid payments to the next scheduled dates? Actual paid history and amounts are unchanged.':'Resume future occurrences from today? Skipped dates while paused will not be recorded.'))mutate(ctx,d=>C.resumeBill(d,el.dataset.billResume,date))});
  bind(container,'[data-bill-form] select[name="categoryId"]','change',(_,el)=>{const sub=container.querySelector('select[name="subcategory"]');sub.innerHTML=opts([['','None'],...(categories.find(c=>c.id===el.value)?.subcategories||[]).map(x=>[x,x])],'')});
  const form=container.querySelector('[data-bill-form]');if(form){
   wireRecurrenceFields(form,()=>form.elements.namedItem('currency').value);
