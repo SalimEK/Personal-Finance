@@ -7,6 +7,8 @@ test('Stamilevo release has consistent branded metadata and working relative PWA
  const version=JSON.parse(read('./version.json'));
  const pkg=JSON.parse(read('./package.json'));
  assert.equal(manifest.name,'Stamilevo: Finance');
+ assert.equal(manifest.short_name,'Stamilevo: Finance');
+ assert.match(read('./index.html'),/apple-mobile-web-app-title" content="Stamilevo: Finance"/);
  assert.equal(manifest.id,'./');
  assert.equal(manifest.scope,'./');
  assert.equal(manifest.start_url,'./');
@@ -24,6 +26,6 @@ test('legacy record and backup identifiers remain unchanged and new exports carr
  assert.match(settings,/ROOT='personal-finance\.v1\.'/);
  assert.match(settings,/BACKUP='personal-finance-backup'/);
  assert.match(settings,/saveDownload\('stamilevo-finance-/);
- assert.match(settings,/licenseAccepted:\{version:'1\.0'/);
+ assert.match(read('./legal.js'),/licenseAccepted:value/);
  assert.match(read('./views.js'),/@personal-finance\.local/);
 });

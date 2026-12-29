@@ -9,6 +9,9 @@ python3 -m http.server 4173
 ```
 Open the local server in a browser. The app is also available at https://salimek.github.io/Stamilevo-Finance/. If installed as a home-screen app from an HTTPS origin, the application shell can work offline. Records are stored in the browser/device, not the repository. Export and verify regular backups. A new device or cleared browser data needs a restore.
 
+## Legal documents
+The dedicated License & Legal screen provides the full terms, an offline PDF reader and a local acknowledgement receipt. The canonical documents are in legal/ and the generated package is assets/Stamilevo-Finance-Legal-Package.pdf. To regenerate it, run python scripts/build-legal.py with reportlab, pymupdf and Pillow installed. Existing version 1.0 acknowledgements remain valid.
+
 ## Scope
 The app records actual transactions entered by the user; no bank access or automatic bank confirmation is claimed. Automatic recurring charges appear as scheduled and require verification. Transferred principal is excluded from spending and income. Historical USD/LBP exchange values are fixed per posting. Demo mode is isolated from real data. No real personal financial data is in the source.
 

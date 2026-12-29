@@ -24,3 +24,21 @@
 @media(max-width:360px){.pf-setting-card{padding:14px}.pf-setting-actions{flex-wrap:wrap}.pf-setting-button{font-size:14px}}
 
 .pf-setting-field[hidden]{display:none!important}
+
+/* Dedicated, offline legal reader; does not navigate a Home Screen PWA to a PDF. */
+.pf-legal-hero{background:linear-gradient(135deg,#f8fbff,#eaf2fb);border-color:#b9cfe7}
+.pf-legal-hero h2{font:700 25px/1.15 "Playfair Display",Georgia,serif}
+.pf-legal-check{display:flex;gap:10px;align-items:center;font-size:14px;font-weight:650;line-height:1.4}
+.pf-legal-check input{min-width:24px;min-height:24px;flex:none}
+.pf-legal-pdf{box-sizing:border-box;width:min(94vw,680px);max-width:none;height:min(90dvh,920px);max-height:none;padding:14px;border:1px solid #c2d4e9;border-radius:22px;background:#f8fbff;color:#1d2d4a;box-shadow:0 18px 55px #213b535c}
+.pf-legal-pdf[open]{display:flex;flex-direction:column;gap:8px}
+.pf-legal-pdf::backdrop{background:#1b2f4e90}
+.pf-legal-pdf-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pf-legal-pdf-header h2{font-size:18px;font-weight:700}.pf-legal-pdf-header button{width:auto}
+.pf-legal-pdf-tools{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:center}
+.pf-legal-pdf-tools button{min-height:38px;padding:7px 9px;width:auto;font-size:12px}
+.pf-legal-pdf-status:empty{display:none}
+.pf-legal-pdf-status{font-size:12px;color:#355a83}
+.pf-legal-pdf-scroll{min-height:0;flex:1;overflow:auto;background:#dae8f5;border:1px solid #c8d7e8;border-radius:10px;padding:5px}
+.pf-legal-pdf-scroll img{display:block;width:100%;height:auto;margin:auto}
+.pf-legal-pdf-scroll img.zoomed{width:180%;max-width:none;margin:0}

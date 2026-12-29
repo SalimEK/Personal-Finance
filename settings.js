@@ -150,12 +150,7 @@ export function addPayee(state,name){name=str(name,'Payee');if(state.payees.some
 export function renamePayee(state,old,name){name=str(name,'Payee');const key=Core.payeeKey(old);if(!state.payees.some(x=>Core.payeeKey(x)===key))throw Error('Payee not found.');if(state.payees.some(x=>Core.payeeKey(x)!==key&&Core.payeeKey(x)===Core.payeeKey(name)))throw Error('Payee already exists.');state.payees=Core.uniquePayees(state.payees.map(x=>Core.payeeKey(x)===key?name:x));for(let r of [...state.transactions,...state.bills,...Object.values(state.occurrenceSnapshots??{}),...state.transactions.map(t=>t.occurrence).filter(Boolean)])if(Core.payeeKey(r.payee)===key)r.payee=name;return state}
 export function deletePayee(state,name){state.payees=state.payees.filter(x=>Core.payeeKey(x)!==Core.payeeKey(name));return state}
 
-const LEGAL=[
- ['Ownership and license','Stamilevo: Finance is proprietary software. Copyright © 2026 Salim El Khoury. All rights reserved. A limited, revocable, non-exclusive, non-transferable license is granted for personal, non-commercial use. You retain ownership of your financial records. No right is granted to reproduce, redistribute, sell, sublicense, rebrand or commercially exploit this application. Restrictions on reverse engineering and unauthorized training of AI systems apply to the extent permitted by applicable law and do not override mandatory legal rights.'],
- ['Privacy and storage','Stamilevo: Finance stores financial records inside your browser on your device. It has no bank connection, no account registration, no analytics or external financial-data service. Your app host may receive ordinary webpage request metadata. Demo records are kept separate from your records. Private mode conceals amounts in the app display; it is not encryption or a device lock. Protect your device and choose a private location for backups. Deleting browser data, uninstalling, or browser storage eviction may remove records. A verified external backup is essential.'],
- ['No financial advice','Stamilevo: Finance is an organizational tool, not accounting, tax, legal, investment or financial advice. Scheduled charges are unverified until you confirm them. Always reconcile accounts and check important totals against your own statements. The app is offered as is, subject to mandatory law; no guarantee of uninterrupted service, accuracy, data preservation or fitness for a particular purpose is made. Liability is limited only as applicable law permits.'],
- ['Applicable law and updates','Lebanese law applies, subject to mandatory laws and rights that cannot be waived in the place of use. The owner reserves future commercialization and changes to terms. New versions may include revised terms. Terms version 1.0. Copyright notices and any third-party notices supplied with the app remain intact.']
-];
+
 const el=(tag,cls,text)=>{let n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 const btn=(text,fn,kind='secondary')=>{let b=el('button','pf-setting-button '+kind,text);b.type='button';b.addEventListener('click',fn);return b};
 const para=(text,cls='pf-setting-help')=>el('p',cls,text);
@@ -248,6 +243,9 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
   return host;
  }
 
+ let legal=card(host,'License & Legal','Review the End User License Agreement, privacy, intellectual property and third-party notices. Read the offline PDF and manage your acknowledgement.');
+ legal.append(btn('Open License & Legal',()=>onNavigate('legal'),'primary'));
+
  let plan=card(host,'Pay cycle','Set your payday and monthly targets. Expected salary is a plan, not money received.');
  if(state){
   let payday=field('Payday (day of month)','number',state.settings.payday),income=field('Expected monthly income (USD)','number',dollar(state.settings.expectedIncome)),savings=field('Monthly savings target (USD)','number',dollar(state.settings.savingsTarget));
@@ -293,9 +291,6 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
  let updateStatus=para('Updates are applied only when you choose.','pf-setting-state'),apply=btn('Apply update',async()=>{apply.disabled=true;updateStatus.textContent='Applying update…';try{let registration=await navigator.serviceWorker?.getRegistration();await activateUpdate(registration,navigator.serviceWorker);location.reload()}catch(e){apply.disabled=false;updateStatus.textContent=e.message}},'primary');apply.hidden=true;
  updates.append(btn('Check for updates',async()=>{updateStatus.textContent='Checking…';apply.hidden=true;try{let info=await checkAppUpdate(version);if(info.available){updateStatus.textContent='Preparing version '+info.latest+'…';let registration=await navigator.serviceWorker?.getRegistration();await waitForUpdate(registration);updateStatus.textContent='Version '+info.latest+' is ready to apply.';apply.hidden=false}else{updateStatus.textContent='You have the latest available version.'}}catch(e){updateStatus.textContent=e.message}}),updateStatus,apply);
  
- let legal=card(host,'License & privacy','Stamilevo: Finance · Copyright © 2026 Salim El Khoury · Terms version 1.0');
- let doc=el('details','pf-setting-details');doc.dataset.detail='legal';doc.append(el('summary',null,'Read license, privacy & safety terms'));for(let [t,p] of LEGAL){doc.append(el('h3',null,t),para(p))}legal.append(doc);
- let accepted=prefs.licenseAccepted;legal.append(para(accepted?.version==='1.0'?'Terms accepted on '+new Date(accepted.date).toLocaleDateString()+'.':'Terms have not yet been acknowledged.'),btn('Acknowledge terms v1.0',()=>run(()=>{store.setPreferences({licenseAccepted:{version:'1.0',date:new Date().toISOString()}});refresh('License acknowledgement recorded.')})));
  host.append(para('Stamilevo: Finance · Local records · No default password','pf-setting-footer'));
  return host;
 }

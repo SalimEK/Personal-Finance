@@ -2,12 +2,13 @@ import {createState,demoState,validateState,today,derive,occurrences,formatMoney
 import {createStore,renderSettings} from './settings.js';
 import {renderView} from './views.js';
 import {renderEntry,renderAccounts} from './entry.js';
-const VERSION='1.0.7';
+import {renderLegal} from './legal.js';
+const VERSION='1.0.8';
 const app=document.querySelector('#app'), nav=document.querySelector('#nav'), toastEl=document.querySelector('#toast');
 let store;
 try{store=createStore({storage:localStorage,makeEmpty:createState,makeDemo:demoState,validate:validateState});}
 catch(error){app.textContent='Your saved record could not be opened. It has not been erased. Please reload or recover via your device backup.';throw error;}
-const routes=new Set(['home','activity','budget','more','accounts','settings','bills','trends','categories','dashboard','reports','lists','entry']);
+const routes=new Set(['home','activity','budget','more','accounts','settings','legal','bills','trends','categories','dashboard','reports','lists','entry']);
 let route={name:'home'},entryReturn={name:'home'},toastTimer,scrollToRestore=null;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const glyphs={
@@ -54,7 +55,7 @@ function openEntry(options={}){
 }
 function closeEntry(){navigate(entryReturn.name,entryReturn,true)}
 function stateContext(){const state=store.getState();return {state,date:dateFor(state),privacy:store.getPreferences().privacy==='private',reminderLeadDays:store.getPreferences().reminderLeadDays??3,onChange:save,navigate,openEntry,closeEntry,announce}}
-function renderNav(){nav.hidden=route.name==='entry';nav.style.display=route.name==='entry'?'none':'';let n=route.name;if(['accounts','settings','categories'].includes(n))n='home';if(['bills','trends','dashboard','reports','lists'].includes(n))n='more';nav.innerHTML=[['home','Home','home'],['activity','Activity','calendar'],['entry','Add','plus'],['budget','Budget','budget'],['more','More','more']].map(([key,label,ico])=>'<button type="button" data-route="'+key+'" class="'+(n===key?'active':'')+'" '+(n===key?'aria-current="page"':'')+'>'+(key==='entry'?'<span class="add-icon">'+icon(ico)+'</span>':icon(ico))+'<span>'+label+'</span></button>').join('');nav.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>b.dataset.route==='entry'?openEntry():navigate(b.dataset.route)))}
+function renderNav(){nav.hidden=route.name==='entry';nav.style.display=route.name==='entry'?'none':'';let n=route.name;if(['accounts','settings','legal','categories'].includes(n))n='home';if(['bills','trends','dashboard','reports','lists'].includes(n))n='more';nav.innerHTML=[['home','Home','home'],['activity','Activity','calendar'],['entry','Add','plus'],['budget','Budget','budget'],['more','More','more']].map(([key,label,ico])=>'<button type="button" data-route="'+key+'" class="'+(n===key?'active':'')+'" '+(n===key?'aria-current="page"':'')+'>'+(key==='entry'?'<span class="add-icon">'+icon(ico)+'</span>':icon(ico))+'<span>'+label+'</span></button>').join('');nav.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>b.dataset.route==='entry'?openEntry():navigate(b.dataset.route)))}
 function section(title,link,name,body){return '<section class="home-section"><div class="section-title"><h2>'+title+'</h2><button class="link-button" data-route="'+name+'">'+link+' →</button></div>'+body+'</section>'}
 function summary(label,value,bg,fg,prior){return '<div class="summary-pill rim" style="'+style(bg,fg)+'"><label>'+label+'</label><div class="summary-value">'+(prior?'<small>'+prior+'</small>':'')+'<strong>'+value+'</strong></div></div>'}
 function svgTicket(bg,fg){const rimColor='#'+[1,3,5].map(k=>Math.round(parseInt(fg.slice(k,k+2),16)*.3+255*.7).toString(16).padStart(2,'0')).join('');const path='M12 1 H177 Q188 1 188 12 V21 A9.5 9.5 0 0 0 188 40 V49 Q188 60 177 60 H12 Q1 60 1 49 V40 A9.5 9.5 0 0 0 1 21 V12 Q1 1 12 1Z';return '<svg class="ticket-shape" viewBox="0 0 189 61" preserveAspectRatio="none" aria-hidden="true"><path d="'+path+'" fill="'+bg+'" stroke="'+rimColor+'" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M12 3 H177 Q186 3 186 12 V19.3 A11.5 11.5 0 0 0 186 41.7 V49 Q186 58 177 58 H12 Q3 58 3 49 V41.7 A11.5 11.5 0 0 0 3 19.3 V12 Q3 3 12 3Z" fill="none" stroke="#fcfdff" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>'}
@@ -87,7 +88,7 @@ function render(preserve=false){
  const top=window.scrollY;
  document.body.dataset.page=route.name;
  try{
-  app.className='';if(route.name==='settings'||route.name==='lists'){renderSettings(app,{store,version:VERSION,onChange:()=>{},onNavigate:navigate,listsOnly:route.name==='lists'});renderNav();if(preserve)requestAnimationFrame(()=>window.scrollTo(0,top));return}const ctx=stateContext();if(route.name==='home')renderHome(ctx);
+  app.className='';if(route.name==='legal'){renderLegal(app,{store,onBack:()=>navigate('settings')});renderNav();return}if(route.name==='settings'||route.name==='lists'){renderSettings(app,{store,version:VERSION,onChange:()=>{},onNavigate:navigate,listsOnly:route.name==='lists'});renderNav();if(preserve)requestAnimationFrame(()=>window.scrollTo(0,top));return}const ctx=stateContext();if(route.name==='home')renderHome(ctx);
   else if(route.name==='more')renderMore(ctx);
   
   else if(route.name==='accounts')renderAccounts(app,ctx,route.accountId);
