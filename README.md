@@ -21,3 +21,5 @@ Tests: `npm test` (Node.js 20+). Third-party typography is bundled under respect
 
 ### Reconcile an already recorded bill payment
 When a recorded expense exactly matches a nearby scheduled bill, Finance offers to link it during entry. When marking a bill paid or verifying an automatic charge, choose **Use existing expense** if the debit was already entered. A likely match is suggested, never automatically assumed. A confirmed link preserves the actual transaction and clears the reservation without posting another debit. Unlinking restores the reservation and keeps the debit; deleting the linked expense restores the reservation and removes the debit. Unverified bills remain conservatively reserved.
+
+The Home eye temporarily hides or reveals financial amounts across viewing screens. It does not change your Standard/Private launch preference, encrypt your data, or alter any financial record. Existing prefilled transaction amounts are revealed only by an explicit edit action while Private.

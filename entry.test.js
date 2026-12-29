@@ -27,7 +27,7 @@ class Root {
  this.form=form;
  }
  this.err=new Node();this.err.hidden=true;
- const dnames=['entry-back','link-existing','unlink-bill','refund','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','archive-account','restore-account','delete-account','account-fx'];
+ const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','archive-account','restore-account','delete-account','account-fx'];
  for(const name of dnames){if(html.includes('data-'+name))this.buttons['[data-'+name+']']=new Node();}
  for(const m of html.matchAll(/data-(kind|recent|account|tx)="([^"]+)"/g)){const n=new Node();n.dataset[m[1]]=unesc(m[2]);(this.buttons['[data-'+m[1]+']']??=[]).push(n);}
  }
@@ -107,4 +107,16 @@ test('accepting exact bill match on Add posts once and clears the reservation im
   assert.equal(h.state.transactions.at(-1).occurrenceId,o.id);
   assert.equal(C.derive(h.state).available,before.available);
  }finally{delete globalThis.window}
+});
+
+test('private entry hides recorded amounts until explicit reveal, without changing records',()=>{
+ const h=harness(demoState());h.ctx.privacy=true;const before=JSON.stringify(h.state);
+ renderEntry(h.root,h.ctx,{transactionId:'current-0'});
+ assert.match(h.root.innerHTML,/Reveal amounts to edit/);assert.equal(h.root.form,null);
+ h.root.querySelector('[data-reveal-entry]').click();
+ assert.match(h.root.innerHTML,/Edit expense/);assert.ok(h.root.form);
+ assert.equal(JSON.stringify(h.state),before);
+ renderEntry(h.root,h.ctx,{occurrenceId:'internet@2027-01-02'});
+ assert.equal(h.root.form,null);assert.match(h.root.innerHTML,/Reveal amounts to edit/);
+ renderEntry(h.root,h.ctx,{type:'expense'});assert.ok(h.root.form);
 });

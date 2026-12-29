@@ -36,6 +36,13 @@ export function renderEntry(root,ctx,opts={}){
  if(occurrenceId&&!occ&&!original){root.innerHTML=heading('Scheduled bill not found')+'<p class="pf-entry-note">Check the bill schedule before recording payment.</p>';root.querySelector('[data-entry-back]').onclick=()=>ctx.closeEntry();return;}
  if(occ?.transactionId&&!original){ctx.openEntry({transactionId:occ.transactionId});return;}
  const src=opts.refundOf?s.transactions.find(t=>t.id===opts.refundOf):null;
+ // View-only privacy does not prevent entry, but prefilled amounts are shown
+ // only after deliberately revealing the edit form.
+ if(ctx.privacy&&!opts.revealPrivate&&(original||occ||src)){
+   root.innerHTML='<section class="pf-entry">'+heading('Private mode','Recorded amounts are hidden. Reveal them only if you want to edit or verify this record.','Back')+'<button type="button" class="pf-primary" data-reveal-entry>Reveal amounts to edit</button></section>';
+   root.querySelector('[data-entry-back]').onclick=()=>ctx.closeEntry();
+   root.querySelector('[data-reveal-entry]').onclick=()=>renderEntry(root,ctx,{...opts,revealPrivate:true});return;
+ }
  let type=original?.type||(occ?'expense':opts.type||'expense');
  if(!kinds[type])type='expense';
  const firstAcc=activeAccounts(s,[original?.accountId,src?.accountId,bill?.accountId])[0];
@@ -159,7 +166,7 @@ export function renderAccounts(root,ctx,accountId){
  function detail(a){
   if(!a)return list();selected=a;
   const [bg,fg]=colors(a);const txs=s.transactions.filter(t=>t.accountId===a.id||t.toAccountId===a.id).sort((x,y)=>y.date.localeCompare(x.date));
-  root.innerHTML='<section class="pf-entry">'+heading(a.name,a.currency+' account'+((a.archived||a.active===false)?' · Archived':''),'Accounts')+'<div class="pf-account-detail" style="--orb-bg:'+bg+';--orb-fg:'+fg+'">'+picture(a.icon)+'<span>Current balance</span><strong>'+esc(money(balance(a),a.currency,ctx.privacy))+'</strong><small>Opening balance '+esc(money(a.opening??0,a.currency,ctx.privacy))+'</small></div><div class="pf-account-detail-actions"><button class="pf-secondary" type="button" data-edit-account>Edit account</button>'+(!(a.archived||a.active===false)?'<button class="pf-secondary" type="button" data-account-expense>+ Expense</button><button class="pf-secondary" type="button" data-account-transfer>Transfer</button><button class="pf-secondary" type="button" data-account-adjustment>Adjust balance</button>':'')+'</div>'
+  root.innerHTML='<section class="pf-entry">'+heading(a.name,a.currency+' account'+((a.archived||a.active===false)?' · Archived':''),'Accounts')+'<div class="pf-account-detail" style="--orb-bg:'+bg+';--orb-fg:'+fg+'">'+picture(a.icon)+'<span>Current balance</span><strong>'+esc(money(balance(a),a.currency,ctx.privacy))+'</strong><small>Opening balance '+esc(money(a.opening??0,a.currency,ctx.privacy))+'</small></div><div class="pf-account-detail-actions"><button class="pf-secondary" type="button" data-edit-account>'+(ctx.privacy?'Reveal and edit account':'Edit account')+'</button>'+(!(a.archived||a.active===false)?'<button class="pf-secondary" type="button" data-account-expense>+ Expense</button><button class="pf-secondary" type="button" data-account-transfer>Transfer</button><button class="pf-secondary" type="button" data-account-adjustment>Adjust balance</button>':'')+'</div>'
   +'<div class="pf-form-card"><h2>Account activity</h2>'+(txs.length?txs.map(t=>{const incoming=t.toAccountId===a.id||['income','refund'].includes(t.type)||(t.type==='adjustment'&&t.direction==='increase');const n=t.toAccountId===a.id?t.toAmount:t.accountAmount??t.amount;return '<button class="pf-account-row" type="button" data-tx="'+esc(t.id)+'"><span><strong>'+esc(txLabel(t))+'</strong><small>'+esc(t.date)+' · '+esc(kinds[t.type])+'</small></span><strong class="'+(incoming?'pf-positive':'')+'">'+(ctx.privacy?'••••':(incoming?'+':'−')+esc(core.formatMoney(n,a.currency)))+'</strong></button>';}).join(''):'<p class="pf-entry-note">No recorded activity yet.</p>')+'</div></section>';
   root.querySelector('[data-entry-back]').onclick=list;
   root.querySelector('[data-edit-account]').onclick=()=>edit(a);

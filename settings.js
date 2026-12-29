@@ -201,11 +201,40 @@ function filePicker(accept,onPick){let f=el('input');f.type='file';f.accept=acce
 function confirmLine(container,message,action,notify){container.replaceChildren(para(message));let yes=btn('Confirm',()=>{try{action();container.replaceChildren()}catch(e){notify(e,true)}},'primary'),no=btn('Cancel',()=>container.replaceChildren());container.append(node(el('div','pf-setting-actions'),yes,no))}
 function validAmountInput(input,min,max,step='1'){input.min=String(min);if(max!==undefined)input.max=String(max);input.step=step;input.inputMode=step==='1'?'numeric':'decimal';return input}
 
+// Two independent, cache-busted release signals plus a direct service worker check.
+function versionCompare(a,b){
+ const parts=v=>{const s=String(v);if(!/^\d+(?:\.\d+)*$/.test(s))throw Error('The update version could not be verified.');return s.split('.').map(Number)};
+ const x=parts(a),y=parts(b);if(![...x,...y].every(Number.isSafeInteger))throw Error('The update version could not be verified.');
+ for(let i=0;i<Math.max(x.length,y.length);i++){const n=(x[i]??0)-(y[i]??0);if(n)return Math.sign(n);}return 0;
+}
+function updateURL(url){let fresh=new URL(url,globalThis.location?.href??'https://localhost/');fresh.searchParams.set('_check',String(Date.now())+'-'+Math.random().toString(36).slice(2));return fresh;}
+async function freshResponse(url){const r=await fetch(updateURL(url),{cache:'no-store',credentials:'same-origin'});if(!r.ok)throw Error('Update information is not available.');return r;}
 export async function checkAppUpdate(version,url='./version.json'){
  if(globalThis.navigator?.onLine===false)throw Error('You are offline. Try again when online.');
- let fresh=new URL(url,globalThis.location?.href??'https://localhost/');fresh.searchParams.set('_check',String(Date.now()));let r=await fetch(fresh,{cache:'no-store',credentials:'same-origin'});if(!r.ok)throw Error('Could not check for a newer version. Try again when online.');let j=await r.json();let latest=j.version??j.build;
- if(!['string','number'].includes(typeof latest))throw Error('The update version could not be verified.');
- const a=String(latest).split('.').map(Number),b=String(version).split('.').map(Number);let newer=String(latest)!==String(version);if(a.every(Number.isFinite)&&b.every(Number.isFinite)){newer=false;for(let i=0;i<Math.max(a.length,b.length);i++){let d=(a[i]??0)-(b[i]??0);if(d){newer=d>0;break;}}}return {latest:String(latest),available:newer};
+ const probes=await Promise.allSettled([
+  freshResponse(url).then(r=>r.json()).then(j=>{versionCompare(j.version,version);return String(j.version)}),
+  freshResponse('./sw.js').then(r=>r.text()).then(s=>{const ver=s.match(/const CACHE=['"]personal-finance-shell-v([0-9.]+)['"]/)?.[1];versionCompare(ver,version);return ver})
+ ]);
+ const versions=probes.filter(p=>p.status==='fulfilled').map(p=>p.value);
+ if(!versions.length)throw Error('Could not verify the current release. Try again when online.');
+ const latest=versions.sort((a,b)=>versionCompare(b,a))[0],available=versionCompare(latest,version)>0;
+ return {latest,available,consistent:versions.length===2&&versionCompare(versions[0],versions[1])===0};
+}
+// Service worker state is independent of metadata CDN caching. Even a stale or
+// failed metadata probe must not hide an already-installed newer worker.
+export async function checkAvailableUpdate(version,registration,timeoutMs=20000){
+ if(!registration)throw Error('Offline updater is unavailable. Close and reopen the app, then retry.');
+ const releaseProbe=checkAppUpdate(version).then(value=>({value}),error=>({error}));
+ let workerError=null;
+ if(!registration.waiting){try{await registration.update()}catch(error){workerError=error}}
+ let worker=registration.waiting||null;
+ if(!worker&&registration.installing){try{worker=await waitForUpdate(registration,timeoutMs)}catch(error){workerError=error}}
+ const result=await releaseProbe,info=result.value;
+ if(!worker&&info?.available){try{worker=await waitForUpdate(registration,timeoutMs)}catch(error){workerError=error}}
+ if(worker)return {available:true,ready:true,latest:info?.available?info.latest:null};
+ if(info?.available)return {available:true,ready:false,latest:info.latest};
+ if(workerError||result.error||!info?.consistent||versionCompare(info.latest,version)<0)throw Error('Could not verify that this is the latest release yet. Retry in a few minutes while online.');
+ return {available:false,ready:false,latest:info.latest};
 }
 
 // Wait for a complete installation before permitting activation. Never clear user storage.
@@ -237,7 +266,7 @@ export async function activateUpdate(registration, serviceWorker, timeoutMs=2000
  });
 }
 
-export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNavigate=()=>{},listsOnly=false,beforeCommit=()=>true,onCommitted=()=>{},confirmDiscard=()=>true}={}){
+export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNavigate=()=>{},listsOnly=false,beforeCommit=()=>true,onCommitted=()=>{},confirmDiscard=()=>true,effectivePrivacy=()=>store.getPreferences().privacy==='private',onPrivacyChange=()=>{}}={}){
  let host=el('div','pf-settings');root.replaceChildren(host);
  let heading=node(el('header','pf-settings-heading'),btn('‹ Back',()=>onNavigate(listsOnly?'more':'home')),el('h1',null,listsOnly?'Categories & Payees':'Settings'));
  host.append(heading);
@@ -245,13 +274,13 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
  function notify(message,error=false){notice.textContent=message?.message??String(message);notice.hidden=false;notice.classList.toggle('error',error)}
  const run=(fn,mutates=true)=>{try{if(mutates&&!beforeCommit())return;return fn()}catch(e){notify(e,true)}};
  const confirmAction=(container,message,action,notifyFn)=>confirmLine(container,message,()=>{if(beforeCommit())action()},notifyFn);
- const refresh=(message)=>{onCommitted();let expanded=[...host.querySelectorAll('details[open]')].map(d=>d.dataset.detail).filter(Boolean),top=window.scrollY;onChange();if(host.isConnected)renderSettings(root,{store,onChange,version,onNavigate,listsOnly,beforeCommit,onCommitted,confirmDiscard});for(let d of root.querySelectorAll('details'))if(expanded.includes(d.dataset.detail))d.open=true;requestAnimationFrame(()=>window.scrollTo(0,top));if(message){let n=root.querySelector('.pf-setting-notice');if(n){n.textContent=message;n.hidden=false;}}};
+ const refresh=(message)=>{onCommitted();let expanded=[...host.querySelectorAll('details[open]')].map(d=>d.dataset.detail).filter(Boolean),top=window.scrollY;onChange();if(host.isConnected)renderSettings(root,{store,onChange,version,onNavigate,listsOnly,beforeCommit,onCommitted,confirmDiscard,effectivePrivacy,onPrivacyChange});for(let d of root.querySelectorAll('details'))if(expanded.includes(d.dataset.detail))d.open=true;requestAnimationFrame(()=>window.scrollTo(0,top));if(message){let n=root.querySelector('.pf-setting-notice');if(n){n.textContent=message;n.hidden=false;}}};
  const edit=(fn,message='Saved.')=>run(()=>{store.update(fn);refresh(message)});
  let state,prefs,mode;
  try{prefs=store.getPreferences();mode=store.getMode()}catch(e){
   notify(e,true);
   const recovery=card(host,'Recover damaged preferences','Your financial records have not been erased. Reset only the damaged preferences to Private display mode, with personal records selected. Both personal and demo ledgers will remain unchanged. A local copy of the damaged preference data is kept if storage permits.');
-  recovery.append(btn('Recover preferences only',()=>{if(!window.confirm('Reset damaged preferences only? Your financial records will not be changed.'))return;run(()=>{store.recoverPreferences();refresh('Preferences recovered. Review your privacy, reminders and legal acknowledgement.')})},'primary'));
+  recovery.append(btn('Recover preferences only',()=>{if(!window.confirm('Reset damaged preferences only? Your financial records will not be changed.'))return;run(()=>{store.recoverPreferences();onPrivacyChange();refresh('Preferences recovered. Review your privacy, reminders and legal acknowledgement.')})},'primary'));
   return host
  }
  try{state=store.getState()}catch(e){notify(e,true);state=null}
@@ -293,12 +322,12 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
  if(state){
   let payday=field('Payday (day of month)','number',state.settings.payday),income=field('Expected monthly income (USD)','number',dollar(state.settings.expectedIncome)),savings=field('Monthly savings target (USD)','number',dollar(state.settings.savingsTarget));
   validAmountInput(payday.inp,1,31);validAmountInput(income.inp,0,undefined,'.01');validAmountInput(savings.inp,0,undefined,'.01');
-  let form=el('form','pf-setting-form');form.append(payday.wrap,income.wrap,savings.wrap);if(prefs.privacy==='private'){income.wrap.hidden=savings.wrap.hidden=true;let reveal=btn('Show planned amounts',()=>{let shown=!income.wrap.hidden;income.wrap.hidden=savings.wrap.hidden=shown;reveal.textContent=shown?'Show planned amounts':'Hide planned amounts'});form.append(reveal)}let save=btn('Save pay cycle',()=>{},'primary');save.type='submit';form.append(save);
+  let form=el('form','pf-setting-form');form.append(payday.wrap,income.wrap,savings.wrap);if(effectivePrivacy()){income.wrap.hidden=savings.wrap.hidden=true;let reveal=btn('Show planned amounts',()=>{let shown=!income.wrap.hidden;income.wrap.hidden=savings.wrap.hidden=shown;reveal.textContent=shown?'Show planned amounts':'Hide planned amounts'});form.append(reveal)}let save=btn('Save pay cycle',()=>{},'primary');save.type='submit';form.append(save);
   form.addEventListener('submit',e=>{e.preventDefault();edit(s=>{let p=Number(payday.inp.value);if(!Number.isInteger(p)||p<1||p>31)throw Error('Payday must be between 1 and 31.');s.settings.payday=p;s.settings.expectedIncome=usdMinor(income.inp.value);s.settings.savingsTarget=usdMinor(savings.inp.value);return s})});plan.append(form);
  }
 
- let privacy=card(host,'Privacy','Choose how amounts appear while using the app. Private mode is display privacy only; it does not encrypt data or lock the device.');
- let choice=el('div','pf-setting-segments');for(let [value,label] of [['standard','Standard'],['private','Private']]){let b=btn(label,()=>run(()=>{store.setPreferences({privacy:value});refresh('Privacy preference saved.')}),prefs.privacy===value?'primary':'secondary');b.setAttribute('aria-pressed',String(prefs.privacy===value));choice.append(b)}privacy.append(choice);
+ let privacy=card(host,'Privacy','Choose the launch view. The eye on Home temporarily hides or reveals financial amounts without changing this preference. Private mode is display privacy only; it does not encrypt data or lock the device.');
+ let choice=el('div','pf-setting-segments');for(let [value,label] of [['standard','Standard'],['private','Private']]){let b=btn(label,()=>run(()=>{store.setPreferences({privacy:value});onPrivacyChange();refresh('Privacy preference saved.')}),prefs.privacy===value?'primary':'secondary');b.setAttribute('aria-pressed',String(prefs.privacy===value));choice.append(b)}privacy.append(choice);
 
  let reminders=card(host,'Reminders','Upcoming or overdue bills can be shown inside the app. No bank confirmation or background delivery is assumed; web notifications are not guaranteed.');
  let lead=field('Show reminders this many days before due date','number',prefs.reminderLeadDays);validAmountInput(lead.inp,0,30);
@@ -308,7 +337,7 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
  let last=prefs.lastBackups?.[mode]??prefs.lastBackup;backup.append(para(last&&last.mode===mode?'You confirmed a safe copy on '+new Date(last.verifiedAt).toLocaleDateString()+'.':'No safe copy confirmed yet.','pf-setting-state'));
  let restorePreview=el('div','pf-setting-confirm'),restoreFile=filePicker('.json,application/json',async f=>{
   try{if(f.size>50_000_000)throw Error('Backup is too large.');let raw=await f.text(),p=store.parseBackup(raw);if(p.mode!==mode)throw Error('Switch to '+(p.mode==='demo'?'Demo':'Personal')+' mode to restore this backup.');
-   confirmAction(restorePreview,'Restore '+p.accounts+' accounts, '+p.transactions+' transactions and '+p.bills+' bills from '+(p.mode==='demo'?'demo':'personal')+' backup? This replaces the current dataset and, if included, privacy and reminder preferences. License receipts from the file are kept as reference only. Export your current records first.',()=>{store.restoreBackup(raw);refresh('Backup restored.')},notify);
+   confirmAction(restorePreview,'Restore '+p.accounts+' accounts, '+p.transactions+' transactions and '+p.bills+' bills from '+(p.mode==='demo'?'demo':'personal')+' backup? This replaces the current dataset and, if included, privacy and reminder preferences. License receipts from the file are kept as reference only. Export your current records first.',()=>{store.restoreBackup(raw);onPrivacyChange();refresh('Backup restored.')},notify);
   }catch(e){notify(e,true)}
  });
  backup.append(btn(isDemo?'Export demo JSON backup':'Export JSON backup',()=>run(()=>{saveDownload('stamilevo-finance-'+mode+'-'+new Date().toISOString().slice(0,10)+'.json',store.backup(),'application/json');notify('Export requested. Open the file in Files to verify it was saved.')},false),'primary'),btn('Confirm external copy verified',()=>run(()=>{store.recordBackupVerified();refresh('External backup confirmation recorded.')})),btn('Restore backup',()=>restoreFile.click()),restoreFile,restorePreview,para('Restoring replaces records on this device only after you confirm. A local pre-restore copy is retained if storage allows. Importing a receipt does not acknowledge the legal terms on this device. Demo and personal backups cannot be mixed.'));
@@ -326,13 +355,14 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
 
  let demo=card(host,'Demo data',isDemo?'You are using fictional demo records. Your personal data is separate and unchanged.':'Explore a complete fictional dataset without entering personal financial information. Personal records will not be modified.');
  if(isDemo){
-  demo.append(btn('Exit demo · return to my records',()=>run(()=>{store.exitDemo();onCommitted();onChange();onNavigate('home')}),'primary'));
+  demo.append(btn('Exit demo · return to my records',()=>run(()=>{store.exitDemo();onPrivacyChange();onCommitted();onChange();onNavigate('home')}),'primary'));
   let dConfirm=el('div','pf-setting-confirm');demo.append(btn('Reset demo data',()=>confirmAction(dConfirm,'Replace only your demo data with the original sample records?',()=>{store.resetDemo();refresh('Demo reset.')},notify),'danger'),dConfirm);
- }else demo.append(btn('Explore demo',()=>run(()=>{store.enterDemo();onCommitted();onChange();onNavigate('home')}),'primary'));
+ }else demo.append(btn('Explore demo',()=>run(()=>{store.enterDemo();onPrivacyChange();onCommitted();onChange();onNavigate('home')}),'primary'));
 
  let updates=card(host,'Application updates','Version '+version);
  let updateStatus=para('Updates are applied only when you choose.','pf-setting-state'),apply=btn('Apply update',async()=>{if(!confirmDiscard())return;apply.disabled=true;updateStatus.textContent='Applying update…';try{let registration=await navigator.serviceWorker?.getRegistration();await activateUpdate(registration,navigator.serviceWorker);location.reload()}catch(e){apply.disabled=false;updateStatus.textContent=e.message}},'primary');apply.hidden=true;
- updates.append(btn('Check for updates',async()=>{updateStatus.textContent='Checking…';apply.hidden=true;try{let info=await checkAppUpdate(version);if(info.available){updateStatus.textContent='Preparing version '+info.latest+'…';let registration=await navigator.serviceWorker?.getRegistration();await waitForUpdate(registration);updateStatus.textContent='Version '+info.latest+' is ready to apply.';apply.hidden=false}else{updateStatus.textContent='You have the latest available version.'}}catch(e){updateStatus.textContent=e.message}}),updateStatus,apply);
+ const check=btn('Check for updates',async()=>{check.disabled=true;updateStatus.textContent='Checking app files and release information…';apply.hidden=true;try{let registration=await navigator.serviceWorker?.getRegistration();let info=await checkAvailableUpdate(version,registration);if(info.ready){updateStatus.textContent=info.latest?'Update ready to apply (latest release '+info.latest+').':'An update is ready to apply.';apply.hidden=false}else if(info.available){updateStatus.textContent='Version '+info.latest+' is published, but the files are not ready on this device. Retry in a few minutes.'}else{updateStatus.textContent='You have the latest verified version ('+version+').'}}catch(e){updateStatus.textContent=e.message}finally{check.disabled=false}});
+ updates.append(check,updateStatus,apply);
  
  host.append(para('Stamilevo: Finance · Local records · No default password','pf-setting-footer'));
  return host;

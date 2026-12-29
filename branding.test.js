@@ -44,7 +44,8 @@ test('approved common masthead uses the exact shared vector, approved icon and s
  assert.match(css,/\.home-header \.subtitle\{font-size:11px[^}]*color:#29465f/);
  assert.match(css,/body\[data-page="home"\] \.home-header\{min-height:55px/);
  // 40px icon + 8px gap + 135px wordmark + 8px gear gap + 44px gear + 28px phone padding = 263px.
- assert.ok(40+8+135+8+44+28<=320);
+ assert.ok(40+8+135+8+36+44+28<=320);
+ assert.match(css,/\.privacy-eye\{[^}]*width:36px;min-height:44px/);
  assert.ok(read('./sw.js').includes('./assets/stamilevo-finance-wordmark.svg'));
  assert.match(read('./.github/workflows/pages.yml'),/cp assets\/stamilevo-finance-wordmark\.svg/);
 });
@@ -52,7 +53,7 @@ test('actual entry point renders the new header plus complete demo dashboard wit
  const {createStore}=await import('./settings.js');
  const m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
  const store=createStore({storage});store.getState();store.enterDemo();store.getState();const before=JSON.stringify([...m]);
- const node=()=>({dataset:{},style:{},innerHTML:'',className:'',hidden:false,querySelectorAll(){return []}});
+ const clickHandlers={};const node=()=>({dataset:{},style:{},innerHTML:'',className:'',classList:{add(){}},hidden:false,querySelectorAll(sel){return sel==='[data-privacy-eye]'?[{addEventListener(_,fn){clickHandlers.eye=fn}}]:[]}});
  const root=node(),nav=node(),toast=node();
  globalThis.localStorage=storage;globalThis.document={querySelector:s=>({'#app':root,'#nav':nav,'#toast':toast})[s],body:node()};
  globalThis.window={addEventListener(){},scrollY:0,scrollTo(){}};
@@ -67,6 +68,14 @@ test('actual entry point renders the new header plus complete demo dashboard wit
   assert.equal((root.innerHTML.match(/class="bill-ticket"/g)||[]).length,4);
   assert.match(root.innerHTML,/Activity calendar/);assert.match(nav.innerHTML,/Home/);
   assert.equal(JSON.stringify([...m]),before);
+  assert.match(root.innerHTML,/aria-label="Hide financial amounts"/);
+  clickHandlers.eye();assert.match(root.innerHTML,/aria-label="Reveal financial amounts"/);
+  assert.doesNotMatch(root.innerHTML,/\$1,126|\$3,200|\$974|\$1,600|\$900|94 percent remaining/);
+  assert.match(root.innerHTML,/Budget progress hidden/);
+  assert.match(root.innerHTML,/aria-label="2026-12-28, spending ••••"/);
+  assert.equal(JSON.stringify([...m]),before);
+  clickHandlers.eye();assert.match(root.innerHTML,/\$1,126/);
+  assert.equal(JSON.stringify([...m]),before);
  }finally{for(const k of ['localStorage','document','window','history','location'])delete globalThis[k]}
 });
 
@@ -80,4 +89,28 @@ test('solid Pearl silver lettering and continuous safe-area blue protect header 
  assert.match(css,/body\[data-page="home"\] #app\{padding-top:calc\(max\(5px,var\(--home-top\)\) \+ 26px\)/);
  assert.match(html,/viewport-fit=cover/);assert.match(html,/apple-mobile-web-app-status-bar-style" content="black-translucent"/);
  assert.match(css,/--home-top:env\(safe-area-inset-top\)/);
+});
+
+test('private launch is re-applied on reload; session reveal never changes stored launch settings',async()=>{
+ const {createStore}=await import('./settings.js');
+ const m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
+ const store=createStore({storage});store.enterDemo();store.setPreferences({privacy:'private'});const before=JSON.stringify([...m]);let eye,back;
+ const root={innerHTML:'',className:'',querySelectorAll(sel){return sel==='[data-privacy-eye]'?[{addEventListener(_,fn){eye=fn}}]:[]},classList:{add(){}}};
+ const nav={innerHTML:'',style:{},querySelectorAll(){return []}},toast={};
+ globalThis.localStorage=storage;globalThis.document={querySelector:s=>({'#app':root,'#nav':nav,'#toast':toast})[s],body:{dataset:{}}};
+ globalThis.window={addEventListener(name,fn){if(name==='popstate')back=fn},scrollY:0,scrollTo(){}};
+ globalThis.history={replaceState(){},pushState(){}};globalThis.location={protocol:'file:',pathname:'/',search:''};
+ try{
+  await import('./app.js?private-launch-first');
+  assert.match(root.innerHTML,/Reveal financial amounts/);assert.doesNotMatch(root.innerHTML,/\$1,126/);
+  eye();assert.match(root.innerHTML,/\$1,126/);assert.equal(JSON.stringify([...m]),before);
+  back({state:{name:'dashboard'}});assert.match(root.innerHTML,/\$1,126/);
+  back({state:{name:'home'}});eye();
+  back({state:{name:'dashboard'}});assert.doesNotMatch(root.innerHTML,/\$1,126/);assert.match(root.innerHTML,/Chart hidden/);
+  back({state:{name:'home'}});eye();assert.match(root.innerHTML,/\$1,126/);
+  await import('./app.js?private-launch-reload');
+  assert.match(root.innerHTML,/Reveal financial amounts/);assert.doesNotMatch(root.innerHTML,/\$1,126/);
+  assert.equal(store.getPreferences().privacy,'private');
+  assert.equal(JSON.stringify([...m]),before);
+ }finally{for(const k of ['localStorage','document','window','history','location'])delete globalThis[k]}
 });
