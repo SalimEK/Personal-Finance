@@ -247,3 +247,10 @@ test('closing account requires zero actual balance and preserves history',async(
   h.root.querySelector('[data-edit-account]').click();assert.match(h.root.innerHTML,/Reopen account/);h.root.querySelector('[data-restore-account]').click();assert.equal(h.state.accounts[0].archived,false);
  }finally{delete globalThis.window}
 });
+test('exclude from available to spend uses unchecked by default and inverse durable setting',()=>{
+ const h=harness(createState());renderAccounts(h.root,h.ctx);h.root.querySelector('[data-new-account]').click();
+ assert.match(h.root.innerHTML,/Exclude from Available to spend/);assert.equal(h.root.controls.excludeFromSpendable.checked,false);
+ h.root.set('name','Spare money');h.root.set('opening','100');h.root.controls.excludeFromSpendable.checked=true;h.root.submit();
+ const a=h.state.accounts[0];assert.equal(a.includeInSpendable,false);assert.equal(accountBalances(h.state,h.ctx.date)[0].balance,10000);
+ renderAccounts(h.root,h.ctx,a.id);h.root.querySelector('[data-edit-account]').click();assert.equal(h.root.controls.excludeFromSpendable.checked,true);h.root.controls.excludeFromSpendable.checked=false;h.root.submit();assert.equal(h.state.accounts[0].includeInSpendable,true);
+});
