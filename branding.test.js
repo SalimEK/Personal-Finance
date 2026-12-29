@@ -45,7 +45,7 @@ test('approved common masthead uses the exact shared vector, approved icon and s
  assert.match(css,/body\[data-page="home"\] \.home-header\{min-height:55px/);
  // 40px icon + 8px gap + 135px wordmark + 8px gear gap + 44px gear + 28px phone padding = 263px.
  assert.ok(40+8+135+8+36+44+28<=320);
- assert.match(css,/\.privacy-eye\{[^}]*width:36px;min-height:44px/);
+ assert.match(css,/\.privacy-eye\{[^}]*width:36px;height:30px/);
  assert.ok(read('./sw.js').includes('./assets/stamilevo-finance-wordmark.svg'));
  assert.match(read('./.github/workflows/pages.yml'),/cp assets\/stamilevo-finance-wordmark\.svg/);
 });
@@ -113,4 +113,17 @@ test('private launch is re-applied on reload; session reveal never changes store
   assert.equal(store.getPreferences().privacy,'private');
   assert.equal(JSON.stringify([...m]),before);
  }finally{for(const k of ['localStorage','document','window','history','location'])delete globalThis[k]}
+});
+
+test('Living prototype cog and eye use shared exact geometry and equal visual center',async()=>{
+ const {createHash}=await import('node:crypto'),src=read('./app.js'),css=read('./styles.css');
+ const gear=src.match(/function gear\(\)\{return '(<svg.*?<\/svg>)'\}/)?.[1];
+ assert.equal(createHash('sha256').update(gear).digest('hex'),"ed5c50a175ddba100d4766e21ae1e116ada54730ae4b0ca95c7598e20b0697e2");
+ assert.match(src,/M2 12s3\.6-6\.4 10-6\.4 10 6\.4 10 6\.4-3\.6 6\.4-10 6\.4S2 12 2 12Z/);
+ assert.match(css,/\.home-controls\{display:flex;align-items:center;flex-shrink:0;gap:5px/);
+ assert.match(css,/\.home-header \.gear-button\{[^}]*width:30px;height:30px;display:grid;place-items:center/);
+ assert.match(css,/\.home-header \.privacy-eye\{[^}]*width:36px;height:30px/);
+ assert.match(css,/\.gear-button \.demo-text\{position:absolute/);
+ assert.match(css,/\.gear-button svg\{width:28px;height:28px;transform:scale\(1\.16\)/);
+ assert.ok(40+8+135+8+33+3+30+28<=320);
 });
