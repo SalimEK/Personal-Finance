@@ -2,7 +2,7 @@
 @font-face{font-family:DM Sans;src:url("fonts/DMSans_700Bold.ttf") format("truetype");font-weight:700;font-display:swap}
 @font-face{font-family:Playfair Display;src:url("fonts/PlayfairDisplay_700Bold.ttf") format("truetype");font-weight:700;font-display:swap}
 :root{--ink:#1d2d4a;--muted:#5c6f8b;--accent:#426590;--line:#cbdced;--paper:#fcfdff;--danger:#b94e5e;--green:#34784f;--blue:#3274b3;--shadow:0 4px 18px #496a9630;--radius:18px;font-family:"DM Sans",system-ui,sans-serif;color:var(--ink);background:#c7dcf8;color-scheme:light}
-*{box-sizing:border-box}html{min-height:100%;scroll-behavior:auto;scroll-padding-top:12px}body{margin:0;min-height:100dvh;background:linear-gradient(#c7dcf8 0%,#f5f7fc 100%);background-attachment:fixed}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;-webkit-tap-highlight-color:transparent}button:disabled{cursor:not-allowed;opacity:.55}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #4975ae;outline-offset:3px}button{border:0;background:transparent}a{color:var(--accent)}svg{display:block}.icon{width:1.2em;height:1.2em;display:inline-block;vertical-align:middle;flex-shrink:0}.icon svg{width:100%;height:100%}h1,h2,h3,p{margin:0}strong{font-weight:700}.muted{color:var(--muted)}.small{font-size:.8rem}.private-amount{letter-spacing:.08em}
+*{box-sizing:border-box}html{min-height:100%;scroll-behavior:auto;scroll-padding-top:12px;background:#c7dcf8}body{margin:0;min-height:100dvh;background:linear-gradient(#c7dcf8 0px,#c7dcf8 145px,#f5f7fc 100%);background-attachment:fixed}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;-webkit-tap-highlight-color:transparent}button:disabled{cursor:not-allowed;opacity:.55}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #4975ae;outline-offset:3px}button{border:0;background:transparent}a{color:var(--accent)}svg{display:block}.icon{width:1.2em;height:1.2em;display:inline-block;vertical-align:middle;flex-shrink:0}.icon svg{width:100%;height:100%}h1,h2,h3,p{margin:0}strong{font-weight:700}.muted{color:var(--muted)}.small{font-size:.8rem}.private-amount{letter-spacing:.08em}
 #app{max-width:600px;margin:0 auto;padding:calc(max(8px,env(safe-area-inset-top)) + 14px) 20px calc(96px + env(safe-area-inset-bottom));min-height:100dvh}
 .home-header{display:flex;align-items:center;justify-content:space-between;margin:0 0 13px;gap:8px;min-height:65px}.subtitle{font-size:11px;color:var(--muted);margin-top:3px}.gear-button{padding:4px 0;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:flex-end;position:relative;flex-direction:column}.gear-button svg{width:36px;height:36px}.demo-text{font-size:10px;color:#526b89;font-weight:700;line-height:1;margin-bottom:1px}
 .cycle-card{background:var(--paper);border:1px solid #c7d8ed;border-radius:15px;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;box-shadow:1px 2px 0 #d4e2f5;margin-bottom:8px;min-height:42px}.cycle-card strong{font-size:15px;line-height:1.2;display:block}.cycle-card .muted{font-size:10px;display:block}.payday-chip{background:#dce8fa;color:var(--accent);font-size:clamp(10px,3vw,12px);font-weight:700;padding:6px 12px;border-radius:20px;text-align:center;white-space:nowrap}
@@ -19,7 +19,7 @@
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 /* Keep the approved homepage proportions while leaving accessible touch regions. */
 body{background-attachment:scroll}
-#app{padding-top:calc(max(8px,env(safe-area-inset-top)) + 3px)}
+#app{padding-top:calc(max(8px,env(safe-area-inset-top)) + 11px)}
 .home-header{min-height:53px;margin-bottom:9px}
 .cycle-card{min-height:42px;padding:5px 12px}
 .cycle-card .muted{line-height:1.2}
@@ -125,7 +125,7 @@ body:not([data-page="home"]) #app{padding-top:calc(max(8px,env(safe-area-inset-t
 /* Crisp metallic title below the iPhone status-bar blur region. */
 
 @media(max-width:600px){
- body[data-page="home"] #app{padding-top:calc(max(5px,var(--home-top)) + 18px)}
+ body[data-page="home"] #app{padding-top:calc(max(5px,var(--home-top)) + 26px)}
  body[data-page="home"] .home-header{margin-bottom:5px}
  body[data-page="home"] .cycle-card{margin-bottom:5px}
  body[data-page="home"] .home-section{margin-top:5px}

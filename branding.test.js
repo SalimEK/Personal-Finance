@@ -32,7 +32,7 @@ test('legacy record and backup identifiers remain unchanged and new exports carr
 test('approved common masthead uses the exact shared vector, approved icon and stable compact dimensions',async()=>{
  const {createHash}=await import('node:crypto');
  const digest=name=>createHash('sha256').update(readFileSync(new URL(name,import.meta.url))).digest('hex');
- assert.equal(digest('./assets/stamilevo-finance-wordmark.svg'),'4f253114b364222fdabe266e0f3bf54f2515b5493aacc8475d4a8bad07db3bc3');
+ assert.equal(digest('./assets/stamilevo-finance-wordmark.svg'),'e7fcfe2f026ea6331c6bfabe639333b0e2a07645b57f76dd17c2e369d79345c5');
  assert.equal(digest('./icon-180.png'),'4be54141a748e93346a20d381fd758c445d15938d9cf0d26105717827c27b516');
  assert.match(read('./assets/stamilevo-finance-wordmark.svg'),/aria-label="Stamilevo: Finance"/);
  const src=read('./app.js'),css=read('./styles.css');
@@ -68,4 +68,16 @@ test('actual entry point renders the new header plus complete demo dashboard wit
   assert.match(root.innerHTML,/Activity calendar/);assert.match(nav.innerHTML,/Home/);
   assert.equal(JSON.stringify([...m]),before);
  }finally{for(const k of ['localStorage','document','window','history','location'])delete globalThis[k]}
+});
+
+test('solid Pearl silver lettering and continuous safe-area blue protect header legibility',()=>{
+ const svg=read('./assets/stamilevo-finance-wordmark.svg'),css=read('./styles.css'),html=read('./index.html');
+ assert.match(svg,/fill="#F4F7FA" mask="url\(#letters\)"/);
+ assert.doesNotMatch(svg,/linearGradient|url\(#chrome\)|<filter/);
+ assert.match(svg,/#66819D/);assert.match(svg,/#7890A8/);
+ assert.match(css,/html\{[^}]*background:#c7dcf8/);
+ assert.match(css,/linear-gradient\(#c7dcf8 0px,#c7dcf8 145px,#f5f7fc 100%\)/);
+ assert.match(css,/body\[data-page="home"\] #app\{padding-top:calc\(max\(5px,var\(--home-top\)\) \+ 26px\)/);
+ assert.match(html,/viewport-fit=cover/);assert.match(html,/apple-mobile-web-app-status-bar-style" content="black-translucent"/);
+ assert.match(css,/--home-top:env\(safe-area-inset-top\)/);
 });
