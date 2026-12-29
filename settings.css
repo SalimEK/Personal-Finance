@@ -42,3 +42,4 @@
 .pf-legal-pdf-scroll{min-height:0;flex:1;overflow:auto;background:#dae8f5;border:1px solid #c8d7e8;border-radius:10px;padding:5px}
 .pf-legal-pdf-scroll img{display:block;width:100%;height:auto;margin:auto}
 .pf-legal-pdf-scroll img.zoomed{width:180%;max-width:none;margin:0}
+.pf-draft-field-group{display:grid;gap:8px}

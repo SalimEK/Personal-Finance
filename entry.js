@@ -47,9 +47,10 @@ export function renderEntry(root,ctx,opts={}){
   toAccountId:original?.toAccountId||'', amount:original?moneyInput(original.amount,original.currency):occ?moneyInput(occ.amount,occ.currency):'',
   toAmount:original?.toAmount!=null?moneyInput(original.toAmount,s.accounts.find(a=>a.id===original.toAccountId)?.currency):'',
   fx:original?.fx??(occ?.fx||bill?.fx||''),categoryId:original?.categoryId||src?.categoryId||occ?.categoryId||bill?.categoryId||opts.categoryId||'',
-  subcategory:original?.subcategory||src?.subcategory||occ?.subcategory||bill?.subcategory||opts.subcategory||'',payee:original?.payee||src?.payee||bill?.payee||occ?.name||'',
+  subcategory:original?.subcategory||src?.subcategory||occ?.subcategory||bill?.subcategory||opts.subcategory||'',payee:original?.payee||src?.payee||occ?.payee||bill?.payee||occ?.name||'',
   note:original?.note||'',refundOf:original?.refundOf||src?.id||'',savingsContribution:original?.savingsContribution||false
  };
+ const candidates=occ&&!original?core.existingBillExpenses(s,occ.id,asof):[];
  const lockKind=!!(original||occ||src||type==='adjustment');
  const title=original?'Edit '+kinds[type].toLowerCase():occ?(occ.mode==='auto'?'Verify charge':'Mark bill paid'):src?'Record a refund':type==='adjustment'?'Adjust balance':'Add transaction';
  function draw(){
@@ -61,21 +62,24 @@ export function renderEntry(root,ctx,opts={}){
   const cats=activeCats(s,[model.categoryId]);
   const cat=cats.find(a=>a.id===model.categoryId);
   const sub=(cat?.subcategories||[]).map(x=>typeof x==='string'?{id:x,name:x}:{id:x.id||x.name,name:x.name||x.id});
-  const payees=core.uniquePayees([...(s.payees||[]).map(p=>typeof p==='string'?p:p.name),...s.transactions.map(t=>t.payee)]).sort((a,b)=>a.localeCompare(b));
+  const payees=core.uniquePayees(s.payees||[]).sort((a,b)=>a.localeCompare(b));
+  const suggestedKeys=new Set(payees.map(core.payeeKey));
   const sameCurrencyTransfer=model.type==='transfer'&&!!dest&&!cx;
-  const recent=core.uniquePayees(s.transactions.filter(t=>t.type===model.type&&t.payee).sort((a,b)=>b.date.localeCompare(a.date)).map(t=>t.payee)).slice(0,5);
+  const recent=core.uniquePayees(s.transactions.filter(t=>t.type===model.type&&t.payee&&suggestedKeys.has(core.payeeKey(t.payee))).sort((a,b)=>b.date.localeCompare(a.date)).map(t=>t.payee)).slice(0,5);
   root.innerHTML='<section class="pf-entry">'+heading(title,occ?'Scheduled bills post only when you confirm payment.':'Keep a clear record of money in and out.',original||occ?'Back':'Cancel')
   +(!lockKind?'<div class="pf-kind-tabs" role="group" aria-label="Transaction type">'+Object.keys(kinds).filter(k=>k!=='adjustment').map(k=>'<button type="button" class="'+(k===model.type?'selected':'')+'" data-kind="'+k+'" aria-pressed="'+(k===model.type)+'">'+kinds[k]+'</button>').join('')+'</div>':'')
   +(occ?'<div class="pf-entry-alert"><strong>'+esc(occ.name||bill?.name)+'</strong><span>Scheduled due '+esc(occ.dueDate)+' · '+esc(money(occ.amount,occ.currency,ctx.privacy))+'</span><small>'+(occ.mode==='auto'?'This bank charge has not necessarily happened. Verify the actual amount, date and account before posting.':'Record what was actually paid, including any date or amount change.')+'</small></div>':'')
   +(src?'<div class="pf-entry-alert"><strong>Refund of '+esc(txLabel(src))+'</strong><span>'+esc(src.date)+' · '+esc(money(src.amount,src.currency,ctx.privacy))+'</span></div>':'')
-  +'<form class="pf-entry-form" novalidate><div class="pf-amount-card">'+label('Amount <b class="pf-currency">'+esc(c)+'</b>','<input name="amount" id="pf-amount" type="text" inputmode="decimal" autocomplete="off" required placeholder="0'+(c==='USD'?'.00':'')+'" value="'+esc(model.amount)+'">')+'<p>'+ (model.type==='transfer'?'Transfer principal only. Fees should be recorded separately as expenses.':model.type==='refund'?'Refunds reduce spending, not income.':model.type==='adjustment'?'Use only to reconcile a balance discrepancy, not ordinary income or spending.':'Use the actual transaction amount.') +'</p></div>'
+  +'<form class="pf-entry-form" novalidate>'
+  +(candidates.length?'<div class="pf-form-card"><h2>Already recorded?</h2><p class="pf-entry-note">Select the existing expense if this bill was already entered. Linking it will not add another debit.</p>'+label('Existing expense','<select name="existingExpense">'+options(candidates.map(t=>({id:t.id,name:(t.likelyMatch?'Likely match · ':'')+t.date+' · '+txLabel(t)+' · '+money(t.amount,t.currency,ctx.privacy)+' · '+(s.accounts.find(a=>a.id===t.accountId)?.name||'Account')})),model.existingExpense,'Choose an existing expense…')+'</select>')+'<button class="pf-secondary" type="button" data-link-existing>Use existing expense</button></div>':'')
+  +'<div class="pf-amount-card">'+label('Amount <b class="pf-currency">'+esc(c)+'</b>','<input name="amount" id="pf-amount" type="text" inputmode="decimal" autocomplete="off" required placeholder="0'+(c==='USD'?'.00':'')+'" value="'+esc(model.amount)+'">')+'<p>'+ (model.type==='transfer'?'Transfer principal only. Fees should be recorded separately as expenses.':model.type==='refund'?'Refunds reduce spending, not income.':model.type==='adjustment'?'Use only to reconcile a balance discrepancy, not ordinary income or spending.':'Use the actual transaction amount.') +'</p></div>'
   +'<div class="pf-form-card">'+label(model.type==='transfer'?'From account':'Account','<select name="accountId" required>'+options(activeAccounts(s,[model.accountId]).map(a=>({...a,name:a.name+' · '+a.currency})),model.accountId)+'</select>')
   +(!['transfer','adjustment'].includes(model.type)?label('Transaction currency','<select name="currency">'+options(['USD','LBP'],c,'')+'</select>'):'')
   +(c!==native?label('Actual amount posted to account · '+esc(native),'<input name="accountAmount" type="text" inputmode="decimal" required placeholder="Amount debited or credited" value="'+esc(model.accountAmount)+'">','Enter the amount actually posted to the account. This preserves the bank’s real transaction value.'):'')
   +(model.type==='adjustment'?label('Direction','<select name="direction">'+options([{id:'increase',name:'Increase balance'},{id:'decrease',name:'Decrease balance'}],model.direction,'')+'</select>'):'')
   +(model.type==='transfer'?label('To account','<select name="toAccountId" required>'+options(activeAccounts(s,[model.toAccountId]).filter(a=>a.id!==model.accountId).map(a=>({...a,name:a.name+' · '+a.currency})),model.toAccountId)+'</select>'):'')
   +(cx?label('Received amount · '+esc(dest.currency),'<input name="toAmount" type="text" inputmode="decimal" required placeholder="Amount credited" value="'+esc(model.toAmount)+'">','Enter the actual amount credited to the other account.'):sameCurrencyTransfer?'<p class="pf-inline-note">Both accounts have the same currency, so the received amount matches the transfer.</p>':'')
-  +(model.type==='transfer'&&dest&&['savings','reserve'].includes(dest.kind)?'<label class="pf-check-field"><input name="savingsContribution" type="checkbox" '+(model.savingsContribution?'checked':'')+'> Counts toward this cycle’s savings target</label>':'')
+  +(model.type==='transfer'&&dest&&!['savings','reserve'].includes(acct?.kind)&&['savings','reserve'].includes(dest.kind)?'<label class="pf-check-field"><input name="savingsContribution" type="checkbox" '+(model.savingsContribution?'checked':'')+'> Counts toward this cycle’s savings target</label>':'')
   +(needFX?label('Actual exchange rate (LBP per $1 USD)','<input name="fx" type="text" inputmode="decimal" required value="'+esc(model.fx)+'" placeholder="Enter the rate used">','This rate is saved with the record. Later rate changes will not affect historical reports.'):'')
   +label(occ?'Actual payment date':'Transaction date','<input name="date" type="date" required value="'+esc(model.date)+'">')+'</div>'
   +(!['transfer','adjustment'].includes(model.type)?'<div class="pf-form-card">'+label(model.type==='income'?'Received from':'Payee','<input name="payee" required list="pf-payees" maxlength="100" autocomplete="off" placeholder="'+(model.type==='income'?'Employer, client…':'Shop, service, person…')+'" value="'+esc(model.payee)+'"><datalist id="pf-payees">'+payees.map(p=>'<option value="'+esc(p)+'"></option>').join('')+'</datalist>','Enter a name or select a previous payee.')
@@ -84,20 +88,26 @@ export function renderEntry(root,ctx,opts={}){
   +'<div class="pf-form-card">'+label('Note <span class="pf-optional">optional</span>','<textarea name="note" rows="2" maxlength="1000" placeholder="Add a detail">'+esc(model.note)+'</textarea>')+'</div>'
   +'<div class="pf-entry-error" role="alert" hidden></div>'
   +(!firstAcc?'<p class="pf-entry-note">Create an account before recording transactions.</p><button class="pf-primary" type="button" data-create-account>Create account</button>':'<button class="pf-primary" type="submit">'+(occ&&!original?'Confirm actual payment':original?'Save changes':'Save '+kinds[model.type].toLowerCase())+'</button>')
-  +(original?'<div class="pf-entry-actions">'+(original.type==='expense'?'<button type="button" class="pf-secondary" data-refund>Record refund</button>':'')+'<button type="button" class="pf-danger" data-delete>Delete transaction</button></div>':'')
+  +(original?'<div class="pf-entry-actions">'+(original.occurrenceId?'<button type="button" class="pf-secondary" data-unlink-bill>Unlink bill (keep expense)</button>':'')+(original.type==='expense'?'<button type="button" class="pf-secondary" data-refund>Record refund</button>':'')+'<button type="button" class="pf-danger" data-delete>Delete transaction</button></div>':'')
   +'</form></section>';
   const f=root.querySelector('form'), err=root.querySelector('.pf-entry-error');
   function read(){for(const el of f.elements){if(el.name)model[el.name]=el.type==='checkbox'?el.checked:el.value;}}
   root.querySelector('[data-entry-back]').onclick=()=>ctx.closeEntry();
   root.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{read();model.type=b.dataset.kind;model.categoryId='';model.subcategory='';model.refundOf='';if(model.type==='transfer')model.currency=acct?.currency||'USD';if(model.type!=='transfer'){model.toAccountId='';model.toAmount=''}draw();});
-  root.querySelector('[name=accountId]').onchange=e=>{const old=acct?.currency;read();if(s.accounts.find(a=>a.id===model.accountId)?.currency!==old){if(['transfer','adjustment'].includes(model.type)){model.amount='';model.currency=s.accounts.find(a=>a.id===model.accountId)?.currency||'USD';}model.accountAmount='';model.fx='';}if(model.toAccountId===model.accountId)model.toAccountId='';draw();};
-  if(f.toAccountId)f.toAccountId.onchange=()=>{read();model.toAmount='';model.savingsContribution=['savings','reserve'].includes(s.accounts.find(a=>a.id===model.toAccountId)?.kind);draw();};
-  if(f.currency)f.currency.onchange=()=>{read();model.amount='';model.accountAmount='';model.fx='';draw();};
+  root.querySelector('[name=accountId]').onchange=e=>{const old=acct?.currency;const next=s.accounts.find(a=>a.id===f.accountId.value)?.currency;if(next!==old&&(f.accountAmount?.value||f.fx?.value||(['transfer','adjustment'].includes(model.type)&&f.amount.value))&&!window.confirm('Changing account currency clears amounts or rates that no longer apply. Continue?')){f.accountId.value=model.accountId;return}read();if(s.accounts.find(a=>a.id===model.accountId)?.currency!==old){if(['transfer','adjustment'].includes(model.type)){model.amount='';model.currency=s.accounts.find(a=>a.id===model.accountId)?.currency||'USD';}model.accountAmount='';model.fx='';}if(model.toAccountId===model.accountId)model.toAccountId='';draw();};
+  if(f.toAccountId)f.toAccountId.onchange=()=>{if(f.toAmount?.value&&!window.confirm('Changing destination clears the entered received amount. Continue?')){f.toAccountId.value=model.toAccountId;return}read();model.toAmount='';model.savingsContribution=!['savings','reserve'].includes(s.accounts.find(a=>a.id===model.accountId)?.kind)&&['savings','reserve'].includes(s.accounts.find(a=>a.id===model.toAccountId)?.kind);draw();};
+  if(f.currency)f.currency.onchange=()=>{if(f.amount.value&&!window.confirm('Changing transaction currency clears the entered amount and rate. Continue?')){f.currency.value=model.currency;return}read();model.amount='';model.accountAmount='';model.fx='';draw();};
   if(f.categoryId)f.categoryId.onchange=()=>{read();model.subcategory='';draw();};
   function applyPrevious(p){read();model.payee=p;const past=s.transactions.filter(t=>t.type===model.type&&core.payeeKey(t.payee)===core.payeeKey(p)).sort((a,b)=>b.date.localeCompare(a.date))[0];if(past){if(cats.some(a=>a.id===past.categoryId)){model.categoryId=past.categoryId;model.subcategory=past.subcategory||'';}if(!opts.accountId&&activeAccounts(s).some(a=>a.id===past.accountId)&&(!model.amount||c===past.currency)){model.accountId=past.accountId;model.currency=past.currency;model.accountAmount='';model.fx='';}}draw();}
   root.querySelectorAll('[data-recent]').forEach(b=>b.onclick=()=>applyPrevious(b.dataset.recent));
   root.querySelector('[data-create-account]')?.addEventListener('click',()=>ctx.navigate('accounts'));
   root.querySelector('[data-refund]')?.addEventListener('click',()=>ctx.openEntry({type:'refund',refundOf:original.id}));
+  root.querySelector('[data-link-existing]')?.addEventListener('click',()=>{try{
+   const selected=candidates.find(t=>t.id===f.existingExpense?.value);if(!selected)throw Error('Choose the existing expense first.');
+   if(!window.confirm('Link this expense to '+occ.name+'? The original debit stays unchanged; no extra transaction is created.'))return;
+   const next=copy(s);core.linkExistingExpense(next,occ.id,selected.id);ctx.onChange(next);ctx.closeEntry();ctx.announce?.('Existing expense linked to bill.');
+  }catch(e){error(err,e.message);}});
+  root.querySelector('[data-unlink-bill]')?.addEventListener('click',()=>{if(!window.confirm('Unlink this bill and keep its actual expense? The scheduled bill becomes unpaid again.'))return;try{const next=copy(s);core.unlinkBillExpense(next,original.id);ctx.onChange(next);ctx.closeEntry();ctx.announce?.('Bill unlinked; expense kept.');}catch(e){error(err,e.message);}});
   root.querySelector('[data-delete]')?.addEventListener('click',()=>{if(!window.confirm(original.occurrenceId?'Delete this payment? Its bill will become unpaid again.':'Delete this transaction? Balances and reports will be recalculated.'))return;try{const next=copy(s);core.deleteTransaction(next,original.id);ctx.onChange(next);ctx.closeEntry();}catch(e){error(err,e.message);}});
   f.onsubmit=ev=>{ev.preventDefault();read();if(!f.reportValidity())return;try{
     if(!acct)throw Error('Choose an account.');
@@ -109,14 +119,24 @@ export function renderEntry(root,ctx,opts={}){
     if(needFX){const fx=String(model.fx).trim();if(!/^\d+(?:\.\d{1,8})?$/.test(fx)||Number(fx)<=0)throw Error('Enter a positive exchange rate, to eight decimal places.');entry.fx=fx;}else entry.fx=1;
     if(c!==native){entry.accountAmount=core.parseMoney(model.accountAmount,native);if(entry.accountAmount<=0)throw Error('Enter the actual amount posted to the account.');}else entry.accountAmount=amount;
     if(['expense','refund'].includes(model.type)){if(!cats.some(a=>a.id===model.categoryId))throw Error('Choose a category.');entry.categoryId=model.categoryId;entry.subcategory=model.subcategory||'';}
-    if(model.type==='transfer'){if(!dest||dest.id===acct.id)throw Error('Choose a different destination account.');entry.toAccountId=dest.id;entry.toAmount=cx?core.parseMoney(model.toAmount,dest.currency):amount;if(!(entry.toAmount>0))throw Error('Received amount must be positive.');entry.savingsContribution=!!(model.savingsContribution&&['savings','reserve'].includes(dest.kind));}
+    if(model.type==='transfer'){if(!dest||dest.id===acct.id)throw Error('Choose a different destination account.');entry.toAccountId=dest.id;entry.toAmount=cx?core.parseMoney(model.toAmount,dest.currency):amount;if(!(entry.toAmount>0))throw Error('Received amount must be positive.');entry.savingsContribution=!!(model.savingsContribution&&!['savings','reserve'].includes(acct.kind)&&['savings','reserve'].includes(dest.kind));}
     if(model.type==='adjustment')entry.direction=model.direction;
     if(model.refundOf){entry.refundOf=model.refundOf;const ref=s.transactions.find(t=>t.id===model.refundOf);if(ref&&entry.categoryId!==ref.categoryId)throw Error('Refund category must match the original expense.');}
     if(occurrenceId)entry.occurrenceId=occurrenceId;
-    const next=copy(s);
-    if(original)core.updateTransaction(next,original.id,entry);else if(occ)core.payOccurrence(next,occ.id,entry);else core.addTransaction(next,entry);
+    const next=copy(s);let savedMessage='';
+    if(original)core.updateTransaction(next,original.id,entry);
+    else if(occ){
+      if(f.existingExpense?.value)throw Error('Select Use existing expense to link without creating another debit.');
+      if(candidates.some(t=>t.likelyMatch)&&!window.confirm('A likely matching expense is already recorded. Create a separate new debit anyway? Choose Cancel, then Use existing expense if this is the same charge.'))return;
+      core.payOccurrence(next,occ.id,entry);
+    }else{
+      const tx=core.addTransaction(next,entry);
+      const matches=core.matchingBillOccurrences(next,tx,asof);
+      if(matches.length===1&&window.confirm('This expense matches '+matches[0].name+' due '+matches[0].dueDate+'. Link it to this bill? (No extra debit.)')){core.linkExistingExpense(next,matches[0].id,tx.id);savedMessage='Expense saved and linked to bill.';}
+      else if(matches.length) savedMessage='Expense recorded. Matching bill remains unverified; link it from Bills.';
+    }
     
-    ctx.onChange(next);ctx.closeEntry();ctx.announce?.(occ&&!original?'Payment recorded.':original?'Transaction updated.':'Transaction saved.');
+    ctx.onChange(next);ctx.closeEntry();ctx.announce?.(savedMessage||(occ&&!original?'Payment recorded.':original?'Transaction updated.':'Transaction saved.'));
   }catch(e){error(err,e?.message||'Could not save this transaction.');}};
  }
  draw();
@@ -162,9 +182,9 @@ export function renderAccounts(root,ctx,accountId){
   +'<fieldset class="pf-color-select"><legend>Color</legend>'+palette.map(([bg,fg,n])=>'<label style="--orb-bg:'+bg+';--orb-fg:'+fg+'" title="'+n+'"><input type="radio" name="color" value="'+fg+'" '+(fg===col?'checked':'')+'><span aria-label="'+n+'"></span></label>').join('')+'</fieldset></div>'
   +'<div class="pf-entry-error" hidden role="alert"></div><button type="submit" class="pf-primary">'+(a?'Save account':'Create account')+'</button>'
   +(a?'<div class="pf-entry-actions">'+((a.archived||a.active===false)?'<button class="pf-secondary" type="button" data-restore-account>Restore account</button>':'<button class="pf-secondary" type="button" data-archive-account>Archive account</button>')+(!lock?'<button type="button" class="pf-danger" data-delete-account>Delete empty account</button>':'')+'</div>':'')+'</form></section>';
-  root.querySelector('[data-entry-back]').onclick=()=>a?detail(a):list();
+  root.querySelector('[data-entry-back]').onclick=()=>{if(ctx.confirmDiscard?.()===false)return;a?detail(a):list()};
   const f=root.querySelector('form'),err=root.querySelector('.pf-entry-error');
-  f.currency.onchange=()=>{c=f.currency.value;f.opening.value='0';root.querySelector('[data-account-fx]').hidden=c!=='LBP';};
+  f.currency.onchange=()=>{if(f.opening.value!==moneyInput(a?.opening??0,c)&&!window.confirm('Changing currency resets the unsaved opening balance. Continue?')){f.currency.value=c;return}c=f.currency.value;f.opening.value='0';root.querySelector('[data-account-fx]').hidden=c!=='LBP';};
   f.kind.onchange=()=>{f.includeInSpendable.checked=!['savings','reserve'].includes(f.kind.value);};
   f.onsubmit=e=>{e.preventDefault();if(!f.reportValidity())return;try{
    const name=f.elements.namedItem('name').value.trim();if(!name)throw Error('Enter an account name.');if(s.accounts.some(x=>x.id!==a?.id&&x.name.toLowerCase()===name.toLowerCase()))throw Error('An account already has that name.');

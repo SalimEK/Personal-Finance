@@ -3,13 +3,19 @@ import {createStore,renderSettings} from './settings.js';
 import {renderView} from './views.js';
 import {renderEntry,renderAccounts} from './entry.js';
 import {renderLegal} from './legal.js';
-const VERSION='1.0.9';
+import {createDraftGuard,isFinanceStorageEvent} from './drafts.js';
+const VERSION='1.0.10';
 const app=document.querySelector('#app'), nav=document.querySelector('#nav'), toastEl=document.querySelector('#toast');
 let store;
 try{store=createStore({storage:localStorage,makeEmpty:createState,makeDemo:demoState,validate:validateState});}
 catch(error){app.textContent='Your saved record could not be opened. It has not been erased. Please reload or recover via your device backup.';throw error;}
 const routes=new Set(['home','activity','budget','more','accounts','settings','legal','bills','trends','categories','dashboard','reports','lists','entry']);
-let route={name:'home'},entryReturn={name:'home'},toastTimer,scrollToRestore=null;
+let route={name:'home'},entryReturn={name:'home'},toastTimer,scrollToRestore=null,lastRenderDate=today();
+const drafts=createDraftGuard();
+app.addEventListener?.('input',e=>drafts.mark(e.target),true);
+app.addEventListener?.('change',e=>drafts.mark(e.target),true);
+app.addEventListener?.('click',e=>drafts.setAction(e.target.closest?.('button')||e.target),true);
+app.addEventListener?.('submit',e=>drafts.setAction(e.target),true);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const glyphs={
  restaurant:'<rect x="2" y="6" width="20" height="12" rx="5"/><path d="M9 12h6"/>',
@@ -37,24 +43,28 @@ const colors=[['#bdd7f6','#3274b3'],['#e6dcf9','#7950ae'],['#f8e2d1','#b7723b'],
 const colorMap={blue:0,purple:1,peach:2,green:3,pink:4,gold:5,teal:6,lilac:7};
 const color=(v,i)=>colors.find(c=>c[1].toLowerCase()===String(v).toLowerCase())||colors[colorMap[v]??i%colors.length];
 const style=(bg,fg)=>'--fill:'+bg+';--pigment:'+fg;
-const fmt=(v,c='USD',priv=false)=>priv?'••••':formatMoney(Number.isSafeInteger(v)?v:0,c);
+const fmt=(v,c='USD',priv=false)=>priv?'••••':v===null?'—':formatMoney(Number.isSafeInteger(v)?v:0,c);
 const dateParts=d=>{const [y,m,n]=String(d).split('-').map(Number);return new Date(y,m-1,n,12)};
 const dateString=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const datePlus=(d,k)=>{const x=dateParts(d);x.setDate(x.getDate()+k);return dateString(x)};
 const dateShort=(d,order='month')=>dateParts(d).toLocaleDateString('en-GB',{month:'short',day:'numeric'}).replace(/^([0-9]+) ([A-Za-z]+)$/,order==='month'?'$2 $1':'$1 $2');
 function announce(message){clearTimeout(toastTimer);toastEl.textContent=message;toastEl.hidden=false;toastTimer=setTimeout(()=>toastEl.hidden=true,3500)}
-function save(nextState){store.save(nextState);render(true)}
+function beforeCommit(){if(lastRenderDate!==today()){try{if(store.getMode()!=='demo'&&drafts.dirty)drafts.conflict()}catch{}}return drafts.beforeCommit()}
+function discardInternal(){const stale=drafts.stale;if(!drafts.discard())return false;if(stale){render(true);return false}return true}
+function save(nextState){if(!beforeCommit())throw Error('Save cancelled. Your unsaved changes remain.');store.save(nextState);drafts.clear();render(true)}
 function dateFor(state){return state.demo&&state.settings?.demoDate?state.settings.demoDate:today()}
 function navigate(name,params={},replace=false){
  if(!routes.has(name))name='home';
  if(name==='entry'){openEntry(params);return;}
+ if(!drafts.discard())return;
  route={name,...params};if(replace)history.replaceState(route,'',location.pathname+location.search+'#'+name);else history.pushState(route,'',location.pathname+location.search+'#'+name);render();window.scrollTo(0,0)
 }
 function openEntry(options={}){
+ if(!drafts.discard())return;
  if(route.name!=='entry')entryReturn={...route};route={name:'entry',options};history.pushState(route,'',location.pathname+location.search+'#entry');render();window.scrollTo(0,0)
 }
 function closeEntry(){navigate(entryReturn.name,entryReturn,true)}
-function stateContext(){const state=store.getState();return {state,date:dateFor(state),privacy:store.getPreferences().privacy==='private',reminderLeadDays:store.getPreferences().reminderLeadDays??3,onChange:save,navigate,openEntry,closeEntry,announce}}
+function stateContext(){const state=store.getState();return {state,date:dateFor(state),privacy:store.getPreferences().privacy==='private',reminderLeadDays:store.getPreferences().reminderLeadDays??3,onChange:save,navigate,openEntry,closeEntry,announce,confirmDiscard:discardInternal,clearDraft:()=>drafts.clear()}}
 function renderNav(){nav.hidden=route.name==='entry';nav.style.display=route.name==='entry'?'none':'';let n=route.name;if(['accounts','settings','legal','categories'].includes(n))n='home';if(['bills','trends','dashboard','reports','lists'].includes(n))n='more';nav.innerHTML=[['home','Home','home'],['activity','Activity','calendar'],['entry','Add','plus'],['budget','Budget','budget'],['more','More','more']].map(([key,label,ico])=>'<button type="button" data-route="'+key+'" class="'+(n===key?'active':'')+'" '+(n===key?'aria-current="page"':'')+'>'+(key==='entry'?'<span class="add-icon">'+icon(ico)+'</span>':icon(ico))+'<span>'+label+'</span></button>').join('');nav.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>b.dataset.route==='entry'?openEntry():navigate(b.dataset.route)))}
 function section(title,link,name,body){return '<section class="home-section"><div class="section-title"><h2>'+title+'</h2><button class="link-button" data-route="'+name+'">'+link+' →</button></div>'+body+'</section>'}
 function summary(label,value,bg,fg,prior){return '<div class="summary-pill rim" style="'+style(bg,fg)+'"><label>'+label+'</label><div class="summary-value">'+(prior?'<small>'+prior+'</small>':'')+'<strong>'+value+'</strong></div></div>'}
@@ -65,12 +75,12 @@ function renderHome(ctx){
  const income=d.income,priorExpenses=d.priorExpenses;
  let html='<header class="home-header"><div class="brand-lockup"><img class="brand-icon" src="./icon-180.png" width="40" height="40" alt="" aria-hidden="true"><div class="brand-text"><h1 class="brand-heading" aria-label="Stamilevo: Finance"><img class="brand-wordmark" src="./assets/stamilevo-finance-wordmark.svg" width="135" height="43" alt=""></h1><p class="subtitle">Your money, in balance.</p></div></div><button type="button" class="gear-button" data-route="settings" aria-label="Settings">'+(state.demo?'<span class="demo-text">DEMO</span>':'')+gear()+'</button></header>';
  html+='<button class="cycle-card" style="width:100%;text-align:left" data-route="budget"><span><strong>'+dateShort(cycle.start,'day')+' – '+dateShort(cycle.end,'day')+'</strong><span class="muted">Current pay cycle</span></span><span class="payday-chip">'+cycle.daysRemaining+' days to payday</span></button>';
- html+='<section class="overview"><div class="hero"><h2>AVAILABLE TO SPEND</h2><div><div class="large-amount">'+money(d.available)+'</div><div class="hero-caption">After bills &amp; savings</div></div><div class="hero-bottom"><div>'+(privacy?'••••':percent+'%')+' flexible budget<small>remaining</small></div><svg class="hero-ring" viewBox="0 0 48 48" aria-label="'+(privacy?'Budget progress hidden':percent+' percent remaining')+'"><circle cx="24" cy="24" r="19" fill="none" stroke="#d2e1f0" stroke-width="5"/><circle cx="24" cy="24" r="19" fill="none" stroke="#426590" stroke-width="5" pathLength="100" stroke-dasharray="'+percent+' 100"/></svg></div></div><div class="summary">'+summary('Income received',money(income),'#d9efe3','#35835b')+summary('Expenses paid',money(d.expenses),'#fae8ef','#bf5f85','Prior '+money(priorExpenses))+summary('Fixed bills left',money(d.remainingBills),'#fbf2d7','#ad8c3f')+'</div></section>';
+ html+='<section class="overview"><div class="hero"><h2>AVAILABLE TO SPEND</h2><div><div class="large-amount">'+money(d.available)+'</div><div class="hero-caption">'+(d.cashKnown?(d.possibleUnlinkedBills?'Includes unverified bills':'After bills &amp; savings'):'Set LBP valuation rate')+'</div></div><div class="hero-bottom"><div>'+(d.budgetConfigured?(privacy?'••••':percent+'%')+' flexible budget<small>remaining</small>':'Flexible budget<small>Not set</small>')+'</div><svg class="hero-ring" viewBox="0 0 48 48" aria-label="'+(!d.budgetConfigured?'Budget not set':privacy?'Budget progress hidden':percent+' percent remaining')+'"><circle cx="24" cy="24" r="19" fill="none" stroke="#d2e1f0" stroke-width="5"/><circle cx="24" cy="24" r="19" fill="none" stroke="#426590" stroke-width="5" pathLength="100" stroke-dasharray="'+percent+' 100"/></svg></div></div><div class="summary">'+summary('Income received',money(income),'#d9efe3','#35835b')+summary('Expenses paid',money(d.expenses),'#fae8ef','#bf5f85',d.priorKnown?'Prior '+money(priorExpenses):'No prior records')+summary('Fixed bills left',money(d.remainingBills),'#fbf2d7','#ad8c3f')+'</div></section>';
  const accounts=d.accounts.filter(a=>!a.archived&&a.active!==false).slice(0,8);
  const accountHtml=accounts.map((a,i)=>{const [bg,fg]=color(a.color,i);return '<button class="account-coin rim" style="'+style(bg,fg)+'" data-account="'+esc(a.id)+'" title="'+esc(a.name)+'">'+icon(a.icon||['bank','card','wallet','wallet','diamond','bank','diamond','wallet'][i])+'<span class="coin-name">'+esc(a.name)+'</span><strong class="coin-balance">'+money(a.balance,a.currency)+'</strong></button>'}).join('');
  html+=section('Accounts','All accounts','accounts',accountHtml?'<div class="account-grid">'+accountHtml+'</div>':'<div class="empty-card">No accounts yet. <button class="link-button" data-route="accounts">Add an account →</button></div>');
  const categories=d.categories.filter(c=>!c.archived&&c.active!==false).slice(0,6);
- const categoryHtml=categories.map((c,i)=>{const [bg,fg]=color(c.color,i);const progress=!privacy&&c.limit>0?Math.min(100,Math.max(0,c.spent/c.limit*100)):0;return '<button type="button" class="category-item" data-category="'+esc(c.id)+'" style="'+style(bg,fg)+';--progress:'+progress+'%"><span class="category-line"><span class="category-ring">'+icon(c.icon||['food','card','fuel','home','diamond','wallet'][i])+'</span><span class="category-name">'+esc(c.name)+'</span></span><strong class="category-money">'+money(c.spent)+' / '+(c.limit?money(c.limit):'—')+'</strong><span class="category-prior">Prior '+money(c.prior)+' · same day</span></button>'}).join('');
+ const categoryHtml=categories.map((c,i)=>{const [bg,fg]=color(c.color,i);const progress=!privacy&&c.limit>0?Math.min(100,Math.max(0,c.spent/c.limit*100)):0;return '<button type="button" class="category-item" data-category="'+esc(c.id)+'" style="'+style(bg,fg)+';--progress:'+progress+'%"><span class="category-line"><span class="category-ring">'+icon(c.icon||['food','card','fuel','home','diamond','wallet'][i])+'</span><span class="category-name">'+esc(c.name)+'</span></span><strong class="category-money">'+money(c.spent)+' / '+(c.limitConfigured?money(c.limit):'—')+'</strong><span class="category-prior">'+(c.priorKnown?'Prior '+money(c.prior)+' · same day':'No prior records')+'</span></button>'}).join('');
  html+=section('Spending categories','All categories','categories','<div class="white-block category-grid">'+categoryHtml+'</div>');
  const sorted=[...d.bills].sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,4);
  const billHtml=sorted.map((b,i)=>{const [bg,fg]=b.status==='paid'?['#d9eddd','#387f56']:b.status==='overdue'||b.status==='failed'?['#f7dfe8','#b35a80']:b.mode==='auto'?['#c3daf8','#3977b4']:i%2===1&&i!==3?['#f8efc7','#9d7c2a']:['#f7dfe8','#b35a80'];const label=b.status==='paid'?'Paid':b.status==='skipped'?'Skipped':b.status==='failed'?'Failed · review':b.status==='overdue'?'Overdue · pay':b.status==='pending'?'Verify charge':b.mode==='auto'?'Auto scheduled':'Mark paid';return '<button type="button" class="bill-ticket" style="'+style(bg,fg)+'" data-occurrence="'+esc(b.id)+'" data-txn="'+esc(b.transactionId||'')+'" data-status="'+esc(b.status)+'">'+svgTicket(bg,fg)+'<span class="bill-name">'+esc(b.name)+'</span><strong class="bill-value">'+money(b.amount,b.currency)+'</strong><span class="bill-date">'+dateShort(b.dueDate)+'</span><span class="bill-status">'+label+'</span></button>'}).join('');
@@ -85,10 +95,10 @@ function renderMore(ctx){
  app.innerHTML='<header class="page-heading"><button class="back" data-route="home" aria-label="Back">‹</button><h1>More</h1></header><section class="card more-menu">'+entries.map(([n,desc,r,ico])=>'<button class="list-row more-row" data-route="'+r+'"><span class="more-icon">'+icon(ico)+'</span><span><strong>'+n+'</strong><small class="muted">'+desc+'</small></span><span class="more-chevron">›</span></button>').join('')+'</section>';app.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.route)))
 }
 function render(preserve=false){
- const top=window.scrollY;
+ const top=window.scrollY;lastRenderDate=today();
  document.body.dataset.page=route.name;
  try{
-  app.className='';if(route.name==='legal'){renderLegal(app,{store,onBack:()=>navigate('settings')});renderNav();return}if(route.name==='settings'||route.name==='lists'){renderSettings(app,{store,version:VERSION,onChange:()=>{},onNavigate:navigate,listsOnly:route.name==='lists'});renderNav();if(preserve)requestAnimationFrame(()=>window.scrollTo(0,top));return}const ctx=stateContext();if(route.name==='home')renderHome(ctx);
+  app.className='';if(route.name==='legal'){renderLegal(app,{store,onBack:()=>navigate('settings'),beforeCommit,onCommitted:()=>drafts.clear()});renderNav();return}if(route.name==='settings'||route.name==='lists'){renderSettings(app,{store,version:VERSION,onChange:()=>{},onNavigate:navigate,listsOnly:route.name==='lists',beforeCommit,onCommitted:()=>drafts.clear(),confirmDiscard:discardInternal});renderNav();if(preserve)requestAnimationFrame(()=>window.scrollTo(0,top));return}const ctx=stateContext();if(route.name==='home')renderHome(ctx);
   else if(route.name==='more')renderMore(ctx);
   
   else if(route.name==='accounts')renderAccounts(app,ctx,route.accountId);
@@ -97,8 +107,21 @@ function render(preserve=false){
   renderNav();if(preserve)requestAnimationFrame(()=>window.scrollTo(0,top))
  }catch(error){console.error(error);app.innerHTML='<div class="empty-card"><h2>Could not open this screen</h2><p>'+esc(error.message||error)+'</p><div class="actions"><button class="primary" id="error-home">Return home</button><button class="secondary" id="error-settings">Settings &amp; recovery</button></div></div>';app.querySelector('#error-home').onclick=()=>navigate('home',{},true);app.querySelector('#error-settings').onclick=()=>navigate('settings',{},true);renderNav()}
 }
-window.addEventListener('popstate',event=>{route=event.state&&routes.has(event.state.name)?event.state:{name:'home'};render();window.scrollTo(0,0)});
-window.addEventListener('storage',event=>{if(route.name!=='entry'&&event.key)render(true)});
+window.addEventListener('popstate',event=>{
+ if(!drafts.discard()){history.pushState(route,'',location.pathname+location.search+'#'+route.name);return}
+ route=event.state&&routes.has(event.state.name)?event.state:{name:'home'};render();window.scrollTo(0,0)
+});
+window.addEventListener('storage',event=>{
+ if(!isFinanceStorageEvent(event))return;
+ if(drafts.dirty){drafts.conflict();announce('Finance changed in another window. Your draft is preserved; reopen before saving.');return}
+ render(true)
+});
+function checkRollover(){if(lastRenderDate===today())return;try{if(store.getMode()==='demo'){lastRenderDate=today();return}}catch{return}if(drafts.dirty){if(!drafts.stale){drafts.conflict();announce('A new day has started. Your draft is preserved; reopen before saving.')}return}render(true)}
+window.addEventListener('focus',checkRollover);
+document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)checkRollover()});
+window.setInterval?.(checkRollover,30000);
+window.addEventListener('beforeunload',event=>{if(drafts.dirty){event.preventDefault();event.returnValue=''}});
+
 history.replaceState(route,'',location.pathname+location.search+'#home');render();
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{window.financeServiceWorker=reg;}).catch(error=>console.warn('Offline shell unavailable',error));

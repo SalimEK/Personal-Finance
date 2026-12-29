@@ -64,7 +64,7 @@ export function openLegalPDF(opener){
  dialog.addEventListener('close',()=>{alive=false;dialog.remove();window.scrollTo(0,y);opener.focus({preventScroll:true})},{once:true});
  dialog.append(top,tools,status,scroll);document.body.append(dialog);draw();dialog.showModal();close.focus();
 }
-export function renderLegal(root,{store,onBack=()=>{}}){
+export function renderLegal(root,{store,onBack=()=>{},beforeCommit=()=>true,onCommitted=()=>{}}){
  const host=el('div','pf-settings pf-legal');root.replaceChildren(host);
  const heading=el('header','pf-settings-heading');heading.append(button('‹ Back',onBack),el('h1',null,'License & Legal'));host.append(heading);
  const hero=el('section','pf-setting-card pf-legal-hero');hero.append(el('h2',null,'Stamilevo: Finance'),para('Legal protection package · Terms version '+LEGAL_VERSION),para('Copyright © 2026 Salim El Khoury · All rights reserved.'));
@@ -74,8 +74,8 @@ export function renderLegal(root,{store,onBack=()=>{}}){
  host.append(docs);
  const ack=el('section','pf-setting-card'),status=para('','pf-setting-state'),notice=para('','pf-setting-notice');
  notice.setAttribute('role','status');notice.hidden=true;ack.append(el('h2',null,'License acknowledgement'),status);
- let receipt=null,receiptError=null,history=[];
- try{const prefs=store.getPreferences();receipt=prefs.licenseAccepted;history=Array.isArray(prefs.licenseAcceptanceHistory)?prefs.licenseAcceptanceHistory.filter(r=>legalReceiptStatus(r)!=='missing').map(receiptCopy):[]}catch(error){receiptError=error}
+ let receipt=null,receiptError=null,history=[],importedHistory=[];
+ try{const prefs=store.getPreferences();receipt=prefs.licenseAccepted;history=Array.isArray(prefs.licenseAcceptanceHistory)?prefs.licenseAcceptanceHistory.filter(r=>legalReceiptStatus(r)!=='missing').map(receiptCopy):[];importedHistory=Array.isArray(prefs.importedLegalReceipts)?prefs.importedLegalReceipts.filter(r=>legalReceiptStatus(r)!=='missing').map(receiptCopy):[]}catch(error){receiptError=error}
  const updateStatus=()=>{
   const state=legalReceiptStatus(receipt);
   status.textContent=state==='current'?'Current legal package acknowledged on '+new Date(receipt.date).toLocaleDateString()+'.':state==='legacy'?'Version 1.0 terms previously acknowledged on '+new Date(receipt.date).toLocaleDateString()+'. The new document package reorganizes those terms; your earlier acknowledgement remains valid.':state==='previous'?'An earlier package acknowledgement is retained. Review the current documents and acknowledge them if you wish.':'Terms have not yet been acknowledged.';
@@ -85,12 +85,13 @@ export function renderLegal(root,{store,onBack=()=>{}}){
  const check=el('input');check.type='checkbox';const label=el('label','pf-legal-check');label.append(check,el('span',null,'I have read and acknowledge the version 1.0 terms.'));
  const accept=button('Acknowledge terms v1.0',()=>{
   if(!check.checked||receiptError)return;
-  try{const value=makeLegalReceipt();const nextHistory=legalReceiptStatus(receipt)!=='missing'?[...history,receiptCopy(receipt)]:history;store.setPreferences({licenseAccepted:value,licenseAcceptanceHistory:nextHistory});history=nextHistory;receipt=value;updateStatus();check.checked=false;accept.disabled=true;exportButton.disabled=false;notice.hidden=false;notice.textContent='License acknowledgement recorded on this device.'}
+  try{if(!beforeCommit())return;const value=makeLegalReceipt();const nextHistory=legalReceiptStatus(receipt)!=='missing'?[...history,receiptCopy(receipt)]:history;store.setPreferences({licenseAccepted:value,licenseAcceptanceHistory:nextHistory});history=nextHistory;receipt=value;onCommitted();updateStatus();check.checked=false;accept.disabled=true;exportButton.disabled=false;notice.hidden=false;notice.textContent='License acknowledgement recorded on this device.'}
   catch(error){notice.hidden=false;notice.textContent=error.message||'Could not save acknowledgement.'}
  },'primary');
  accept.disabled=true;check.disabled=Boolean(receiptError);check.addEventListener('change',()=>{accept.disabled=!check.checked||Boolean(receiptError)});
  const exportButton=button('Export acknowledgement receipt',()=>{try{downloadBlob('Stamilevo-Finance-License-Receipt.json',new Blob([JSON.stringify(receiptExport(receipt,history),null,2)],{type:'application/json'}))}catch(error){notice.hidden=false;notice.textContent=error.message}});
  exportButton.disabled=updateStatus()==='missing'||Boolean(receiptError);
+ if(importedHistory.length)ack.append(para(importedHistory.length+' receipt(s) imported from backups, for reference only. Review and acknowledge the terms here if needed.'));
  ack.append(label,accept,exportButton,notice,para('Acknowledgements are stored only on this device. No financial records are included in the receipt.'),para('Document-set SHA-256: '+LEGAL_BUNDLE.fingerprint));
  host.append(ack,para('Stamilevo: Finance · Local records · No default password','pf-setting-footer'));return host;
 }

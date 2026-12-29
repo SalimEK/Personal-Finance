@@ -140,3 +140,74 @@ test('merchant reports unify casing and preserve original written labels and bra
  assert.deepEqual(s.payees,['Demo Mart','Demo Mart West']);assert.deepEqual(s.transactions.map(t=>t.payee),['Demo Mart','demo mart','Demo Mart West']);
  const restored=structuredClone(s);C.validateState(restored);assert.equal(C.spendingReport(restored,{payee:'demo mart'}).expenses,2500);
 });
+test('zero LBP balance needs no rate; unknown nonzero spendable FX never yields definite available',()=>{
+ const s=setup();delete s.accounts[1].fx;tx(s,{type:'income',amount:100000});
+ tx(s,{type:'transfer',amount:100000,toAccountId:'saving',savingsContribution:false});
+ let d=C.derive(s);assert.equal(d.available,0);assert.equal(d.cashKnown,true);
+ s.accounts[1].opening=89500;d=C.derive(s);
+ assert.equal(d.available,null);assert.equal(d.cashKnown,false);assert.equal(d.cashAfterReservations,null);assert.deepEqual(d.unknownFXAccounts,['lb']);assert.equal(C.validateState(s),true);
+ s.accounts[1].opening=-89500;assert.equal(C.derive(s).available,null);
+ s.accounts[1].fx='89500';assert.equal(C.derive(s).available,0);
+ delete s.accounts[1].fx;s.accounts[1].active=false;assert.equal(C.derive(s).cashKnown,true);assert.equal(C.derive(s).available,0);
+});
+test('savings internal moves do not count twice, withdrawals offset contributions',()=>{
+ const s=setup();s.settings.savingsTarget=60000;
+ s.accounts.push({id:'reserve',name:'Reserve',currency:'USD',opening:0,kind:'reserve'});
+ tx(s,{type:'income',amount:200000});
+ tx(s,{type:'transfer',amount:60000,toAccountId:'saving',savingsContribution:true});
+ let d=C.derive(s);assert.equal(d.savingsContributed,60000);assert.equal(d.available,140000);
+ // Accept legacy records containing an erroneously checked internal transfer without counting it.
+ tx(s,{type:'transfer',amount:60000,accountId:'saving',toAccountId:'reserve',savingsContribution:true});
+ d=C.derive(s);assert.equal(d.savingsContributed,60000);assert.equal(d.available,140000);
+ tx(s,{type:'transfer',amount:20000,accountId:'reserve',toAccountId:'cash'});
+ d=C.derive(s);assert.equal(d.savingsContributed,40000);assert.equal(d.savingsRemaining,20000);assert.equal(d.available,140000);
+ assert.equal(C.validateState(s),true);
+});
+test('ambiguous comma money cannot silently become inflated amount',()=>{
+ for(const value of ['1,25','1,2,3','12,34.56','1.234,50','1234,000','1,234,5'])assert.throws(()=>C.parseMoney(value,'USD'),/decimal point/);
+ assert.equal(C.parseMoney('1,234.50','USD'),123450);assert.equal(C.parseMoney('12.50','USD'),1250);assert.equal(C.parseMoney('1,234','LBP'),1234);
+ assert.throws(()=>C.parseMoney('1.50','LBP'),/decimal places/);
+});
+test('refunds on manually fixed expenses never distort the flexible budget',()=>{
+ const s=setup();
+ const expense=tx(s,{type:'expense',amount:10000,fixed:true});
+ tx(s,{type:'refund',amount:4000,refundOf:expense.id});
+ const d=C.derive(s);assert.equal(d.expenses,6000);assert.equal(d.flexibleSpent,0);assert.equal(d.categories.find(c=>c.id==='groceries').spent,0);
+});
+test('unset budget and absent history remain distinct from explicit zero allocations',()=>{
+ const s=setup();let d=C.derive(s);assert.equal(d.budgetConfigured,false);assert.equal(d.priorKnown,false);assert.equal(d.categories[0].limitConfigured,false);
+ s.budgets.groceries=0;d=C.derive(s);assert.equal(d.budgetConfigured,true);assert.equal(d.categories.find(c=>c.id==='groceries').limitConfigured,true);
+ tx(s,{type:'income',date:'2026-11-27',amount:10000});d=C.derive(s);assert.equal(d.priorKnown,true);assert.equal(d.priorExpenses,0);
+});
+
+test('reconcile already posted automatic bill without duplicate debit or reservation',()=>{
+ const s=setup();tx(s,{type:'income',amount:100000});bill(s,{name:'Netflix',amount:1299,mode:'auto',payee:'Netflix'});
+ const e=tx(s,{amount:1299,payee:'Netflix',categoryId:'home'});
+ const id='rent@2026-12-28';
+ assert.equal(C.derive(s).available,97402);assert.equal(C.derive(s).possibleUnlinkedBills,1);
+ assert.equal(C.existingBillExpenses(s,id)[0].id,e.id);assert.equal(C.existingBillExpenses(s,id)[0].likelyMatch,true);
+ assert.deepEqual(C.matchingBillOccurrences(s,e).map(o=>o.id),[id]);
+ C.linkExistingExpense(s,id,e.id);
+ assert.equal(s.transactions.length,2);assert.equal(C.derive(s).available,98701);assert.equal(C.derive(s).expenses,1299);assert.equal(C.derive(s).remainingBills,0);assert.equal(C.derive(s).flexibleSpent,0);
+ assert.equal(C.accountBalances(s)[0].balance,98701);assert.equal(C.derive(s).possibleUnlinkedBills,0);
+ assert.throws(()=>C.linkExistingExpense(s,id,e.id));assert.equal(C.existingBillExpenses(s,id).length,0);
+ assert.equal(C.validateState(s),true);
+ C.updateTransaction(s,e.id,{amount:1399});assert.equal(C.derive(s).available,98601);assert.equal(C.derive(s).remainingBills,0);
+ C.unlinkBillExpense(s,e.id);assert.equal(C.derive(s).expenses,1399);assert.equal(C.derive(s).remainingBills,1299);
+ C.linkExistingExpense(s,id,e.id);C.deleteTransaction(s,e.id);assert.equal(C.derive(s).expenses,0);assert.equal(C.derive(s).remainingBills,1299);assert.equal(C.validateState(s),true);
+});
+test('manual bill reconciliation accepts explicit changed amount and rejects non-expenses, duplicates and skipped',()=>{
+ const s=setup();const income=tx(s,{type:'income',amount:100000});bill(s);
+ const e=tx(s,{amount:19900,payee:'Landlord',categoryId:'home'});
+ const id='rent@2026-12-28';
+ C.upsertBill(s,{...s.bills[0],id:'rent2',name:'Other bill'});
+ assert.throws(()=>C.linkExistingExpense(s,id,income.id));assert.equal(C.matchingBillOccurrences(s,e).length,0);
+ C.setOccurrenceStatus(s,id,'skipped');assert.throws(()=>C.linkExistingExpense(s,id,e.id));C.setOccurrenceStatus(s,id,null);
+ assert.equal(C.existingBillExpenses(s,id)[0].likelyMatch,false);
+ const original=structuredClone(e);C.linkExistingExpense(s,id,e.id);
+ assert.equal(e.amount,original.amount);assert.equal(e.payee,original.payee);assert.equal(e.accountAmount,original.accountAmount);
+ assert.throws(()=>C.linkExistingExpense(s,'rent2@2026-12-28',e.id));
+ tx(s,{type:'refund',amount:100,categoryId:'home',refundOf:e.id});
+ assert.equal(C.derive(s).flexibleSpent,0);
+ C.unlinkBillExpense(s,e.id);assert.equal(C.derive(s).flexibleSpent,19800);assert.equal(C.validateState(s),true);
+});

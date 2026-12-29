@@ -54,3 +54,21 @@ test('dashboard charts reflect posted income and expenses, and hide monetary val
 test('reports support a dedicated date-range editor and show actual posted total, not the budget',()=>{
  const html=render('reports',demoState());assert.match(html,/name="start"/);assert.match(html,/name="end"/);assert.match(html,/\$974/);assert.match(html,/Matching transactions/);assert.doesNotMatch(html,/Monthly plan/);
 });
+test('relative Reports preset rolls forward across new day and payday cycle',()=>{
+ const state=createState(),root=screen(),ctx={state,date:'2026-12-28',privacy:false,onChange(){},navigate(){},openEntry(){}};
+ renderView('reports',root,ctx);assert.match(root.innerHTML,/name="start" required value="2026-12-27"/);
+ ctx.date='2027-01-28';renderView('reports',root,ctx);
+ assert.match(root.innerHTML,/name="start" required value="2027-01-27"/);assert.match(root.innerHTML,/name="end" required value="2027-01-28"/);
+});
+test('Activity following today moves to new month, but explicitly selected historical day is retained',()=>{
+ const state=createState(),root=screen(),ctx={state,date:'2026-12-31',privacy:false,onChange(){},navigate(){},openEntry(){},selectedDate:'2026-12-31'};
+ renderView('activity',root,ctx);delete ctx.selectedDate;ctx.date='2027-01-01';renderView('activity',root,ctx);
+ assert.match(root.innerHTML,/data-day="2027-01-01" type="button"[^>]*aria-pressed="true"/);
+ ctx.selectedDate='2026-12-15';renderView('activity',root,ctx);delete ctx.selectedDate;ctx.date='2027-01-02';renderView('activity',root,ctx);
+ assert.match(root.innerHTML,/data-day="2026-12-15" type="button"[^>]*aria-pressed="true"/);
+});
+test('unknown current cash valuation is explicit in budget and dashboard; unset limits distinct',()=>{
+ const state=createState();state.accounts=[{id:'lb',name:'LBP cash',currency:'LBP',opening:89500}];
+ const budget=render('budget',state);assert.match(budget,/class="v-value">—/);assert.match(budget,/Available spending is unknown/);assert.match(budget,/Not set/);assert.match(budget,/No prior records/);
+ const dashboard=render('dashboard',state);assert.match(dashboard,/Available to spend<\/p><strong>—/);assert.match(dashboard,/Available spending is unknown/);
+});

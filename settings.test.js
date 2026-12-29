@@ -75,3 +75,60 @@ test('renaming one payee updates matching casing variants only; removing suggest
  renamePayee(s,'Demo Mart','New Mart');assert.equal(C.spendingReport(s,{payee:'new mart'}).expenses,2500);assert.equal(C.spendingReport(s,{payee:'Demo Mart West'}).expenses,200);assert.equal(C.spendingReport(s,{payee:'Demo Mart'}).expenses,0);
  deletePayee(s,'NEW MART');assert.equal(C.spendingReport(s,{payee:'New Mart'}).expenses,2500);assert.ok(!s.payees.includes('New Mart'));
 });
+test('payee rename updates future occurrence payee without rewriting schedule title',()=>{
+ const s=fixture(),d=C.today();
+ C.upsertBill(s,{id:'vendor1',name:'Recurring Vendor',amount:5000,currency:'USD',accountId:'bank',categoryId:'groceries',start:d,day:Number(d.slice(8)),frequency:'monthly',mode:'manual'},d);
+ C.payOccurrence(s,C.occurrences(s,d,d,d)[0].id,{date:d});
+ renamePayee(s,'Recurring Vendor','Renamed Vendor');
+ assert.equal(s.transactions[0].payee,'Renamed Vendor');assert.equal(s.bills[0].name,'Recurring Vendor');
+ assert.equal(C.occurrences(s,C.shiftDate(d,1),C.shiftDate(d,40),d)[0].payee,'Renamed Vendor');
+ assert.equal(C.validateState(s),true);
+});
+test('extended backups restore local display/reminder prefs but never create a legal acceptance',async()=>{
+ const {makeLegalReceipt}=await import('./legal.js');const receipt=makeLegalReceipt('2026-12-28T12:00:00Z');
+ const source=createStore({storage:memory(),makeEmpty:fixture});source.setPreferences({privacy:'private',reminderLeadDays:17,licenseAccepted:receipt});
+ const exported=JSON.parse(source.backup());assert.deepEqual(exported.preferences.licenseAccepted,receipt);
+ const target=createStore({storage:memory()});target.getState();target.restoreBackup(JSON.stringify(exported));
+ assert.equal(target.getPreferences().privacy,'private');assert.equal(target.getPreferences().reminderLeadDays,17);
+ assert.equal(target.getPreferences().licenseAccepted,null);assert.deepEqual(target.getPreferences().importedLegalReceipts,[receipt]);assert.equal(target.getState().accounts.length,2);
+ target.setPreferences({licenseAccepted:receipt});
+ exported.preferences.licenseAccepted={...receipt,application:'Not Finance',fingerprint:'bad'};
+ target.restoreBackup(JSON.stringify(exported));assert.deepEqual(target.getPreferences().licenseAccepted,receipt);assert.deepEqual(target.getPreferences().importedLegalReceipts,[receipt]);
+ const legacy=JSON.parse(source.backup());delete legacy.preferences;
+ target.setPreferences({reminderLeadDays:8});target.restoreBackup(JSON.stringify(legacy));assert.equal(target.getPreferences().reminderLeadDays,8);
+});
+test('damaged preferences recover privately without changing either ledger, then legacy restore works',()=>{
+ const storage=memory(),store=createStore({storage,makeEmpty:fixture});const backup=store.backup();store.enterDemo();store.getState();
+ const real=storage.getItem(store.storageKey('real')),demo=storage.getItem(store.storageKey('demo'));
+ storage.setItem('personal-finance.v1.preferences','broken');
+ assert.throws(()=>store.getState(),/Preferences could not be read/);
+ store.recoverPreferences();
+ assert.equal(storage.getItem('personal-finance.v1.before-preferences-recovery'),'broken');
+ assert.equal(storage.getItem(store.storageKey('real')),real);assert.equal(storage.getItem(store.storageKey('demo')),demo);
+ assert.equal(store.getMode(),'real');assert.equal(store.getPreferences().privacy,'private');
+ store.restoreBackup(backup);assert.equal(store.getState().accounts.length,2);
+ assert.throws(()=>store.recoverPreferences(),/not needed/);
+});
+test('restore rolls back changed preferences if ledger write fails and retains both recovery snapshots',()=>{
+ const source=createStore({storage:memory(),makeEmpty:fixture});source.setPreferences({privacy:'private',reminderLeadDays:9});const backup=source.backup();
+ const storage=memory(),store=createStore({storage});store.getState();store.setPreferences({reminderLeadDays:5});
+ const key=store.storageKey('real'),prefKey='personal-finance.v1.preferences',old=storage.getItem(key),oldPrefs=storage.getItem(prefKey),write=storage.setItem.bind(storage);
+ storage.setItem=(k,v)=>{if(k===key)throw Error('Ledger quota exhausted');write(k,v)};
+ assert.throws(()=>store.restoreBackup(backup),/quota/);
+ assert.equal(storage.getItem(key),old);assert.equal(storage.getItem(prefKey),oldPrefs);
+ assert.equal(storage.getItem('personal-finance.v1.before-restore.real'),old);assert.equal(storage.getItem('personal-finance.v1.before-restore.preferences'),oldPrefs);
+});
+test('actual Settings recovery screen exposes a guarded preferences-only recovery button',async()=>{
+ const {renderSettings}=await import('./settings.js');
+ const storage=memory(),store=createStore({storage,makeEmpty:fixture});store.getState();
+ const real=storage.getItem(store.storageKey('real'));storage.setItem('personal-finance.v1.preferences','broken');
+ class El{constructor(tag){this.tagName=tag;this.children=[];this.listeners={};this.textContent='';this.hidden=false;this.classList={toggle(){}};this.isConnected=false}append(...xs){this.children.push(...xs)}replaceChildren(...xs){this.children=xs}setAttribute(){}addEventListener(k,fn){this.listeners[k]=fn}querySelectorAll(){return []}querySelector(){return null}find(fn){if(fn(this))return this;for(const n of this.children){const found=n.find?.(fn);if(found)return found}}}
+ const root=new El('root');let ok=false,committed=0;
+ globalThis.document={createElement:tag=>new El(tag)};globalThis.window={confirm:()=>ok,scrollY:0,scrollTo(){}};globalThis.requestAnimationFrame=fn=>fn();
+ try{
+  const host=renderSettings(root,{store,onCommitted:()=>committed++});
+  const btn=host.find(x=>x.textContent==='Recover preferences only');assert.ok(btn);
+  btn.listeners.click();assert.equal(storage.getItem('personal-finance.v1.preferences'),'broken');
+  ok=true;btn.listeners.click();assert.equal(committed,1);assert.equal(store.getPreferences().privacy,'private');assert.equal(storage.getItem(store.storageKey('real')),real);
+ }finally{for(const k of ['document','window','requestAnimationFrame'])delete globalThis[k]}
+});

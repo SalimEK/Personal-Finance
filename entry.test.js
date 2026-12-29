@@ -27,7 +27,7 @@ class Root {
  this.form=form;
  }
  this.err=new Node();this.err.hidden=true;
- const dnames=['entry-back','refund','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','archive-account','restore-account','delete-account','account-fx'];
+ const dnames=['entry-back','link-existing','unlink-bill','refund','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','archive-account','restore-account','delete-account','account-fx'];
  for(const name of dnames){if(html.includes('data-'+name))this.buttons['[data-'+name+']']=new Node();}
  for(const m of html.matchAll(/data-(kind|recent|account|tx)="([^"]+)"/g)){const n=new Node();n.dataset[m[1]]=unesc(m[2]);(this.buttons['[data-'+m[1]+']']??=[]).push(n);}
  }
@@ -44,3 +44,67 @@ test('bill payment posts once and removes reservation',()=>{const h=harness(demo
 test('actual foreign currency and native debit are independently preserved',()=>{const h=harness(demoState());renderEntry(h.root,h.ctx,{type:'expense'});h.root.set('currency','LBP');h.root.controls.currency.onchange();h.root.set('amount','895000');h.root.set('accountAmount','11');h.root.set('fx','89500');h.root.set('payee','Demo vendor');h.root.set('categoryId','groceries');h.root.submit();const t=h.state.transactions.at(-1);assert.equal(t.amount,895000);assert.equal(t.currency,'LBP');assert.equal(t.usdMinor,1000);assert.equal(t.accountAmount,1100);assert.equal(t.fx,'89500');});
 test('linked refund reduces expense and preserves original association',()=>{const h=harness(demoState());renderEntry(h.root,h.ctx,{type:'refund',refundOf:'current-0'});h.root.set('amount','5');h.root.submit();const t=h.state.transactions.at(-1);assert.equal(t.refundOf,'current-0');assert.equal(derive(h.state).expenses,96900);});
 test('empty accounts can be created with no initial income',()=>{const h=harness(createState());renderAccounts(h.root,h.ctx);h.root.querySelector('[data-new-account]').click();h.root.set('name','My wallet');h.root.set('opening','100');h.root.submit();assert.equal(h.state.accounts.length,1);assert.equal(h.state.accounts[0].opening,10000);assert.equal(derive(h.state,h.ctx.date).income,0);});
+test('internal savings transfer removes savings contribution checkbox even for legacy records',()=>{
+ const h=harness(demoState());renderEntry(h.root,h.ctx,{type:'transfer',accountId:'savings'});
+ h.root.set('toAccountId','reserve');h.root.controls.toAccountId.onchange();
+ assert.equal(h.root.controls.savingsContribution,undefined);h.root.set('amount','100');h.root.submit();
+ assert.equal(h.state.transactions.at(-1).savingsContribution,false);
+});
+test('removed payee no longer appears in autocomplete or recent shortcuts but stays in history',async()=>{
+ const {deletePayee}=await import('./settings.js');const h=harness(demoState());const label='Demo supermarket';
+ deletePayee(h.state,label);renderEntry(h.root,h.ctx,{type:'expense'});
+ assert.doesNotMatch(h.root.innerHTML,/option value="Demo supermarket"|data-recent="Demo supermarket"/);
+ assert.ok(h.state.transactions.some(t=>t.payee===label));
+});
+test('new, edit and delete expense callbacks reconcile the ledger',()=>{
+ const h=harness(demoState()),before=derive(h.state).expenses;
+ renderEntry(h.root,h.ctx,{type:'expense',accountId:'bank'});h.root.set('amount','11.25');h.root.set('payee','Audit vendor');h.root.set('categoryId','groceries');h.root.submit();
+ const id=h.state.transactions.at(-1).id;assert.equal(derive(h.state).expenses,before+1125);
+ renderEntry(h.root,h.ctx,{transactionId:id});h.root.set('amount','12.75');h.root.submit();assert.equal(derive(h.state).expenses,before+1275);
+ globalThis.window={confirm:()=>true};
+ try{renderEntry(h.root,h.ctx,{transactionId:id});h.root.querySelector('[data-delete]').click();assert.equal(derive(h.state).expenses,before);assert.ok(!h.state.transactions.some(t=>t.id===id))}finally{delete globalThis.window}
+});
+
+test('verify existing expense via visible selection does not post twice; unlink keeps debit',async()=>{
+ const C=await import('./core.js');const s=demoState();
+ const e=C.addTransaction(s,{type:'expense',accountId:'bank',currency:'USD',amount:4500,date:'2026-12-28',categoryId:'bills',payee:'Internet'});
+ const h=harness(s),before=C.derive(s),n=s.transactions.length;
+ globalThis.window={confirm:()=>true};
+ try{
+  renderEntry(h.root,h.ctx,{occurrenceId:'internet@2027-01-02'});
+  assert.match(h.root.innerHTML,/Use existing expense/);h.root.set('existingExpense',e.id);h.root.querySelector('[data-link-existing]').click();
+  assert.equal(h.state.transactions.length,n);assert.equal(C.derive(h.state).expenses,before.expenses);
+  assert.equal(C.derive(h.state).remainingBills,before.remainingBills-4500);
+  assert.equal(h.state.transactions.find(t=>t.id===e.id).occurrenceId,'internet@2027-01-02');
+  renderEntry(h.root,h.ctx,{transactionId:e.id});h.root.querySelector('[data-unlink-bill]').click();
+  assert.equal(h.state.transactions.length,n);assert.equal(C.derive(h.state).remainingBills,before.remainingBills);
+ }finally{delete globalThis.window}
+});
+test('declined add-to-bill offer leaves it pending and warns on new posting',async()=>{
+ const C=await import('./core.js');const s=demoState();const h=harness(s);const n=s.transactions.length;
+ globalThis.window={confirm:()=>false};
+ try{
+  renderEntry(h.root,h.ctx,{type:'expense',accountId:'bank'});h.root.set('amount','45');h.root.set('payee','Internet');h.root.set('categoryId','bills');h.root.submit();
+  assert.equal(h.state.transactions.length,n+1);
+  // Use a due-date/account match with the actual bill details from the fixture.
+  const o=C.occurrences(h.state,'2026-12-28','2027-01-05').find(o=>o.id==='internet@2027-01-02');
+  const e=h.state.transactions.at(-1);C.updateTransaction(h.state,e.id,{payee:o.payee, accountId:o.accountId,categoryId:o.categoryId,subcategory:o.subcategory||''});
+  renderEntry(h.root,h.ctx,{occurrenceId:o.id});assert.match(h.root.innerHTML,/Likely match/);h.root.submit();
+  assert.equal(h.state.transactions.length,n+1);
+  h.root.set('existingExpense',e.id);globalThis.window.confirm=()=>true;h.root.querySelector('[data-link-existing]').click();assert.equal(h.state.transactions.length,n+1);
+ }finally{delete globalThis.window}
+});
+
+test('accepting exact bill match on Add posts once and clears the reservation immediately',async()=>{
+ const C=await import('./core.js');const h=harness(demoState());const n=h.state.transactions.length;
+ const o=C.occurrences(h.state,'2026-12-28','2027-01-05').find(o=>o.id==='internet@2027-01-02');
+ const before=C.derive(h.state);
+ let confirms=0;globalThis.window={confirm:()=>{confirms++;return true}};
+ try{
+  renderEntry(h.root,h.ctx,{type:'expense',accountId:o.accountId,categoryId:o.categoryId,subcategory:o.subcategory});
+  h.root.set('amount','45');h.root.set('payee',o.payee);h.root.submit();
+  assert.equal(confirms,1);assert.equal(h.state.transactions.length,n+1);
+  assert.equal(h.state.transactions.at(-1).occurrenceId,o.id);
+  assert.equal(C.derive(h.state).available,before.available);
+ }finally{delete globalThis.window}
+});
