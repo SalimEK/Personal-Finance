@@ -112,3 +112,86 @@
 .pf-payee-results{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .pf-payee-row{width:100%;min-height:44px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;margin-bottom:5px;text-align:left;background:#fff;color:#1d2d4a;font-size:14px;font-weight:650}
 .pf-payee-dialog footer{flex:none}
+
+/* Calculator-first entries retain the full ledger form in the same screen. */
+body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-bottom));}
+.pf-calculator-entry{padding:0 0 10px;position:relative}
+.pf-calculator-entry .pf-entry-form{gap:8px}
+.pf-calculator-entry .pf-form-card{padding:10px 12px}
+.pf-calculator-entry .pf-amount-card{border:0;box-shadow:none;background:transparent;padding:10px 0 8px;text-align:center}
+.pf-calc-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:6px;margin-bottom:6px;text-align:center;min-height:55px}
+.pf-calc-header button{font-size:27px;min-height:44px;color:#426590;background:transparent}
+.pf-calc-header h1{font-size:23px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-calc-header h1 span{font-size:16px;color:#426590}
+.pf-calc-header small{font-size:12px;color:#5c6f8b}
+.pf-calculator-entry .pf-amount-card .pf-field>span{font-size:12px;color:#426590;margin:0}
+.pf-calc-display{display:flex;align-items:center;justify-content:center;gap:2px;width:100%;min-height:64px;font:700 clamp(35px,10vw,50px)/1.1 "Playfair Display",Georgia,serif}
+.pf-calc-display span{font:inherit}
+.pf-calculator-entry .pf-calc-display input{font:inherit;text-align:left;width:min(65%,256px);max-width:65%;min-width:5ch;letter-spacing:-.04em;min-height:58px;padding:0;border:0}
+.pf-calculator-entry .pf-calc-display input:placeholder-shown{width:4ch;color:#1d2d4a}
+.pf-calculator-entry .pf-calc-display input::placeholder{color:#1d2d4a;opacity:1}
+.pf-calculator-entry .pf-amount-card p{font-size:12px;margin:0}
+.pf-calculator-entry .pf-field{margin:0 0 7px;font-size:12px}
+.pf-calculator-entry .pf-field:last-child{margin-bottom:0}
+.pf-calculator-entry .pf-field>span{margin-bottom:3px}
+.pf-calculator-entry .pf-field select,.pf-calculator-entry .pf-field input,.pf-calculator-entry .pf-payee-select{padding:7px 9px;min-height:43px}
+.pf-calculator-entry .pf-calc-display input{min-height:64px;padding:0}
+.pf-calculator-entry .pf-payee-select{font-size:15px}
+.pf-account-date{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
+.pf-account-date .pf-field{margin:0}
+.pf-account-date input[type=date]{padding-inline:7px}
+.pf-entry-advanced-account{display:grid;gap:6px;margin-top:8px}
+.pf-entry-advanced-account.pf-advanced-empty{display:none}
+.pf-subhead{display:flex;align-items:center;justify-content:space-between;font-size:13px;gap:8px}
+.pf-subgear{width:42px;height:38px;display:grid;place-items:center;color:#426590}
+.pf-subgear svg,.pf-payee-dialog-actions svg{width:22px;height:22px}
+.pf-sub-select{display:none}
+.pf-subchips{display:flex;flex-wrap:wrap;align-content:flex-start;gap:5px;min-height:39px;max-height:110px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:3px 1px}
+.pf-subchips button,.pf-payee-chips .pf-payee-row{border:1px solid #c4d6eb;border-radius:22px;background:#fff;padding:5px 10px;font-size:12px;font-weight:700;min-height:35px}
+.pf-subchips button.selected,.pf-list-dialog .pf-payee-row.selected{color:white;background:#426590;border-color:#426590}
+.pf-subchips small{color:#5c6f8b;font-size:12px;padding:8px}
+.pf-compact-entry .pf-category-select{position:absolute;top:0;left:50%;transform:translateX(-50%);width:calc(100% - 124px);height:44px;margin:0;opacity:0;z-index:1;overflow:visible}
+.pf-compact-entry .pf-category-select label{height:100%;display:block}
+.pf-compact-entry .pf-category-select label>span{display:none}
+.pf-compact-entry .pf-category-select select{height:100%;cursor:pointer}
+.pf-compact-entry .pf-category-select:focus-within{opacity:1;background:white;border-radius:12px}
+.pf-compact-entry .pf-recent{display:none}
+.pf-entry-more,.pf-entry-note-toggle{border:1px solid #c4d6eb;border-radius:12px;background:#eff5fc;overflow:hidden}
+.pf-entry-more summary,.pf-entry-note-toggle summary{padding:9px 12px;min-height:37px;font-size:13px;color:#426590;font-weight:700;cursor:pointer}
+.pf-calculator-entry .pf-reimbursement-card{padding:0 10px;background:transparent;box-shadow:none}
+.pf-calculator-entry .pf-reimbursement-card .pf-check-field{min-height:34px}
+.pf-calculator{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;position:sticky;z-index:2;bottom:env(safe-area-inset-bottom);background:#e7effb;padding:5px 0 0}
+.pf-calculator>button{min-height:clamp(38px,5.2dvh,49px);border:1px solid #bacfe7;border-radius:12px;background:#fbfdff;color:#1d2d4a;font-size:20px;font-weight:700}
+.pf-calculator>button.operator,.pf-calculator>[data-calc-currency]{background:#e0ebfa;color:#426590}
+.pf-calculator>[data-calc-currency]{font-size:13px}
+.pf-calculator>button.pf-calc-save{font-size:15px;background:#426590;border-color:#426590;color:#fff}
+.pf-calculator-entry [data-save-another]{min-height:36px;padding:7px;font-size:12px}
+.pf-list-dialog .pf-list-mode{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pf-list-dialog footer{display:grid;gap:6px}
+.pf-list-dialog footer button[hidden]{display:none}
+.pf-payee-dialog-actions{display:flex;align-items:center}
+.pf-payee-dialog-actions button{display:grid;place-items:center}
+.pf-payee-chips{display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px}
+.pf-payee-chips .pf-payee-row{width:auto;gap:5px;margin:0}
+@media(max-width:450px){
+ body[data-page=entry] #app{padding-inline:15px;padding-top:calc(max(8px,env(safe-area-inset-top)) + 10px)}
+ .pf-compact-entry .pf-entry-form{gap:6px}
+ .pf-compact-entry .pf-form-card{padding:7px 9px}
+ .pf-compact-entry .pf-reimbursement-card{padding:0 9px}
+ .pf-compact-entry .pf-subchips{max-height:84px}
+ .pf-compact-entry .pf-subhead{height:31px}
+ .pf-compact-entry .pf-calculator>button{min-height:clamp(39px,4.9dvh,46px)}
+}
+.pf-calculator-entry .pf-entry-recurring{min-height:37px;padding:8px 12px;font-size:13px;text-align:left;background:#eff5fc}
+.pf-calc-header h1{display:flex;align-items:center;justify-content:center;gap:6px}
+.pf-calc-header h1 .pf-cat-icon{display:grid;place-items:center;border-radius:50%;width:34px;height:34px;flex:none;background:#d7eee4;color:#35835b}
+.pf-cat-icon svg{width:22px;height:22px}
+.pf-calculator-entry .pf-calc-display input{max-width:calc(100% - 45px);min-width:3ch;text-align:center;font-size:clamp(30px,9vw,48px)}
+.pf-calculator-entry .pf-entry-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pf-calculator-entry .pf-entry-form>*{grid-column:1/-1}
+.pf-calculator-entry .pf-entry-note-toggle:not([open]),.pf-calculator-entry .pf-entry-more:not([open]),.pf-calculator-entry .pf-entry-recurring,.pf-calculator-entry .pf-reimbursement-card:not(:has([name=reimbursable]:checked)) {grid-column:auto}
+.pf-calculator-entry .pf-entry-recurring{align-self:stretch}
+.pf-calculator-entry .pf-reimbursement-card:not(:has([name=reimbursable]:checked)){display:flex;align-items:center}
+.pf-calculator-entry .pf-reimbursement-card .pf-check-field{margin:0}
+.pf-calculator-entry .pf-category-select{grid-column:1/-1}
+.pf-calculator-entry .pf-entry-more[open],.pf-calculator-entry .pf-entry-note-toggle[open]{grid-column:1/-1}

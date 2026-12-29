@@ -29,3 +29,31 @@
 .v-split-detail{padding:6px 9px;border-radius:10px;background:#edf4fd;margin-top:7px}
 .v-split-detail p{display:flex;justify-content:space-between;gap:8px;margin:5px 0;font-size:12px}
 .v-split-detail small{color:#5c6f8b}
+/* Compact recurrence setup shares the existing Finance form system. */
+.pf-recurrence-fields {display:grid;gap:.6rem}
+.pf-recurrence-fields [data-installment-fields] {border-top:1px solid rgba(90,125,163,.25);padding-top:.65rem}
+.pf-recurrence-fields [data-installment-fields][hidden], [data-regular-bill-amount][hidden] {display:none!important}
+.pf-recurrence-fields [data-installment-fields] h3 {margin:0 0 .5rem}
+.pf-recurrence-fields .pf-field {min-width:0}
+.pf-recurrence-dialog {max-height:calc(100dvh - 2rem);overflow-y:auto}
+.pf-recurrence-dialog .v-form {display:grid;gap:.65rem}
+.pf-recurrence-dialog [data-error] {color:#9a3154}
+/* Dedicated payee history: Featherlight palette, readable narrow-screen rows. */
+.pf-view.v-payees-page [data-payees-results]{display:grid;gap:10px}
+.pf-view .v-payee-group{padding:6px 13px;border-radius:17px;background:#fbfdff;box-shadow:0 3px 12px #52739914,inset 0 0 0 1px #d6e4f2}
+.pf-view .v-payee-group h2{font-size:11px;color:#6885a5;margin:5px 0 2px;text-transform:uppercase;letter-spacing:.05em}
+.pf-view button.v-payee-row,.pf-view button.v-payee-transaction{display:grid;grid-template-columns:32px minmax(0,1fr) minmax(0,auto) 10px;gap:8px;align-items:center;width:100%;text-align:left;border:0;background:transparent;border-radius:0;padding:12px 0;min-height:54px}
+.pf-view .v-payee-row:not(:last-child),.pf-view .v-payee-transaction:not(:last-child){border-bottom:1px solid #e5edf6}
+.pf-view .v-payee-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:11px;background:#eaf2fb;color:#557aa0}
+.pf-view .v-payee-icon svg{width:18px;height:18px}
+.pf-view .v-payee-name,.pf-view .v-payee-entry-value,.pf-view .v-payee-transaction>span{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.pf-view .v-payee-name strong,.pf-view .v-payee-transaction strong{font-size:14px;line-height:1.28}
+.pf-view .v-payee-name small,.pf-view .v-payee-transaction small{font-size:11px;font-weight:400;color:var(--v-muted)}
+.pf-view .v-payee-amount,.pf-view .v-payee-entry-value{text-align:right;overflow-wrap:anywhere;font-size:14px}
+.pf-view .v-payee-chevron{color:#7891ad;font-size:19px}
+.pf-view .v-payee-summary>.v-value{display:block;color:#365679;margin:2px 0 10px}
+.pf-view .v-payee-summary .v-grid2{padding-top:12px;border-top:1px solid #dce8f3}
+.pf-view .v-payee-summary .v-grid2>div{padding:7px;background:#f2f7fd;border-radius:10px;min-width:0}
+.pf-view .v-payee-summary .v-number{white-space:normal;overflow-wrap:anywhere}
+.pf-view button.v-payee-transaction{grid-template-columns:minmax(0,1fr) minmax(0,auto) 10px}
+@media(max-width:360px){.pf-view button.v-payee-row{grid-template-columns:28px minmax(0,1fr) minmax(0,auto) 8px;gap:5px}.pf-view .v-payee-icon{width:28px;height:28px}.pf-view .v-payee-amount,.pf-view .v-payee-name strong{font-size:13px}}

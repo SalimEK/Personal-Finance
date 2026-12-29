@@ -1,15 +1,16 @@
-import {createState,demoState,validateState,today,derive,occurrences,formatMoney,usdMinor,favoriteCategories,setFavoriteCategories} from './core.js';
+import {createState,demoState,validateState,today,derive,occurrences,formatMoney,usdMinor,favoriteCategories,setFavoriteCategories,recordDueBills} from './core.js';
 import {createStore,renderSettings} from './settings.js';
 import {renderView,resetPrivateReveals} from './views.js';
+import {renderPayees} from './payees.js';
 import {renderEntry,renderAccounts} from './entry.js';
 import {renderLegal} from './legal.js';
 import {createDraftGuard,isFinanceStorageEvent} from './drafts.js';
-const VERSION='1.0.16';
+const VERSION='1.0.17';
 const app=document.querySelector('#app'), nav=document.querySelector('#nav'), toastEl=document.querySelector('#toast');
 let store;
 try{store=createStore({storage:localStorage,makeEmpty:createState,makeDemo:demoState,validate:validateState});}
 catch(error){app.textContent='Your saved record could not be opened. It has not been erased. Please reload or recover via your device backup.';throw error;}
-const routes=new Set(['home','activity','budget','more','accounts','settings','legal','bills','trends','categories','dashboard','reports','lists','reimbursements','entry']);
+const routes=new Set(['home','activity','budget','more','accounts','settings','legal','bills','trends','categories','dashboard','reports','lists','reimbursements','payees','entry']);
 let route={name:'home'},entryReturn={name:'home'},toastTimer,scrollToRestore=null,lastRenderDate=today(),quickAddDialog=null;
 const drafts=createDraftGuard();
 let sessionPrivacy=null,launchPrivacy=null;
@@ -72,8 +73,9 @@ function openEntry(options={}){
  if(route.name!=='entry')entryReturn={...route};route={name:'entry',options};history.pushState(route,'',location.pathname+location.search+'#entry');render();window.scrollTo(0,0)
 }
 function closeEntry(){navigate(entryReturn.name,entryReturn,true)}
-function stateContext(){const state=store.getState();return {state,date:dateFor(state),privacy:effectivePrivacy(),reminderLeadDays:store.getPreferences().reminderLeadDays??3,onChange:save,navigate,openEntry,closeEntry,announce,confirmDiscard:discardInternal,clearDraft:()=>drafts.clear()}}
-function renderNav(){nav.hidden=route.name==='entry';nav.style.display=route.name==='entry'?'none':'';let n=route.name;if(['accounts','settings','legal','categories'].includes(n))n='home';if(['bills','trends','dashboard','reports','lists','reimbursements'].includes(n))n='more';nav.innerHTML=[['home','Home','home'],['activity','Activity','calendar'],['entry','Add','plus'],['budget','Budget','budget'],['more','More','more']].map(([key,label,ico])=>'<button type="button" data-route="'+key+'" class="'+(n===key?'active':'')+'" '+(n===key?'aria-current="page"':'')+'>'+(key==='entry'?'<span class="add-icon">'+icon(ico)+'</span>':icon(ico))+'<span>'+label+'</span></button>').join('');nav.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>b.dataset.route==='entry'?openQuickAdd():navigate(b.dataset.route)))}
+function commitEntryList(nextState){drafts.setAction(app.querySelector("form"));if(!beforeCommit())throw Error("Save cancelled. Your unsaved transaction remains.");store.save(nextState);}
+function stateContext(){const state=store.getState();return {state,date:dateFor(state),privacy:effectivePrivacy(),reminderLeadDays:store.getPreferences().reminderLeadDays??3,onChange:save,onListChange:commitEntryList,navigate,openEntry,closeEntry,announce,confirmDiscard:discardInternal,clearDraft:()=>drafts.clear()}}
+function renderNav(){nav.hidden=route.name==='entry';nav.style.display=route.name==='entry'?'none':'';let n=route.name;if(['accounts','settings','legal','categories'].includes(n))n='home';if(['bills','trends','dashboard','reports','lists','reimbursements','payees'].includes(n))n='more';nav.innerHTML=[['home','Home','home'],['activity','Activity','calendar'],['entry','Add','plus'],['budget','Budget','budget'],['more','More','more']].map(([key,label,ico])=>'<button type="button" data-route="'+key+'" class="'+(n===key?'active':'')+'" '+(n===key?'aria-current="page"':'')+'>'+(key==='entry'?'<span class="add-icon">'+icon(ico)+'</span>':icon(ico))+'<span>'+label+'</span></button>').join('');nav.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>b.dataset.route==='entry'?openQuickAdd():navigate(b.dataset.route)))}
 function closeQuickAdd(){
  const dialog=quickAddDialog;if(!dialog)return;quickAddDialog=null;
  if(dialog.open)dialog.close();dialog.remove();
@@ -146,17 +148,28 @@ function renderHome(ctx){
  app.innerHTML=html;app.querySelectorAll('[data-privacy-eye]').forEach(b=>b.addEventListener('click',togglePrivacy));app.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.route)));app.querySelectorAll('[data-account]').forEach(b=>b.addEventListener('click',()=>navigate('accounts',{accountId:b.dataset.account})));app.querySelectorAll('[data-category]').forEach(b=>b.addEventListener('click',()=>navigate('categories',{categoryId:b.dataset.category})));app.querySelectorAll('[data-category-add]').forEach(b=>b.addEventListener('click',()=>openEntry({type:'expense',categoryId:b.dataset.categoryAdd})));app.querySelectorAll('[data-occurrence]').forEach(b=>b.addEventListener('click',()=>b.dataset.status==='skipped'?navigate('bills'):openEntry(b.dataset.txn?{transactionId:b.dataset.txn}:{type:'expense',occurrenceId:b.dataset.occurrence})));app.querySelectorAll('[data-day]').forEach(b=>b.addEventListener('click',()=>navigate('activity',{selectedDate:b.dataset.day})));
 }
 function renderMore(ctx){
- const entries=[['Recurring bills','Manage scheduled payments and subscriptions','bills','calendar'],['Reimbursements','Track expected and received expense repayments','reimbursements','income'],['Spending trends','Compare spending across pay cycles or months','trends','chart'],['Dashboards','Visual spending, income and budget charts','dashboard','budget'],['Reports','Custom date ranges and detailed breakdowns','reports','chart'],['Categories &amp; Payees','Manage categories, subcategories and payees','lists','settings']];
+ const entries=[['Recurring bills','Manage scheduled payments and subscriptions','bills','calendar'],['Reimbursements','Track expected and received expense repayments','reimbursements','income'],['Spending trends','Compare spending across pay cycles or months','trends','chart'],['Dashboards','Visual spending, income and budget charts','dashboard','budget'],['Reports','Custom date ranges and detailed breakdowns','reports','chart'],['Payees','Lifetime net spending and transaction history','payees','wallet'],['Categories &amp; Payees','Manage categories, subcategories and payees','lists','settings']];
  app.innerHTML='<header class="page-heading"><button class="back" data-route="home" aria-label="Back">‹</button><h1>More</h1></header><section class="card more-menu">'+entries.map(([n,desc,r,ico])=>'<button class="list-row more-row" data-route="'+r+'"><span class="more-icon">'+icon(ico)+'</span><span><strong>'+n+'</strong><small class="muted">'+desc+'</small></span><span class="more-chevron">›</span></button>').join('')+'</section>';app.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.route)))
+}
+function catchUpBills(){
+ if(drafts.dirty)return;
+ const state=store.getState();
+ if(!state.bills.some(b=>b.active!==false&&b.autoRecordFrom))return;
+ const result=recordDueBills(state,state.settings?.demoDate||today());
+ if(result.recorded||result.review){
+  store.save(state);
+  announce((result.recorded?result.recorded+' scheduled payment'+(result.recorded===1?'':'s')+' recorded. ':'')+(result.review?result.review+' scheduled payment'+(result.review===1?' requires':'s require')+' review.':''));
+ }
 }
 function render(preserve=false){
  if(quickAddDialog?.open)closeQuickAdd();
  const top=window.scrollY;lastRenderDate=today();
  document.body.dataset.page=route.name;
  try{
-  app.className='';if(route.name==='legal'){renderLegal(app,{store,onBack:()=>navigate('settings'),beforeCommit,onCommitted:()=>drafts.clear()});renderNav();return}if(route.name==='settings'||route.name==='lists'){renderSettings(app,{store,version:VERSION,effectivePrivacy,onPrivacyChange:applyPrivacyPreference,onChange:()=>{},onNavigate:navigate,listsOnly:route.name==='lists',beforeCommit,onCommitted:()=>drafts.clear(),confirmDiscard:discardInternal});renderNav();if(preserve)requestAnimationFrame(()=>window.scrollTo(0,top));return}const ctx=stateContext();if(route.name==='home')renderHome(ctx);
+  catchUpBills();app.className='';if(route.name==='legal'){renderLegal(app,{store,onBack:()=>navigate('settings'),beforeCommit,onCommitted:()=>drafts.clear()});renderNav();return}if(route.name==='settings'||route.name==='lists'){renderSettings(app,{store,version:VERSION,effectivePrivacy,onPrivacyChange:applyPrivacyPreference,onChange:()=>{},onNavigate:navigate,listsOnly:route.name==='lists',beforeCommit,onCommitted:()=>drafts.clear(),confirmDiscard:discardInternal});renderNav();if(preserve)requestAnimationFrame(()=>window.scrollTo(0,top));return}const ctx=stateContext();if(route.name==='home')renderHome(ctx);
   else if(route.name==='more')renderMore(ctx);
   
+  else if(route.name==='payees')renderPayees(app,ctx,route.payeeKey);
   else if(route.name==='accounts')renderAccounts(app,ctx,route.accountId);
   else if(route.name==='entry')renderEntry(app,ctx,route.options||{});
   else {renderView(route.name,app,{...ctx,selectedDate:route.selectedDate,categoryId:route.categoryId});delete route.selectedDate;}

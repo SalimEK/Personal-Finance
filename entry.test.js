@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {renderEntry,renderAccounts} from './entry.js';
+import {renderEntry,renderAccounts,calculatorAmount} from './entry.js';
 import {demoState,createState,derive,validateState,accountBalances} from './core.js';
 // Minimal DOM fixture exercising the render callbacks and state transitions without browser dependencies.
 // Browser-native form semantics and visuals are tested separately on the preview.
@@ -11,6 +11,8 @@ class Node {
  addEventListener(k,fn){this['on'+k]=fn;}
  click(){this.onclick?.({preventDefault(){}});}
  scrollIntoView(){}
+ focus(){}
+ dispatchEvent(e){this['on'+e.type]?.(e)}
 }
 class Root {
  set innerHTML(html){this.html=html;this.form=null;this.buttons={};this.controls={};if(html.includes('<form ')){
@@ -27,17 +29,18 @@ class Root {
  this.form=form;
  }
  this.err=new Node();this.err.hidden=true;
- const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','payee-picker','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','archive-account','restore-account','delete-account','account-fx'];
+ const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','archive-account','restore-account','delete-account','account-fx'];
  for(const name of dnames){if(html.includes('data-'+name))this.buttons['[data-'+name+']']=new Node();}
- for(const m of html.matchAll(/data-(kind|recent|account|tx)="([^"]+)"/g)){const n=new Node();n.dataset[m[1]]=unesc(m[2]);(this.buttons['[data-'+m[1]+']']??=[]).push(n);}
+ for(const m of html.matchAll(/data-(kind|recent|account|tx|calc-key|sub-chip)="([^"]+)"/g)){const n=new Node();n.dataset[m[1].replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=unesc(m[2]);(this.buttons['[data-'+m[1]+']']??=[]).push(n);}
  }
+ append(d){this.dialog=d;}
  get innerHTML(){return this.html;}
  querySelector(s){if(s==='form')return this.form;if(s==='.pf-entry-error')return this.err;if(s.startsWith('[name='))return this.controls[s.slice(6,-1)];const n=this.buttons[s];return Array.isArray(n)?n[0]:n||null;}
  querySelectorAll(s){const n=this.buttons[s];return Array.isArray(n)?n:n?[n]:[];}
  set(name,value){this.controls[name].value=value;}
  submit(submitter){this.form.onsubmit({preventDefault(){},submitter});if(!this.err.hidden)throw Error(this.err.textContent);}
 }
-function harness(state){const root=new Root();const ctx={state,date:state.settings.demoDate||'2026-12-28',privacy:false,onChange(next){validateState(next);ctx.state=next;},navigate(){},openEntry(){},closeEntry(){}};return{root,ctx,get state(){return ctx.state;}}}
+function harness(state){const root=new Root();const ctx={state,date:state.settings.demoDate||'2026-12-28',privacy:false,onChange(next){validateState(next);ctx.state=next;},onListChange(next){validateState(next);ctx.state=next;},navigate(){},openEntry(){},closeEntry(){}};return{root,ctx,get state(){return ctx.state;}}}
 test('entry callback saves expense and restores correct budget totals',()=>{const h=harness(demoState());renderEntry(h.root,h.ctx,{type:'expense'});h.root.set('amount','25.50');h.root.set('payee','Test shop');h.root.set('categoryId','groceries');h.root.submit();assert.equal(h.state.transactions.at(-1).amount,2550);assert.equal(derive(h.state).expenses,99950);});
 test('transfer callback posts principal without changing total expense',()=>{const h=harness(demoState());renderEntry(h.root,h.ctx,{type:'transfer',accountId:'bank'});h.root.set('toAccountId','wallet');h.root.controls.toAccountId.onchange();h.root.set('amount','25');h.root.submit();assert.equal(h.state.transactions.at(-1).type,'transfer');assert.equal(derive(h.state).expenses,97400);assert.equal(accountBalances(h.state).find(a=>a.id==='wallet').balance,15100);});
 test('bill payment posts once and removes reservation',()=>{const h=harness(demoState());const before=derive(h.state);renderEntry(h.root,h.ctx,{occurrenceId:'internet@2027-01-02'});assert.match(h.root.innerHTML,/Actual payment date/);h.root.submit();const after=derive(h.state);assert.equal(after.remainingBills,before.remainingBills-4500);assert.equal(after.expenses,before.expenses+4500);assert.equal(after.available,before.available);});
@@ -165,4 +168,82 @@ test('smart payee prioritizes selected category and does not change default acco
  C.addTransaction(h.state,{date:'2026-12-28',type:'expense',accountId:'bank',currency:'USD',amount:1000,categoryId:'home',subcategory:'Maintenance',payee:'QA home payee'});
  renderEntry(h.root,h.ctx,{type:'expense',categoryId:'home'});const recent=h.root.querySelectorAll('[data-recent]').find(b=>b.dataset.recent==='QA home payee');assert.ok(recent);recent.click();assert.equal(h.root.controls.subcategory.value,'Maintenance');assert.equal(h.root.controls.accountId.value,'cash');assert.equal(h.root.controls.categoryId.value,'home');
  h.root.set('subcategory','Rent');h.root.querySelectorAll('[data-recent]').find(b=>b.dataset.recent==='QA home payee').click();assert.equal(h.root.controls.subcategory.value,'Rent');assert.match(h.root.innerHTML,/data-payee-picker/);
+});
+
+test('calculator evaluates only arithmetic, exact rounded currency values, rejects bad input',()=>{
+ assert.equal(calculatorAmount('12.35+7.65','USD'),'20');
+ assert.equal(calculatorAmount('10÷3','USD'),'3.33');
+ assert.equal(calculatorAmount('7÷2','LBP'),'4');
+ assert.equal(calculatorAmount('2+3×4','USD'),'14');
+ assert.throws(()=>calculatorAmount('2−3','USD'),/negative/);
+ assert.throws(()=>calculatorAmount('1÷0','USD'),/zero/);
+ assert.throws(()=>calculatorAmount('5+','USD'),/Complete/);
+ assert.throws(()=>calculatorAmount('2;alert(1)','USD'));
+ assert.throws(()=>calculatorAmount('999999999999999999×9','USD'),/large/);
+});
+test('calculator-first category click offers actual keys and selects small subcategory without resetting amount, saves computed amount',()=>{
+ const h=harness(demoState());renderEntry(h.root,h.ctx,{type:'expense',categoryId:'home'});
+ const key=k=>h.root.querySelectorAll('[data-calc-key]').find(n=>n.dataset.calcKey===k).click();
+ for(const k of ['2','0','+','4','.','5','='])key(k);
+ assert.equal(h.root.controls.amount.value,'24.50');
+ const chip=h.root.querySelectorAll('[data-sub-chip]').find(n=>n.dataset.subChip==='Maintenance');
+ assert.ok(chip);chip.click();
+ assert.equal(h.root.controls.amount.value,'24.50');assert.equal(h.root.controls.subcategory.value,'Maintenance');
+ h.root.set('payee','Test calc');h.root.submit();assert.equal(h.state.transactions.at(-1).amount,2450);assert.equal(h.state.transactions.at(-1).subcategory,'Maintenance');
+});
+class DialogFixture extends Node {
+ constructor(){super();this.nodes=new Map();this.open=false}
+ setAttribute(){}
+ set innerHTML(s){this.html=s;this.nodes.clear()}
+ get innerHTML(){return this.html}
+ querySelector(q){if(!this.nodes.has(q))this.nodes.set(q,new Node());return this.nodes.get(q)}
+ showModal(){this.open=true}
+ close(){this.open=false}
+ remove(){this.removed=true}
+ selectList(name){this.querySelector('[data-list-items]').onclick({target:{closest:()=>({dataset:{listItem:name}})}})}
+}
+test('inline custom subcategory add, edit, delete persist list without losing expense draft or deleting historical records',async()=>{
+ const C=await import('./core.js');const h=harness(demoState()),before=h.state.transactions.length;
+ globalThis.document={createElement:()=>new DialogFixture()};globalThis.window={confirm:()=>true};
+ try{
+  renderEntry(h.root,h.ctx,{type:'expense',categoryId:'home'});h.root.set('amount','53.75');h.root.set('payee','Draft shop');
+  h.root.querySelector('[data-sub-manager]').click();let d=h.root.dialog;d.querySelector('[data-list-name]').value='QA Garden';d.querySelector('[data-list-save]').click();
+  assert.ok(h.state.categories.find(x=>x.id==='home').subcategories.includes('QA Garden'));
+  assert.equal(h.root.controls.subcategory.value,'QA Garden');assert.equal(h.root.controls.amount.value,'53.75');assert.equal(h.root.controls.payee.value,'Draft shop');assert.equal(h.state.transactions.length,before);
+  h.root.submit();const tx=h.state.transactions.at(-1);
+  renderEntry(h.root,h.ctx,{transactionId:tx.id});h.root.set('amount','54.75');
+  h.root.querySelector('[data-sub-manager]').click();d=h.root.dialog;d.selectList('QA Garden');d.querySelector('[data-list-name]').value='QA Garden renamed';d.querySelector('[data-list-save]').click();
+  assert.equal(h.state.transactions.find(t=>t.id===tx.id).subcategory,'QA Garden renamed');assert.equal(h.root.controls.subcategory.value,'QA Garden renamed');assert.equal(h.root.controls.amount.value,'54.75');assert.equal(h.state.transactions.find(t=>t.id===tx.id).amount,5375);
+  h.root.querySelector('[data-sub-manager]').click();d=h.root.dialog;d.selectList('Rent');assert.equal(d.querySelector('[data-list-remove]').hidden,true);d.selectList('QA Garden renamed');d.querySelector('[data-list-remove]').click();
+  assert.equal(h.state.transactions.length,before+1);assert.equal(h.state.transactions.find(t=>t.id===tx.id).categoryId,'home');assert.equal(h.state.transactions.find(t=>t.id===tx.id).subcategory,undefined);assert.equal(h.root.controls.amount.value,'54.75');
+  assert.equal(C.validateState(h.state),true);
+ }finally{delete globalThis.document;delete globalThis.window}
+});
+test('dedicated payee manager renames and removes suggestions, preserves historical name and draft amount',()=>{
+ const h=harness(demoState());
+ globalThis.document={createElement:()=>new DialogFixture()};globalThis.window={confirm:()=>true};
+ try{
+  const before=h.state.transactions.length;renderEntry(h.root,h.ctx,{categoryId:'home'});h.root.set('amount','33');
+  const open=()=>{h.root.querySelector('[data-payee-picker]').click();h.root.dialog.querySelector('[data-payee-manage]').click();return h.root.dialog};
+  let d=open();d.querySelector('[data-list-name]').value='QA Payee';d.querySelector('[data-list-save]').click();assert.ok(h.state.payees.includes('QA Payee'));assert.equal(h.root.controls.payee.value,'QA Payee');assert.equal(h.root.controls.amount.value,'33');h.root.submit();
+  const tx=h.state.transactions.at(-1);renderEntry(h.root,h.ctx,{transactionId:tx.id});h.root.set('amount','34');d=open();d.selectList('QA Payee');d.querySelector('[data-list-name]').value='QA Payee renamed';d.querySelector('[data-list-save]').click();assert.equal(h.root.controls.payee.value,'QA Payee renamed');assert.equal(h.state.transactions.find(t=>t.id===tx.id).payee,'QA Payee renamed');assert.equal(h.root.controls.amount.value,'34');assert.equal(h.state.transactions.length,before+1);
+  d=open();d.selectList('QA Payee renamed');d.querySelector('[data-list-remove]').click();assert.ok(!h.state.payees.includes('QA Payee renamed'));assert.equal(h.state.transactions.find(t=>t.id===tx.id).payee,'QA Payee renamed');assert.equal(h.state.transactions.length,before+1);
+ }finally{delete globalThis.document;delete globalThis.window}
+});
+
+test('closing account requires zero actual balance and preserves history',async()=>{
+ const C=await import('./core.js'),s=createState();
+ const a={id:'oldcash',name:'Old cash',kind:'cash',currency:'USD',opening:10000,icon:'cash',color:'#426590',includeInSpendable:true},b={...a,id:'othercash',name:'Other cash',opening:0};
+ s.accounts.push(a,b);
+ const h=harness(s);globalThis.window={confirm:()=>true};
+ try{
+  renderAccounts(h.root,h.ctx,a.id);h.root.querySelector('[data-edit-account]').click();assert.match(h.root.innerHTML,/Close account/);
+  h.root.querySelector('[data-archive-account]').click();assert.match(h.root.err.textContent,/Settle the remaining/);assert.equal(h.state.accounts[0].archived,undefined);
+  C.addTransaction(s,{type:'transfer',date:h.ctx.date,amount:10000,currency:'USD',fx:1,accountId:a.id,toAccountId:b.id,toAmount:10000});
+  renderAccounts(h.root,h.ctx,a.id);h.root.querySelector('[data-edit-account]').click();h.root.querySelector('[data-archive-account]').click();
+  assert.equal(h.state.accounts[0].archived,true);assert.equal(h.state.transactions.length,1);
+  renderAccounts(h.root,h.ctx);assert.match(h.root.innerHTML,/Closed accounts/);
+  renderAccounts(h.root,h.ctx,a.id);assert.equal(h.root.querySelector('[data-account-expense]'),null);
+  h.root.querySelector('[data-edit-account]').click();assert.match(h.root.innerHTML,/Reopen account/);h.root.querySelector('[data-restore-account]').click();assert.equal(h.state.accounts[0].archived,false);
+ }finally{delete globalThis.window}
 });
