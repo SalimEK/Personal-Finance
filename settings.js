@@ -1,4 +1,4 @@
-/** Local data and settings for Personal Finance. No third parties, no financial data in source. */
+/** Local data and settings for Stamilevo: Finance. No third parties, no financial data in source. */
 import * as Core from './core.js';
 const ROOT='personal-finance.v1.', PREF=ROOT+'preferences', REV=1, BACKUP='personal-finance-backup';
 const copy=v=>JSON.parse(JSON.stringify(v));
@@ -36,7 +36,7 @@ export function createStore({storage=globalThis.localStorage,makeEmpty=Core.crea
  const parseBackup=text=>{
   if(typeof text!=='string'||text.length>50_000_000)throw Error('Backup is too large or unreadable.');
   let obj;try{obj=JSON.parse(text)}catch{throw Error('This is not a valid JSON backup.')}
-  if(!isObject(obj)||obj.format!==BACKUP||obj.schema!==REV||!['real','demo'].includes(obj.mode)||obj.state?.demo!==(obj.mode==='demo'))throw Error('This is not a supported Personal Finance backup.');
+  if(!isObject(obj)||obj.format!==BACKUP||obj.schema!==REV||!['real','demo'].includes(obj.mode)||obj.state?.demo!==(obj.mode==='demo'))throw Error('This is not a supported Stamilevo: Finance backup.');
   check(obj.state);return {mode:obj.mode,createdAt:obj.createdAt,state:copy(obj.state),transactions:obj.state.transactions.length,accounts:obj.state.accounts.length,bills:obj.state.bills.length};
  };
  const restoreBackup=text=>{
@@ -150,7 +150,7 @@ export function renamePayee(state,old,name){name=str(name,'Payee');const key=Cor
 export function deletePayee(state,name){state.payees=state.payees.filter(x=>Core.payeeKey(x)!==Core.payeeKey(name));return state}
 
 const LEGAL=[
- ['Ownership and license','Personal Finance is proprietary software. Copyright © 2026 Salim El Khoury. All rights reserved. A limited, revocable, non-exclusive, non-transferable license is granted for personal, non-commercial use. You retain ownership of your financial records. No right is granted to reproduce, redistribute, sell, sublicense, rebrand or commercially exploit this application. Restrictions on reverse engineering and unauthorized training of AI systems apply to the extent permitted by applicable law and do not override mandatory legal rights.'],
+ ['Ownership and license','Stamilevo: Finance is proprietary software. Copyright © 2026 Salim El Khoury. All rights reserved. A limited, revocable, non-exclusive, non-transferable license is granted for personal, non-commercial use. You retain ownership of your financial records. No right is granted to reproduce, redistribute, sell, sublicense, rebrand or commercially exploit this application. Restrictions on reverse engineering and unauthorized training of AI systems apply to the extent permitted by applicable law and do not override mandatory legal rights.'],
  ['Privacy and storage','This app stores financial records inside your browser on your device. It has no bank connection, no account registration, no analytics or external financial-data service. Your app host may receive ordinary webpage request metadata. Demo records are kept separate from your records. Private mode conceals amounts in the app display; it is not encryption or a device lock. Protect your device and choose a private location for backups. Deleting browser data, uninstalling, or browser storage eviction may remove records. A verified external backup is essential.'],
  ['No financial advice','The app is an organizational tool, not accounting, tax, legal, investment or financial advice. Scheduled charges are unverified until you confirm them. Always reconcile accounts and check important totals against your own statements. The app is offered as is, subject to mandatory law; no guarantee of uninterrupted service, accuracy, data preservation or fitness for a particular purpose is made. Liability is limited only as applicable law permits.'],
  ['Applicable law and updates','Lebanese law applies, subject to mandatory laws and rights that cannot be waived in the place of use. The owner reserves future commercialization and changes to terms. New versions may include revised terms. Terms version 1.0. Copyright notices and any third-party notices supplied with the app remain intact.']
@@ -201,7 +201,7 @@ export async function activateUpdate(registration, serviceWorker, timeoutMs=2000
   let timer;
   const finish=err=>{clearTimeout(timer);serviceWorker.removeEventListener('controllerchange',changed);err?reject(err):resolve()};
   const changed=()=>finish();
-  serviceWorker.addEventListener('controllerchange',changed,{once:true});timer=setTimeout(()=>finish(Error('Update is still activating. Close and reopen Finance to finish.')),timeoutMs);
+  serviceWorker.addEventListener('controllerchange',changed,{once:true});timer=setTimeout(()=>finish(Error('Update is still activating. Close and reopen Stamilevo: Finance to finish.')),timeoutMs);
   try{waiting.postMessage({type:'SKIP_WAITING'})}catch(e){finish(e)}
  });
 }
@@ -295,6 +295,6 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
  let legal=card(host,'License & privacy','Copyright © 2026 Salim El Khoury · Terms version 1.0');
  let doc=el('details','pf-setting-details');doc.dataset.detail='legal';doc.append(el('summary',null,'Read license, privacy & safety terms'));for(let [t,p] of LEGAL){doc.append(el('h3',null,t),para(p))}legal.append(doc);
  let accepted=prefs.licenseAccepted;legal.append(para(accepted?.version==='1.0'?'Terms accepted on '+new Date(accepted.date).toLocaleDateString()+'.':'Terms have not yet been acknowledged.'),btn('Acknowledge terms v1.0',()=>run(()=>{store.setPreferences({licenseAccepted:{version:'1.0',date:new Date().toISOString()}});refresh('License acknowledgement recorded.')})));
- host.append(para('Personal Finance · Local records · No default password','pf-setting-footer'));
+ host.append(para('Stamilevo: Finance · Local records · No default password','pf-setting-footer'));
  return host;
 }

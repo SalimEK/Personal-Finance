@@ -175,7 +175,7 @@ function downloadCalendar(o,ctx){
  const lead=Math.max(0,Math.min(30,Number.isInteger(ctx.reminderLeadDays)?ctx.reminderLeadDays:3));
  const date=o.dueDate.replace(/-/g,''),name=ctx.privacy?'Upcoming bill':o.name+' due';
  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
- const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Personal Finance//Bill reminder//EN','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:'+icsEsc(o.id)+'@personal-finance.local','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+date,'DTEND;VALUE=DATE:'+plus(o.dueDate,1).replace(/-/g,''),'SUMMARY:'+icsEsc(name),'DESCRIPTION:Scheduled reminder. Confirm the actual payment separately in Personal Finance.','BEGIN:VALARM','TRIGGER:'+(lead===0?'PT0M':'-P'+lead+'D'),'ACTION:DISPLAY','DESCRIPTION:Upcoming bill due','END:VALARM','END:VEVENT','END:VCALENDAR'];
+ const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Stamilevo: Finance//Bill reminder//EN','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:'+icsEsc(o.id)+'@personal-finance.local','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+date,'DTEND;VALUE=DATE:'+plus(o.dueDate,1).replace(/-/g,''),'SUMMARY:'+icsEsc(name),'DESCRIPTION:Scheduled reminder. Confirm the actual payment separately in Stamilevo: Finance.','BEGIN:VALARM','TRIGGER:'+(lead===0?'PT0M':'-P'+lead+'D'),'ACTION:DISPLAY','DESCRIPTION:Upcoming bill due','END:VALARM','END:VEVENT','END:VCALENDAR'];
  const url=URL.createObjectURL(new Blob([lines.join('\r\n')+'\r\n'],{type:'text/calendar;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='bill-reminder.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 let editingBill=null;
