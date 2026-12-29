@@ -143,7 +143,7 @@ export function renderEntry(root,ctx,opts={}){
   accountAmount:(original||favTemplate)?.accountAmount!=null?moneyInput((original||favTemplate).accountAmount,s.accounts.find(a=>a.id===(original||favTemplate).accountId)?.currency):'',direction:original?.direction||'increase',
   toAccountId:original?.toAccountId||(template&&activeAccounts(s).some(a=>a.id===template.toAccountId)?template.toAccountId:''), amount:original?moneyInput(original.amount,original.currency):occ?moneyInput(occ.amount,occ.currency):template?moneyInput(template.amount,template.currency):'',
   toAmount:(original||favTemplate)?.toAmount!=null?moneyInput((original||favTemplate).toAmount,s.accounts.find(a=>a.id===(original||favTemplate).toAccountId)?.currency):'',
-  fx:original?.fx??(occ?.fx||bill?.fx||(favTemplate&&(core.defaultExchangeRate(s,favTemplate.accountId,favTemplate.toAccountId)||favTemplate.fx))||''),categoryId:original?.categoryId||src?.categoryId||occ?.categoryId||bill?.categoryId||opts.categoryId||templateCat?.id||'',
+  fx:original?.fx??((occ&&(occ.currency==='LBP'||s.accounts.find(a=>a.id===occ.accountId)?.currency==='LBP')?core.defaultExchangeRate(s,occ.accountId):'')||occ?.fx||bill?.fx||(favTemplate&&(core.defaultExchangeRate(s,favTemplate.accountId,favTemplate.toAccountId)||favTemplate.fx))||''),categoryId:original?.categoryId||src?.categoryId||occ?.categoryId||bill?.categoryId||opts.categoryId||templateCat?.id||'',
   subcategory:original?.subcategory||src?.subcategory||occ?.subcategory||bill?.subcategory||opts.subcategory||(templateCat?.subcategories.includes(template.subcategory)?template.subcategory:'')||'',payee:original?.payee||(reimbursement?'':src?.payee||occ?.payee||bill?.payee||occ?.name||template?.payee||''),
   note:original?.note||template?.note||'',refundOf:original?.refundOf||src?.id||'',savingsContribution:original?.savingsContribution||favTemplate?.savingsContribution||false,
   withTransferFee:!!(existingFee||favTemplate?.transferFee),feeAmount:moneyInput((existingFee||favTemplate?.transferFee)?.amount,(existingFee||favTemplate?.transferFee)?.currency||'USD'),feeCategoryId:(existingFee||favTemplate?.transferFee)?.categoryId||'',feeSubcategory:(existingFee||favTemplate?.transferFee)?.subcategory||'',feePayee:(existingFee||favTemplate?.transferFee)?.payee||'',
@@ -200,7 +200,7 @@ export function renderEntry(root,ctx,opts={}){
     +'<p class="pf-split-total" data-split-total aria-live="polite"></p>':'')+'</div>':'';
 
   const paymentAccounts=activeAccounts(s,(original?.payments||[]).map(p=>p.accountId));
-  const paymentHtml=model.type==='expense'&&!occ&&!original?.occurrenceId&&!model.cashChange&&(paymentAccounts.length>=2||model.payments)?'<div class="pf-payment-card"><label class="pf-check-field"><input name="splitPayment" type="checkbox" '+(model.payments?'checked':'')+'> Split payment across accounts</label>'+
+  const paymentHtml=model.type==='expense'&&!model.cashChange&&(paymentAccounts.length>=2||model.payments)?'<div class="pf-payment-card"><label class="pf-check-field"><input name="splitPayment" type="checkbox" '+(model.payments?'checked':'')+'> Split payment across accounts</label>'+
     (model.payments?'<p class="pf-entry-note">Enter the actual amount paid from each account. One expense, separate account debits.</p>'+model.payments.map((p,i)=>{
       const a=s.accounts.find(x=>x.id===p.accountId),cur=a?.currency||c,cross=cur!==c;
       if(cross&&!p.fx)p.fx=core.defaultExchangeRate(s,p.accountId,model.accountId);
@@ -502,9 +502,15 @@ export function renderEntry(root,ctx,opts={}){
     if(model.recurrence&&!recurrenceEligible())throw Error('Recurring setup is not available for split or linked expenses. Remove the split or recurring setup.');
     if(model.recurrence?.installmentPlan&&amount!==model.recurrence.installmentPlan.firstAmount)throw Error('The amount changed after setting up installments. Open Recurring and review the first payment.');
     const next=copy(s);let savedMessage='';
+    const duplicateApproved=transaction=>{
+      const matches=core.possibleDuplicateTransactions(s,transaction);
+      if(!matches.length)return true;
+      return window.confirm('Possible duplicate: '+(matches.length===1?'a matching transaction already exists':matches.length+' matching transactions already exist')+' for this date, amount and account'+(transaction.payee?', and payee':'')+'. Save another anyway?');
+    };
+
     if(model.type==='transfer'){
       let fee=null;if(model.withTransferFee){const feeAmount=core.parseMoney(model.feeAmount,native);if(!feeAmount||!feeCats.some(c=>c.id===model.feeCategoryId))throw Error('Enter the fee and choose a fee category.');fee={amount:feeAmount,categoryId:model.feeCategoryId,subcategory:model.feeSubcategory||'',payee:model.feePayee.trim()};}
-      core.saveTransferWithFee(next,entry,fee,original?.id||null);savedMessage=fee?'Transfer and linked fee saved.':'Transfer saved.';
+      const transfer=core.saveTransferWithFee(next,entry,fee,original?.id||null);if(!original&&!duplicateApproved(transfer))return;savedMessage=fee?'Transfer and linked fee saved.':'Transfer saved.';
     }else if(original){const tx=core.updateTransaction(next,original.id,entry);if(model.recurrence&&recurrenceEligible()){core.createRecurringFromExpense(next,tx.id,model.recurrence);savedMessage='Transaction updated and recurring plan created.';}}
     else if(occ){
       if(f.existingExpense?.value)throw Error('Select Use existing expense to link without creating another debit.');
@@ -512,6 +518,7 @@ export function renderEntry(root,ctx,opts={}){
       core.payOccurrence(next,occ.id,entry);
     }else{
       const tx=core.addTransaction(next,entry);
+      if(!duplicateApproved(tx))return;
       if(model.recurrence&&recurrenceEligible()){core.createRecurringFromExpense(next,tx.id,model.recurrence);savedMessage='Expense saved and recurring plan created.';}
       const matches=model.recurrence?[]:core.matchingBillOccurrences(next,tx,asof);
       if(matches.length===1&&window.confirm('This expense matches '+matches[0].name+' due '+matches[0].dueDate+'. Link it to this bill? (No extra debit.)')){core.linkExistingExpense(next,matches[0].id,tx.id);savedMessage='Expense saved and linked to bill.';}

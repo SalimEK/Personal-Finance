@@ -96,3 +96,32 @@ test('future occurrence already settled blocks risky schedule shift until after 
  C.upsertBill(s,{...s.bills[0],day:29},'2027-01-01');
  assert.equal(C.occurrences(s,'2026-12-28','2026-12-28')[0].status,'paid');
 });
+
+test('mixed-currency split bill can be linked without another automatic debit',()=>{
+ const s=setup('2026-12-28');s.accounts.push({id:'lbp',name:'Cash LBP',currency:'LBP',opening:5000000});rule(s,{amount:10000,start:'2026-12-28',mode:'auto',autoRecordFrom:'2026-12-28'});
+ const t=C.addTransaction(s,{type:'expense',date:'2026-12-28',currency:'USD',amount:10000,accountId:'cash',categoryId:'home',subcategory:'Maintenance',payee:'Building manager',payments:[{accountId:'cash',amount:6000},{accountId:'lbp',amount:3580000,fx:'89500'}]});
+ const before=C.accountBalances(s);
+ assert.equal(C.existingBillExpenses(s,'rule@2026-12-28').find(x=>x.id===t.id).likelyMatch,true);
+ assert.deepEqual(C.recordDueBills(s),{recorded:0,review:1});assert.equal(s.transactions.length,1);
+ C.linkExistingExpense(s,'rule@2026-12-28',t.id);assert.deepEqual(C.accountBalances(s),before);assert.equal(C.validateState(s),true);
+ assert.deepEqual(C.recordDueBills(s),{recorded:0,review:0});assert.equal(C.occurrences(s,'2026-12-28','2026-12-28')[0].status,'paid');
+});
+test('manually recording recurring bill across two accounts updates one occurrence and both native balances',()=>{
+ const s=setup('2026-12-28');s.accounts.push({id:'lbp',name:'Cash LBP',currency:'LBP',opening:5000000});rule(s,{amount:10000,start:'2026-12-28'});
+ const t=C.payOccurrence(s,'rule@2026-12-28',{amount:11000,payments:[{accountId:'cash',amount:6000},{accountId:'lbp',amount:4475000,fx:'89500'}]});
+ assert.equal(s.transactions.length,1);assert.equal(C.accountBalances(s)[0].balance,494000);assert.equal(C.accountBalances(s)[1].balance,525000);assert.equal(C.validateState(s),true);
+ C.updateTransaction(s,t.id,{amount:10000,payments:[{accountId:'cash',amount:6000},{accountId:'lbp',amount:3580000,fx:'89500'}]});assert.equal(C.accountBalances(s)[1].balance,1420000);assert.equal(C.validateState(s),true);
+});
+test('automatic bill review catches matching manual payment even with another account or currency',()=>{
+ const s=setup('2026-12-28');s.accounts.push({id:'lbp',name:'Cash LBP',currency:'LBP',opening:5000000});rule(s,{amount:10000,start:'2026-12-28',mode:'auto',autoRecordFrom:'2026-12-28'});
+ C.addTransaction(s,{type:'expense',date:'2026-12-28',currency:'LBP',amount:8950000,fx:'89500',accountId:'lbp',categoryId:'home',subcategory:'Maintenance',payee:'Building manager'});
+ assert.deepEqual(C.recordDueBills(s),{recorded:0,review:1});assert.equal(s.transactions.length,1);
+});
+
+test('new automatic foreign currency postings use configured current rate without rewriting historical actual entries',()=>{
+ const s=setup('2026-12-28');s.accounts.push({id:'lbp',name:'Cash LBP',currency:'LBP',opening:20000000});C.setDefaultExchangeRate(s,'89500');
+ rule(s,{start:'2026-12-28',amount:8950000,currency:'LBP',fx:'89500',accountId:'lbp',mode:'auto',autoRecordFrom:'2026-12-28'});
+ assert.equal(C.recordDueBills(s).recorded,1);const old=s.transactions[0];assert.equal(old.usdMinor,10000);
+ C.setDefaultExchangeRate(s,'100000');s.settings.demoDate='2027-01-28';
+ assert.equal(C.recordDueBills(s).recorded,1);assert.equal(s.transactions[1].usdMinor,8950);assert.equal(s.transactions[1].fx,'100000');assert.equal(old.usdMinor,10000);assert.equal(old.fx,'89500');assert.equal(C.validateState(s),true);
+});

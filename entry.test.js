@@ -413,7 +413,8 @@ test('favourite split payment opens a new expense, never silently charges the fu
  const C=await import('./core.js'),s=C.demoState();s.accounts.push({id:'lbp',name:'Cash LBP',currency:'LBP',kind:'cash',opening:5000000});C.setDefaultExchangeRate(s,'89500');
  const t=C.addTransaction(s,{type:'expense',date:'2026-12-28',amount:10000,currency:'USD',accountId:'cash',categoryId:'groceries',payee:'QA split favourite',payments:[{accountId:'cash',amount:6000},{accountId:'lbp',amount:3580000,fx:'89500'}]});
  const f=C.toggleFavourite(s,t.id),h=harness(s),n=s.transactions.length;renderEntry(h.root,h.ctx,{favoriteId:f.id,revealPrivate:true});
- assert.equal(h.root.controls.paymentAmount0.value,'60');assert.equal(h.root.controls.paymentAmount1.value,'3580000');h.root.submit();
+ assert.equal(h.root.controls.paymentAmount0.value,'60');assert.equal(h.root.controls.paymentAmount1.value,'3580000');
+ globalThis.window={confirm:msg=>{assert.match(msg,/Possible duplicate/);return true;}};try{h.root.submit()}finally{delete globalThis.window}
  assert.equal(h.state.transactions.length,n+1);assert.notEqual(h.state.transactions.at(-1).id,t.id);assert.deepEqual(h.state.transactions.at(-1).payments,t.payments);
 });
 test('account verification screen compares statement date and saves independent checks, then confirms exact balance',async()=>{
@@ -476,4 +477,16 @@ test('last paid reference matches exact category/subcategory, does not prefill, 
  h.root.set('categoryId','health');h.root.controls.categoryId.onchange();assert.doesNotMatch(h.root.innerHTML,/Last paid/);
  h.ctx.privacy=true;renderEntry(h.root,h.ctx,{type:'expense',categoryId:'home',subcategory:'Maintenance',accountId:'cash'});
  h.root.querySelectorAll('[data-recent]').find(b=>b.dataset.recent==='QA provider').click();assert.doesNotMatch(h.root.innerHTML,/Last paid/);
+});
+
+test('possible duplicate warning lets user decline without saving and intentionally continue',async()=>{
+ const C=await import('./core.js'),s=demoState(),h=harness(s);
+ const source=C.addTransaction(s,{type:'expense',date:'2026-12-28',currency:'USD',amount:2400,accountId:'cash',payee:'QA barber',categoryId:'personal'}),n=s.transactions.length;
+ let allow=false,prompts=[];globalThis.window={confirm:msg=>{prompts.push(msg);return allow}};
+ try{
+  renderEntry(h.root,h.ctx,{type:'expense',accountId:'cash',categoryId:'personal'});h.root.set('amount','24');h.root.set('payee','qa BARBER');
+  h.root.submit();assert.equal(h.state.transactions.length,n);assert.equal(h.root.controls.amount.value,'24');assert.match(prompts[0],/Possible duplicate/);
+  allow=true;h.root.submit();assert.equal(h.state.transactions.length,n+1);assert.notEqual(h.state.transactions.at(-1).id,source.id);assert.equal(prompts.length,2);
+  renderEntry(h.root,h.ctx,{transactionId:source.id});h.root.submit();assert.equal(prompts.length,2);assert.equal(h.state.transactions.length,n+1);
+ }finally{delete globalThis.window}
 });

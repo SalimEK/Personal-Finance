@@ -203,7 +203,7 @@ export function paymentValue(s,row,currency){
 }
 function normalisePayments(s,e,existing){
   if(e.payments==null){delete e.payments;return null;}
-  ensure(e.type==='expense'&&!e.cashChange&&!e.transferFeeOf&&!e.occurrenceId,'Split payment is available for ordinary expenses; cash change and recurring bill postings are separate.');
+  ensure(e.type==='expense'&&!e.cashChange&&!e.transferFeeOf,'Split payment is available for expenses; cash change is a separate payment method.');
   ensure(Array.isArray(e.payments)&&e.payments.length>=2&&e.payments.length<=100,'Choose at least two payment accounts.');
   const seen=new Set();
   const rows=e.payments.map(row=>{
@@ -424,6 +424,15 @@ export function occurrences(s,start,end,asOf=stateDate(s)){
 }
 // Preserve written payee labels, but use one consistent case-insensitive comparison key.
 export const payeeKey = value => text(value).normalize('NFC').toLowerCase();
+// A duplicate is an advisory match only. Never suppress a legitimate repeated payment.
+export function possibleDuplicateTransactions(s,candidate){
+  if(!candidate||!['expense','income','transfer','refund'].includes(candidate.type))return [];
+  const accounts=t=>JSON.stringify((t.payments?.length?t.payments.map(p=>p.accountId):[t.accountId]).slice().sort());
+  const source=accounts(candidate),payee=payeeKey(candidate.payee);
+  return s.transactions.filter(t=>t.id!==candidate.id&&!t.transferFeeOf&&t.type===candidate.type&&t.date===candidate.date&&t.amount===candidate.amount&&t.currency===candidate.currency&&accounts(t)===source&&payeeKey(t.payee)===payee&&
+    (t.type!=='transfer'||t.toAccountId===candidate.toAccountId)&&(t.type!=='refund'||(t.refundOf||'')===(candidate.refundOf||'')));
+}
+
 // Only compare like-for-like purchases, not refunds or whole multi-category bills.
 export function lastPaidExpense(s,{payee,categoryId,subcategory='',date=stateDate(s),excludeId}={}){
   const key=payeeKey(payee);if(!key||!categoryId)return null;
@@ -497,9 +506,13 @@ export function deleteTransaction(s,id){
   return removed;
 }
 // Explicit reconciliation is deliberately separate from recording a new debit.
-function eligibleExpense(t,asOf){return t.type==='expense'&&!t.occurrenceId&&!t.transferFeeOf&&!t.payments&&t.date<=asOf;}
-function closeMatch(t,o){return t.accountId===o.accountId&&t.currency===o.currency&&t.amount===o.amount&&payeeKey(t.payee)===payeeKey(o.payee)&&Math.abs(days(t.date,o.dueDate))<=7;}
-function possibleAutoMatch(t,o){return t.accountId===o.accountId&&t.currency===o.currency&&t.categoryId===o.categoryId&&(t.subcategory||'')===(o.subcategory||'')&&payeeKey(t.payee)===payeeKey(o.payee)&&Math.abs(days(t.date,o.dueDate))<=7;}
+function eligibleExpense(t,asOf){return t.type==='expense'&&!t.occurrenceId&&!t.transferFeeOf&&t.date<=asOf;}
+function occurrenceCategoryMatches(t,o){return transactionAllocations(t).some(a=>a.categoryId===o.categoryId&&(a.subcategory||'')===(o.subcategory||''));}
+function payingAccountMatches(t,o){return t.accountId===o.accountId||!!t.payments?.some(p=>p.accountId===o.accountId);}
+function closeMatch(t,o){return (payingAccountMatches(t,o)||occurrenceCategoryMatches(t,o))&&t.currency===o.currency&&t.amount===o.amount&&payeeKey(t.payee)===payeeKey(o.payee)&&Math.abs(days(t.date,o.dueDate))<=7;}
+// A likely manually paid bill may have a different account, amount, or currency.
+// Pause automatic recording for review instead of duplicating the actual payment.
+function possibleAutoMatch(t,o){return occurrenceCategoryMatches(t,o)&&payeeKey(t.payee)===payeeKey(o.payee)&&Math.abs(days(t.date,o.dueDate))<=7;}
 export function existingBillExpenses(s,id,asOf=stateDate(s)){
   const o=occurrenceRaw(s,id);
   if(s.billStatuses[id]==='skipped'||s.transactions.some(t=>t.occurrenceId===id))return [];
@@ -598,15 +611,21 @@ export function reimbursementClaims(s,date=stateDate(s)){
 }
 function fixed(s,t){const original=t.type==='refund'&&t.refundOf?s.transactions.find(x=>x.id===t.refundOf):null;return !!(t.occurrenceId||t.fixed||original?.occurrenceId||original?.fixed);}
 function between(s,start,end){return s.transactions.filter(t=>inRange(t.date,start,end));}
+// Linked returns reduce the original merchant's net spending, while the
+// actual payer remains available on the ledger, reimbursement page and search.
+export function reportingPayee(s,t){
+  if(t.type==='refund'&&t.refundOf){const original=s.transactions.find(x=>x.id===t.refundOf);if(original?.payee)return original.payee;}
+  return t.payee;
+}
 export function spendingReport(s,{start,end,categoryId,accountId,payee,subcategory,flexibleOnly=false}={}){
   const date=stateDate(s),cycle=cycleFor(date,s.settings.payday);start??=cycle.start;end??=date;dateObj(start);dateObj(end);ensure(start<=end,'Invalid report date range.');
-  const source=between(s,start,end).filter(t=>(!accountId||t.accountId===accountId||t.toAccountId===accountId||t.payments?.some(p=>p.accountId===accountId))&&(!payee||payeeKey(t.payee)===payeeKey(payee))&&(!flexibleOnly||!fixed(s,t))).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt?.localeCompare(a.createdAt??'')||0);
+  const source=between(s,start,end).filter(t=>(!accountId||t.accountId===accountId||t.toAccountId===accountId||t.payments?.some(p=>p.accountId===accountId))&&(!payee||payeeKey(reportingPayee(s,t))===payeeKey(payee))&&(!flexibleOnly||!fixed(s,t))).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt?.localeCompare(a.createdAt??'')||0);
   const allocationRows=[],transactions=[];
   for(const t of source){
     const rows=accountCategoryAllocations(t).filter(a=>(!accountId||a.accountId===accountId)&&(!categoryId||a.categoryId===categoryId)&&(!subcategory||a.subcategory===subcategory));
     if((categoryId||subcategory)&&!rows.length)continue;
     transactions.push(t);
-    for(const a of rows)allocationRows.push({...a,transactionId:t.id,type:t.type,accountId:a.accountId,payee:t.payee,reimbursement:!!t.reimbursement,fixed:fixed(s,t)});
+    for(const a of rows)allocationRows.push({...a,transactionId:t.id,type:t.type,accountId:a.accountId,payee:reportingPayee(s,t),reimbursement:!!t.reimbursement,fixed:fixed(s,t)});
   }
   const income=sum(transactions.filter(t=>t.type==='income').map(postedUSD));
   const signed=a=>a.type==='refund'?-a.usdMinor:a.usdMinor;
@@ -777,7 +796,7 @@ export function recordDueBills(s,asOf=stateDate(s)){
       if(a.archived||a.active===false||c.archived||c.active===false||s.transactions.some(t=>eligibleExpense(t,asOf)&&(closeMatch(t,o)||possibleAutoMatch(t,o)))){
         setOccurrenceStatus(s,id,'failed');review++;continue;
       }
-      try{payOccurrence(s,id,{date:d,autoRecorded:true});recorded++;}
+      try{const fx=o.currency==='LBP'||a.currency==='LBP'?(defaultExchangeRate(s,a.id)||o.fx):o.fx;payOccurrence(s,id,{date:d,autoRecorded:true,fx});recorded++;}
       catch(error){setOccurrenceStatus(s,id,'failed');review++;}
     }
   }

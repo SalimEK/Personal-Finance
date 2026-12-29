@@ -88,3 +88,11 @@ test('split category details and dashboard show allocated amounts, not duplicate
  const groc=render('categories',s,{categoryId:'groceries'});assert.match(groc,/−\$70/);assert.match(groc,/Total transaction: \$100/);
  assert.doesNotMatch(render('categories',s,{categoryId:'home',privacy:true}),/\$100|\$30/);
 });
+
+test('category history defaults to all dates while current cycle budget remains separate',()=>{
+ const s=demoState();addTransaction(s,{date:'2026-10-05',type:'expense',accountId:'cash',currency:'USD',amount:1287,categoryId:'groceries',payee:'Older market'});
+ const html=render('categories',s,{categoryId:'groceries'});
+ assert.match(html,/Category history/);assert.match(html,/value="all" selected>All time/);
+ assert.match(html,/Older market/);assert.match(html,/12.87/);
+ assert.match(html,/Current pay cycle/);
+});

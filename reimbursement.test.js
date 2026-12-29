@@ -48,3 +48,12 @@ test('expected and received reimbursement survive JSON and flat/record CSV',()=>
  const start=structuredClone(s);start.transactions=[];const imported=previewCSV(exportTransactionsCSV(s),start);
  assert.equal(C.reimbursementClaim(imported.state,expense.id).received,6000);
 });
+
+test('net spending reports attribute linked reimbursement to original expense payee, not insurer',async()=>{
+ const C=await import('./core.js'),s=C.demoState();
+ const e=C.addTransaction(s,{type:'expense',date:'2026-12-28',amount:10000,currency:'USD',accountId:'cash',categoryId:'health',subcategory:'Doctor',payee:'QA Doctor',reimbursementExpectedUSD:8000});
+ const r=C.addTransaction(s,{type:'refund',date:'2026-12-28',amount:8000,currency:'USD',accountId:'bank',categoryId:'health',subcategory:'Doctor',payee:'QA Insurer',refundOf:e.id,reimbursement:true});
+ assert.equal(C.spendingReport(s,{payee:'QA Doctor'}).expenses,2000);assert.equal(C.spendingReport(s,{payee:'QA Insurer'}).expenses,0);
+ assert.equal(C.spendingReport(s,{payee:'QA Doctor'}).transactions.find(t=>t.id===r.id).payee,'QA Insurer');
+ assert.equal(C.spendingReport(s).allocationRows.find(a=>a.transactionId===r.id).payee,'QA Doctor');
+});
