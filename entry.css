@@ -260,3 +260,5 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
 .pf-tag-chips button.selected{background:#426590;color:#fff;border-color:#426590}
 .pf-tag-suggestions{max-height:120px;overflow:auto;overscroll-behavior:contain}
 .pf-tag-suggestions button[hidden]{display:none}
+
+.pf-payee-history{color:#667891;font-size:11px;line-height:1.4;margin-top:5px}

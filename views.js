@@ -41,8 +41,8 @@ const displayTransaction=(t,ctx)=>{
  const label=t.transferFeeOf?'Transfer fee · '+(t.payee||'Bank'):t.payee||kind;
  return '<div class="v-list-item"><div class="v-row"><strong class="v-wrap">'+e(label)+'</strong><strong class="v-number '+(t.type==='income'||t.type==='refund'?'v-positive':'')+'">'+e(prefix+am)+'</strong></div><div class="v-row"><span class="v-muted v-wrap">'+e(descr||kind)+'</span>'+'<span class="v-transaction-actions">'+favouriteStar(ctx.state,t)+btn('View / edit','data-edit-entry="'+e(t.id)+'"','v-quiet')+'</span></div>'+ (t.allocations?.length?'<div class="v-split-detail">'+(matchedAmount!==t.amount?'<small>Total transaction: '+e(fmtCurrency(t.amount,t.currency,ctx))+'</small>':'')+(matchedCats||C.transactionAllocations(t)).map(a=>'<p>'+e(nameOf(ctx.state.categories,a.categoryId,'Category')+(a.subcategory?' · '+a.subcategory:''))+' <strong>'+e(fmtCurrency(a.amount,t.currency,ctx))+'</strong></p>').join('')+'</div>':'')+(t.payments?.length&&matchedAmount!==t.amount?'<small>Total expense: '+e(fmtCurrency(t.amount,t.currency,ctx))+' · Category shares are proportional.</small>':'')+(t.payments?.length?'<p>Payments: '+t.payments.map(p=>e(nameOf(ctx.state.accounts,p.accountId,'Account')+' '+fmtCurrency(p.amount,ctx.state.accounts.find(a=>a.id===p.accountId)?.currency||t.currency,ctx))).join(' · ')+'</p>':'')+(t.tipAmount?'<p>Tip included: '+e(fmtCurrency(t.tipAmount,t.currency,ctx))+'</p>':'')+(t.cashChange?'<p>Cash tendered '+e(fmtCurrency(t.cashChange.tenderedAmount,'USD',ctx))+' · Change '+e(fmtCurrency(t.cashChange.receivedAmount,'LBP',ctx))+' → '+e(nameOf(ctx.state.accounts,t.cashChange.accountId,'Account'))+'</p>':'')+(transactionTags(ctx.state,t).length?'<div class="v-tx-tags">'+transactionTags(ctx.state,t).map(tag=>'<span># '+e(tag)+'</span>').join('')+'</div>':'')+(t.note?'<p>'+e(t.note)+'</p>':'')+'</div>';
 };
-const model={activity:{day:null,month:null,filter:'all'},trends:{period:'cycle',count:3,basis:'elapsed',category:'',account:'',payee:'',subcategory:'',group:'category'},lastDemo:null};
-function setup(ctx){const date=ctx.date||C.today();if(model.lastDate&&model.activity.day===model.lastDate&&model.lastDate!==date){model.activity.day=date;model.activity.month=monthStart(date)}model.lastDate=date;if(model.lastDemo!==ctx.state.demo||!model.activity.day){model.activity={day:date,month:monthStart(date),filter:'all'};model.trends={period:'cycle',count:3,basis:'elapsed',category:'',account:'',payee:'',subcategory:'',group:'category'};model.lastDemo=ctx.state.demo;editingBill=null;revealBudget=false;visualPeriod="cycle";reportFilter=null;reportError=""}return date}
+const model={search:{query:'',type:'all',account:'',limit:50,privacy:null},activity:{day:null,month:null,filter:'all'},trends:{period:'cycle',count:3,basis:'elapsed',category:'',account:'',payee:'',subcategory:'',group:'category'},lastDemo:null};
+function setup(ctx){const date=ctx.date||C.today();if(model.lastDate&&model.activity.day===model.lastDate&&model.lastDate!==date){model.activity.day=date;model.activity.month=monthStart(date)}model.lastDate=date;if(model.lastDemo!==ctx.state.demo||!model.activity.day){model.activity={day:date,month:monthStart(date),filter:'all'};model.search={query:'',type:'all',account:'',limit:50,privacy:null};model.trends={period:'cycle',count:3,basis:'elapsed',category:'',account:'',payee:'',subcategory:'',group:'category'};model.lastDemo=ctx.state.demo;editingBill=null;revealBudget=false;visualPeriod="cycle";reportFilter=null;reportError=""}return date}
 function selectedClass(active){return active?'v-selected':''}
 function mutate(ctx,fn){const draft=clone(ctx.state);const result=fn(draft);ctx.onChange(result&&result.version?result:draft)}
 function mountError(container,error){let target=container.querySelector('[data-view-error]');if(!target){target=document.createElement('p');target.className='v-error';target.dataset.viewError='';container.prepend(target)}target.textContent=error?.message||String(error)}
@@ -74,17 +74,121 @@ function renderActivity(container,ctx,date){
  }
  const txDay=tx.filter(t=>t.date===chosen), selectedOcc=allOcc.filter(o=>o.dueDate===chosen||o.paidDate===chosen);
  const summary=C.spendingReport(ctx.state,{start:chosen,end:chosen});
- let html=header('Activity','Your spending calendar. Scheduled bills stay separate until verified.');
+ let html='<header class="v-activity-header"><div><h1>Activity</h1><p>Your spending calendar. Scheduled bills stay separate until verified.</p></div><button type="button" data-action="search-all" class="v-search-icon" aria-label="Search all transactions" title="Search all transactions">'+searchIcon+'</button></header>';
  html+=card('<div class="v-row">'+btn('‹','data-month="-1" aria-label="Previous month"','v-quiet')+'<h2>'+e(monthTitle(month))+'</h2>'+btn('›','data-month="1" aria-label="Next month"','v-quiet')+'</div><div class="v-month">'+grid+'</div><div class="v-legend"><span><i class="v-dot v-paid"></i>Paid</span><span><i class="v-dot v-overdue"></i>Overdue</span><span><i class="v-dot v-upcoming"></i>Scheduled / upcoming</span><span>* Not posted</span></div>'+btn('Back to today','data-action="today"','v-quiet'));
  html+=card('<div class="v-row"><h2>'+e(titleDate(chosen))+'</h2>'+(chosen<=today?btn('＋ Add','data-action="add-day"','v-primary'):'')+'</div><div class="v-grid2"><div><p>Actual net spending</p><strong class="v-value">'+e(baseAmount(summary.expenses,ctx))+'</strong></div><div><p>Income received</p><strong class="v-value v-positive">'+e(baseAmount(summary.income,ctx))+'</strong></div></div><div class="v-filter">'+[['all','All'],['expense','Expenses'],['income','Income'],['transfer','Transfers'],['refund','Refunds'],['reimbursement','Reimbursements']].map(([k,v])=>btn(v,'data-activity-filter="'+k+'"',selectedClass(state.filter===k))).join('')+'</div><div class="v-list">'+(txDay.filter(t=>state.filter==='all'||(state.filter==='reimbursement'?t.reimbursement===true:state.filter==='refund'?t.type==='refund'&&!t.reimbursement:t.type===state.filter)).map(t=>displayTransaction(t,ctx)).join('')||'<div class="v-empty">No matching posted transactions.</div>')+'</div>');
  html+=card('<h2>Bills linked to this day</h2><p>Scheduled amounts are estimates. A paid bill appears as a real transaction on the date you pay it. Calendar amounts with * are not posted.</p>'+ (selectedOcc.map(o=>occurrenceItem(o,ctx,{controls:true})).join('')||'<div class="v-empty">No bills scheduled.</div>'));
  container.innerHTML=html;
+ bind(container,'[data-action="search-all"]','click',()=>{model.search.query='';model.search.type='all';model.search.account='';model.search.limit=50;ctx.navigate('search')});
  bind(container,'[data-day]','click',(_,el)=>{state.day=el.dataset.day;state.month=monthStart(state.day);renderActivity(container,ctx,date)});
  bind(container,'[data-month]','click',(_,el)=>{state.month=monthOffset(state.month,Number(el.dataset.month));state.day=state.month;renderActivity(container,ctx,date)});
  bind(container,'[data-action="today"]','click',()=>{state.day=today;state.month=monthStart(today);renderActivity(container,ctx,date)});
  bind(container,'[data-action="add-day"]','click',()=>ctx.openEntry({type:'expense',date:chosen}));
  bind(container,'[data-activity-filter]','click',(_,el)=>{state.filter=el.dataset.activityFilter;renderActivity(container,ctx,date)});
  entryEvents(container,ctx);occurrenceEvents(container,ctx,date);
+}
+
+
+const searchIcon='<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>';
+const searchText=value=>String(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+const searchType=t=>t.reimbursement?'reimbursement':t.transferFeeOf?'fee':t.type;
+const searchTypes=[['all','All types'],['expense','Expenses'],['income','Income'],['transfer','Transfers'],['refund','Refunds'],['reimbursement','Reimbursements'],['adjustment','Adjustments'],['fee','Transfer fees']];
+function indexedAmounts(s,t){
+ const currency=id=>s.accounts.find(a=>a.id===id)?.currency;
+ const amounts=[];
+ const add=(minor,code)=>{if(Number.isSafeInteger(minor)&&['USD','LBP'].includes(code))amounts.push({minor,code})};
+ add(t.amount,t.currency);add(t.accountAmount,currency(t.accountId));add(t.toAmount,currency(t.toAccountId));
+ for(const p of t.payments||[])add(p.amount,currency(p.accountId));
+ for(const a of t.allocations||[])add(a.amount,t.currency);
+ if(t.cashChange){add(t.cashChange.tenderedAmount,'USD');add(t.cashChange.receivedAmount,'LBP')}
+ // An included tip is part of the expense and can be searched by its actual amount.
+ add(t.tipAmount,t.currency);
+ return amounts;
+}
+function queryWords(query){
+ return searchText(query).replace(/\b(?:usd|lbp)\s+(?=\d)/g,m=>m.trim()+':')
+  .replace(/\$\s+(?=\d)/g,'$').split(/\s+/).filter(Boolean);
+}
+function currencyAmountMatches(word,amounts){
+ const match=word.match(/^(?:(usd|lbp):?|\$)?(-?\d[\d,]*(?:\.\d+)?)$/);
+ if(!match)return false;
+ const code=word.startsWith('$')?'USD':match[1]?.toUpperCase();
+ const raw=match[2].replace(/^-/, '');
+ return amounts.some(a=>{
+  if(code&&a.code!==code)return false;
+  try{return Math.abs(a.minor)===C.parseMoney(raw,a.code)}catch{return false}
+ });
+}
+const searchDateFormats=[
+ new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}),
+ new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}),
+ new Intl.DateTimeFormat('en-GB',{timeZone:'UTC'}),new Intl.DateTimeFormat('en-US',{timeZone:'UTC'}),
+ new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})
+];
+function makeSearchIndex(s,privacy){
+ const accounts=new Map(s.accounts.map(a=>[a.id,a.name])),cats=new Map(s.categories.map(a=>[a.id,a.name])),dateCache=new Map();
+ return s.transactions.map(t=>{
+  const kind=searchType(t);
+  if(!dateCache.has(t.date)){const date=D(t.date);dateCache.set(t.date,[t.date,...searchDateFormats.map(fmt=>fmt.format(date))])}
+  const categoryFields=[t.categoryId?cats.get(t.categoryId):'',t.subcategory,...(t.allocations||[]).flatMap(a=>[cats.get(a.categoryId),a.subcategory])];
+  const accountFields=[t.accountId,t.toAccountId,t.cashChange?.accountId,...(t.payments||[]).map(p=>p.accountId)].filter(Boolean).map(id=>accounts.get(id));
+  const dateFields=dateCache.get(t.date);
+  const kinds=kind==='reimbursement'?'reimbursement refund':kind==='fee'?'transfer fee expense':kind;
+  const fields=[t.payee,t.note,...categoryFields,...accountFields,...dateFields,kinds,...transactionTags(s,t)].map(searchText);
+  // Amount lookup is entirely unavailable in private mode; visible text/date fields remain searchable.
+  const amounts=privacy?[]:indexedAmounts(s,t);
+  return {t,kind,fields,amounts,currencies:amounts.map(a=>searchText(a.code))};
+ }).sort((a,b)=>b.t.date.localeCompare(a.t.date)||(b.t.createdAt||'').localeCompare(a.t.createdAt||'')||b.t.id.localeCompare(a.t.id));
+}
+function querySearchIndex(index,{query='',type='all',account=''}={}){
+ const words=queryWords(query);
+ return index.filter(({t,kind,fields,amounts,currencies})=>{
+  if(type!=='all'&&!(type==='expense'?t.type==='expense':kind===type))return false;
+  if(account&&!C.transactionUsesAccount(t,account))return false;
+  return words.every(word=>{
+   const w=word.replace(/^#/,'');
+   const explicitAmount=/^(?:usd|lbp):?\d|^\$-?\d/.test(w);
+   if(explicitAmount)return currencyAmountMatches(w,amounts);
+   return fields.some(f=>f.includes(w))||currencies.includes(w)||currencyAmountMatches(w,amounts);
+  });
+ }).map(row=>row.t);
+}
+/** All posted ledger rows, regardless of selected calendar period; one result per transaction. */
+export function searchTransactions(s,{query='',type='all',account='',privacy=false}={}){
+ return querySearchIndex(makeSearchIndex(s,privacy),{query,type,account});
+}
+function renderSearch(container,ctx){
+ const state=model.search;
+ if(state.privacy!==ctx.privacy){state.query='';state.limit=50;state.privacy=ctx.privacy}
+ container.innerHTML='<header class="v-search-header"><button type="button" data-search-back class="v-quiet">‹ Activity</button><h1>Search transactions</h1><p>Search all dates in your posted transaction history.</p></header>'+
+ card('<label>Search<input data-global-search type="search" placeholder="'+e(ctx.privacy?'Payee, category, tag, note or date':'Payee, category, tag, note, amount or date')+'" value="'+e(state.query)+'" autocomplete="off" spellcheck="false" /></label>'+
+ '<div class="v-grid2">'+field('Type','<select data-search-type>'+opts(searchTypes,state.type)+'</select>')+field('Account','<select data-search-account>'+opts([['','All accounts'],...ctx.state.accounts.map(a=>[a.id,a.name+' · '+a.currency])],state.account)+'</select>')+'</div>'+
+ (ctx.privacy?'<p>Private mode: balances and amounts are hidden, and amounts are not searchable.</p>':'<p>Try a payee, #tag, date, or an exact amount such as $24.50 or LBP 537,000.</p>')+
+ '<button type="button" data-search-clear class="v-quiet">Clear search and filters</button>','v-search-controls')+'<div data-search-results class="v-search-results"></div>';
+ const results=container.querySelector('[data-search-results]');if(!results)return;
+ const index=makeSearchIndex(ctx.state,ctx.privacy);
+ function draw(){
+  const all=querySearchIndex(index,{query:state.query,type:state.type,account:state.account});
+  const visible=all.slice(0,state.limit),groups=new Map();
+  for(const t of visible){if(!groups.has(t.date))groups.set(t.date,[]);groups.get(t.date).push(t)}
+  const transactionDetail=t=>{
+   if(t.type!=='transfer')return '';
+   const from=ctx.state.accounts.find(a=>a.id===t.accountId),to=ctx.state.accounts.find(a=>a.id===t.toAccountId);
+   if(from&&to&&Number.isSafeInteger(t.accountAmount)&&Number.isSafeInteger(t.toAmount)&&from.currency!==to.currency)return '<p>From '+e(baseAmount(t.accountAmount,ctx,from.currency))+' · To '+e(baseAmount(t.toAmount,ctx,to.currency))+'</p>';
+   return '';
+  };
+  results.innerHTML='<p class="v-search-count" role="status">'+all.length+' '+(all.length===1?'transaction':'transactions')+(all.length>visible.length?' · Showing '+visible.length:'')+'</p>'+
+   ([...groups].map(([day,rows])=>card('<h2>'+e(titleDate(day))+'</h2><div class="v-list">'+rows.map(t=>'<div class="v-search-result">'+displayTransaction(t,ctx)+transactionDetail(t)+'</div>').join('')+'</div>','v-search-group')).join('')||card('<div class="v-empty">No matching transactions. Try a different search or clear the filters.</div>'))+
+   (all.length>visible.length?btn('Show more','data-search-more','v-primary'):'');
+  entryEvents(results,ctx);bind(results,'[data-search-more]','click',()=>{state.limit+=50;draw()});
+ }
+ const input=container.querySelector('[data-global-search]'),type=container.querySelector('[data-search-type]'),account=container.querySelector('[data-search-account]');
+ bind(container,'[data-global-search]','input',(_,el)=>{state.query=el.value;state.limit=50;draw()});
+ bind(container,'[data-search-type]','change',(_,el)=>{state.type=el.value;state.limit=50;draw()});
+ bind(container,'[data-search-account]','change',(_,el)=>{state.account=el.value;state.limit=50;draw()});
+ bind(container,'[data-search-clear]','click',()=>{state.query='';state.type='all';state.account='';state.limit=50;input.value='';type.value='all';account.value='';draw();input.focus()});
+ bind(container,'[data-search-back]','click',()=>ctx.navigate('activity'));
+ draw();
 }
 
 function reportWindows(date,period,count,basis,payday){
@@ -186,7 +290,7 @@ function downloadCalendar(o,ctx){
  const url=URL.createObjectURL(new Blob([lines.join('\r\n')+'\r\n'],{type:'text/calendar;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='bill-reminder.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 let editingBill=null;
-export function resetPrivateReveals(){revealBudget=false;editingBill=null;}
+export function resetPrivateReveals(){revealBudget=false;editingBill=null;model.search.query='';model.search.privacy=null;}
 function renderBills(container,ctx,date){
  const state=ctx.state,cycle=C.cycleFor(date,state.settings.payday),derived=C.derive(state,date);
  const occurrences=derived.bills.filter(o=>o.dueDate>=cycle.start);const older=derived.bills.filter(o=>o.dueDate<cycle.start);
@@ -336,6 +440,6 @@ function renderReimbursements(container,ctx,date){
 export function renderView(name,container,ctx){
  const date=setup(ctx);if(name==='activity'&&/^\d{4}-\d{2}-\d{2}$/.test(ctx.selectedDate||'')){model.activity.day=ctx.selectedDate;model.activity.month=monthStart(ctx.selectedDate)}if(name!=='budget')revealBudget=false;
  container.classList.add('pf-view');
- try{if(name==='activity')renderActivity(container,ctx,date);else if(name==='trends')renderTrends(container,ctx,date);else if(name==='budget')renderBudget(container,ctx,date);else if(name==='bills')renderBills(container,ctx,date);else if(name==='categories')renderCategories(container,ctx,date);else if(name==='dashboard')renderDashboard(container,ctx,date);else if(name==='reports')renderReports(container,ctx,date);else if(name==='reimbursements')renderReimbursements(container,ctx,date);else throw new Error('Unknown detail page: '+name)}catch(error){container.innerHTML='';mountError(container,error)}
+ try{if(name==='activity')renderActivity(container,ctx,date);else if(name==='search')renderSearch(container,ctx);else if(name==='trends')renderTrends(container,ctx,date);else if(name==='budget')renderBudget(container,ctx,date);else if(name==='bills')renderBills(container,ctx,date);else if(name==='categories')renderCategories(container,ctx,date);else if(name==='dashboard')renderDashboard(container,ctx,date);else if(name==='reports')renderReports(container,ctx,date);else if(name==='reimbursements')renderReimbursements(container,ctx,date);else throw new Error('Unknown detail page: '+name)}catch(error){container.innerHTML='';mountError(container,error)}
 }
 export {reportWindows};

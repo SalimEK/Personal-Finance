@@ -81,3 +81,17 @@
 .pf-view.v-tags [data-tags-list]{gap:2px}.pf-view .v-tag-year select{width:auto}.pf-view.v-tags [data-tag-tx]{min-height:55px}
 
 .v-tx-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.v-tx-tags span{font-size:.73rem;padding:3px 8px;border-radius:10px;background:#edf4fc;color:#426590}
+
+/* Global Activity search, independent of displayed month. */
+.pf-view .v-activity-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0}
+.pf-view button.v-search-icon{flex:0 0 46px;display:grid;place-items:center;padding:10px;min-height:46px;width:46px;background:#f8fbff;color:#436489;border-color:#cddbea;box-shadow:0 3px 9px #304e7614}
+.pf-view .v-search-header{display:grid;gap:6px}
+.pf-view .v-search-header>button{justify-self:start;min-height:35px;padding-left:0}
+.pf-view .v-search-controls input[type=search]{min-height:48px}
+.pf-view .v-search-results{display:grid;gap:12px;min-width:0}
+.pf-view .v-search-count{padding-inline:4px;color:var(--v-muted);font-weight:700}
+.pf-view .v-search-group{gap:4px}
+.pf-view .v-search-result:not(:last-child){border-bottom:1px solid var(--v-line)}
+.pf-view .v-search-result>p{padding-bottom:8px}
+.pf-view .v-search-group h2{font-size:13px;color:var(--v-blue);margin:0 0 2px}
+.pf-view .v-search-result .v-number{white-space:normal;text-align:right;overflow-wrap:anywhere}

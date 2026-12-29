@@ -464,3 +464,16 @@ test('transaction entry selects preset tags, creates a custom tag, and removes a
  renderEntry(h.root,h.ctx,{transactionId:t.id});h.root.querySelectorAll('[data-tag-remove]').find(b=>b.dataset.tagRemove==='Christmas').click();h.root.submit();
  assert.deepEqual(h.state.transactions.at(-1).tags,['Christmas Market']);assert.equal(h.state.transactions.at(-1).amount,2450);
 });
+
+test('last paid reference matches exact category/subcategory, does not prefill, and stays private',async()=>{
+ const C=await import('./core.js'),s=demoState();
+ C.addTransaction(s,{type:'expense',date:'2026-12-12',amount:2000,currency:'USD',accountId:'cash',categoryId:'home',subcategory:'Maintenance',payee:'QA provider'});
+ C.addTransaction(s,{type:'expense',date:'2026-12-20',amount:5000,currency:'USD',accountId:'cash',categoryId:'home',subcategory:'Rent',payee:'QA provider'});
+ assert.equal(C.lastPaidExpense(s,{payee:'qa PROVIDER',categoryId:'home',subcategory:'Maintenance'}).amount,2000);
+ const h=harness(s);renderEntry(h.root,h.ctx,{type:'expense',categoryId:'home',subcategory:'Maintenance',accountId:'cash'});
+ h.root.querySelectorAll('[data-recent]').find(b=>b.dataset.recent==='QA provider').click();
+ assert.match(h.root.innerHTML,/Last paid \$20 · 12 Dec/);assert.equal(h.root.controls.amount.value,'');
+ h.root.set('categoryId','health');h.root.controls.categoryId.onchange();assert.doesNotMatch(h.root.innerHTML,/Last paid/);
+ h.ctx.privacy=true;renderEntry(h.root,h.ctx,{type:'expense',categoryId:'home',subcategory:'Maintenance',accountId:'cash'});
+ h.root.querySelectorAll('[data-recent]').find(b=>b.dataset.recent==='QA provider').click();assert.doesNotMatch(h.root.innerHTML,/Last paid/);
+});

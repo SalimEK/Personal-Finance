@@ -424,6 +424,13 @@ export function occurrences(s,start,end,asOf=stateDate(s)){
 }
 // Preserve written payee labels, but use one consistent case-insensitive comparison key.
 export const payeeKey = value => text(value).normalize('NFC').toLowerCase();
+// Only compare like-for-like purchases, not refunds or whole multi-category bills.
+export function lastPaidExpense(s,{payee,categoryId,subcategory='',date=stateDate(s),excludeId}={}){
+  const key=payeeKey(payee);if(!key||!categoryId)return null;
+  return s.transactions.filter(t=>t.type==='expense'&&!t.transferFeeOf&&!t.allocations?.length&&t.id!==excludeId&&t.date<=date&&t.categoryId===categoryId&&(t.subcategory||'')===subcategory&&payeeKey(t.payee)===key)
+    .sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt||'').localeCompare(a.createdAt||''))[0]||null;
+}
+
 export function uniquePayees(names){const seen=new Set(), result=[];for(const value of names){const label=text(value),key=payeeKey(label);if(key&&!seen.has(key)){seen.add(key);result.push(label);}}return result;}
 function addPayee(s,entry){if(entry.payee&&!s.payees.some(p=>payeeKey(p)===payeeKey(entry.payee)))s.payees.push(entry.payee);}
 export function addTransaction(s,input){
