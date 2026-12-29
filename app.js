@@ -3,7 +3,7 @@ import {createStore,renderSettings} from './settings.js';
 import {renderView} from './views.js';
 import {renderEntry,renderAccounts} from './entry.js';
 import {renderLegal} from './legal.js';
-const VERSION='1.0.8';
+const VERSION='1.0.9';
 const app=document.querySelector('#app'), nav=document.querySelector('#nav'), toastEl=document.querySelector('#toast');
 let store;
 try{store=createStore({storage:localStorage,makeEmpty:createState,makeDemo:demoState,validate:validateState});}
@@ -63,7 +63,7 @@ function renderHome(ctx){
  const {state,date,privacy}=ctx;const d=derive(state,date);const money=(x,c)=>fmt(x,c||'USD',privacy);
  const cycle=d.cycle,percent=!privacy&&d.flexibleBudget>0?Math.max(0,Math.min(100,Math.round(d.flexibleRemaining/d.flexibleBudget*100))):0;
  const income=d.income,priorExpenses=d.priorExpenses;
- let html='<header class="home-header"><div><h1 class="brand-heading"><span class="brand-prefix">Stamilevo:</span> <span class="wordmark">Finance</span></h1><p class="subtitle">Your money, in balance.</p></div><button type="button" class="gear-button" data-route="settings" aria-label="Settings">'+(state.demo?'<span class="demo-text">DEMO</span>':'')+gear()+'</button></header>';
+ let html='<header class="home-header"><div class="brand-lockup"><img class="brand-icon" src="./icon-180.png" width="40" height="40" alt="" aria-hidden="true"><div class="brand-text"><h1 class="brand-heading" aria-label="Stamilevo: Finance"><img class="brand-wordmark" src="./assets/stamilevo-finance-wordmark.svg" width="135" height="43" alt=""></h1><p class="subtitle">Your money, in balance.</p></div></div><button type="button" class="gear-button" data-route="settings" aria-label="Settings">'+(state.demo?'<span class="demo-text">DEMO</span>':'')+gear()+'</button></header>';
  html+='<button class="cycle-card" style="width:100%;text-align:left" data-route="budget"><span><strong>'+dateShort(cycle.start,'day')+' – '+dateShort(cycle.end,'day')+'</strong><span class="muted">Current pay cycle</span></span><span class="payday-chip">'+cycle.daysRemaining+' days to payday</span></button>';
  html+='<section class="overview"><div class="hero"><h2>AVAILABLE TO SPEND</h2><div><div class="large-amount">'+money(d.available)+'</div><div class="hero-caption">After bills &amp; savings</div></div><div class="hero-bottom"><div>'+(privacy?'••••':percent+'%')+' flexible budget<small>remaining</small></div><svg class="hero-ring" viewBox="0 0 48 48" aria-label="'+(privacy?'Budget progress hidden':percent+' percent remaining')+'"><circle cx="24" cy="24" r="19" fill="none" stroke="#d2e1f0" stroke-width="5"/><circle cx="24" cy="24" r="19" fill="none" stroke="#426590" stroke-width="5" pathLength="100" stroke-dasharray="'+percent+' 100"/></svg></div></div><div class="summary">'+summary('Income received',money(income),'#d9efe3','#35835b')+summary('Expenses paid',money(d.expenses),'#fae8ef','#bf5f85','Prior '+money(priorExpenses))+summary('Fixed bills left',money(d.remainingBills),'#fbf2d7','#ad8c3f')+'</div></section>';
  const accounts=d.accounts.filter(a=>!a.archived&&a.active!==false).slice(0,8);

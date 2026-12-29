@@ -1,16 +1,16 @@
 // Keep the established cache family so previous releases are cleaned up safely.
-const CACHE='personal-finance-shell-v1.0.8';
-const ASSETS=['./','./index.html','./app.js','./styles.css','./core.js','./views.js','./views.css','./entry.js','./entry.css','./settings.js','./settings.css','./manifest.webmanifest','./version.json','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png','./fonts/DMSans_400Regular.ttf','./fonts/DMSans_700Bold.ttf','./fonts/PlayfairDisplay_700Bold.ttf','./legal.js','./legal-content.js','./assets/Stamilevo-Finance-Legal-Package.pdf','./assets/finance-legal-page-1.png','./assets/finance-legal-page-2.png','./assets/finance-legal-page-3.png','./assets/finance-legal-page-4.png','./assets/finance-legal-page-5.png','./LICENSE','./fonts/DMSans-OFL.txt','./fonts/PlayfairDisplay-OFL.txt'];
+const CACHE='personal-finance-shell-v1.0.9';
+const ASSETS=['./','./index.html','./app.js','./styles.css','./core.js','./views.js','./views.css','./entry.js','./entry.css','./settings.js','./settings.css','./manifest.webmanifest','./version.json','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png','./fonts/DMSans_400Regular.ttf','./fonts/DMSans_700Bold.ttf','./fonts/PlayfairDisplay_700Bold.ttf','./legal.js','./legal-content.js','./assets/stamilevo-finance-wordmark.svg','./assets/Stamilevo-Finance-Legal-Package.pdf','./assets/finance-legal-page-1.png','./assets/finance-legal-page-2.png','./assets/finance-legal-page-3.png','./assets/finance-legal-page-4.png','./assets/finance-legal-page-5.png','./LICENSE','./fonts/DMSans-OFL.txt','./fonts/PlayfairDisplay-OFL.txt'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
  try{
   await Promise.all(ASSETS.map(async asset=>{
    const canonical=new URL(asset,self.registration.scope),fresh=new URL(canonical);
-   fresh.searchParams.set('_release','1.0.8');
+   fresh.searchParams.set('_release','1.0.9');
    const response=await fetch(fresh,{cache:'reload'});
    if(!response.ok)throw Error('Update file unavailable: '+asset);
-   if(asset==='./version.json'&&(await response.clone().json()).version!=='1.0.8')throw Error('Release not yet available');
-   if(asset==='./app.js'&&!(await response.clone().text()).includes("const VERSION='1.0.8'"))throw Error('Release files not yet available');
+   if(asset==='./version.json'&&(await response.clone().json()).version!=='1.0.9')throw Error('Release not yet available');
+   if(asset==='./app.js'&&!(await response.clone().text()).includes("const VERSION='1.0.9'"))throw Error('Release files not yet available');
    await cache.put(canonical,response);
   }));
  }catch(error){await caches.delete(CACHE);throw error}

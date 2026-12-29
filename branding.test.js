@@ -29,3 +29,43 @@ test('legacy record and backup identifiers remain unchanged and new exports carr
  assert.match(read('./legal.js'),/licenseAccepted:value/);
  assert.match(read('./views.js'),/@personal-finance\.local/);
 });
+test('approved common masthead uses the exact shared vector, approved icon and stable compact dimensions',async()=>{
+ const {createHash}=await import('node:crypto');
+ const digest=name=>createHash('sha256').update(readFileSync(new URL(name,import.meta.url))).digest('hex');
+ assert.equal(digest('./assets/stamilevo-finance-wordmark.svg'),'4f253114b364222fdabe266e0f3bf54f2515b5493aacc8475d4a8bad07db3bc3');
+ assert.equal(digest('./icon-180.png'),'4be54141a748e93346a20d381fd758c445d15938d9cf0d26105717827c27b516');
+ assert.match(read('./assets/stamilevo-finance-wordmark.svg'),/aria-label="Stamilevo: Finance"/);
+ const src=read('./app.js'),css=read('./styles.css');
+ assert.match(src,/aria-label="Stamilevo: Finance"><img class="brand-wordmark"/);
+ assert.match(src,/class="brand-icon" src="\.\/icon-180.png" width="40" height="40"/);
+ assert.match(css,/\.brand-lockup\{[^}]*gap:8px/);
+ assert.match(css,/\.brand-icon\{[^}]*width:40px;height:40px[^}]*border-radius:9px/);
+ assert.match(css,/\.brand-wordmark\{[^}]*width:135px/);
+ assert.match(css,/\.home-header \.subtitle\{font-size:11px[^}]*color:#29465f/);
+ assert.match(css,/body\[data-page="home"\] \.home-header\{min-height:55px/);
+ // 40px icon + 8px gap + 135px wordmark + 8px gear gap + 44px gear + 28px phone padding = 263px.
+ assert.ok(40+8+135+8+44+28<=320);
+ assert.ok(read('./sw.js').includes('./assets/stamilevo-finance-wordmark.svg'));
+ assert.match(read('./.github/workflows/pages.yml'),/cp assets\/stamilevo-finance-wordmark\.svg/);
+});
+test('actual entry point renders the new header plus complete demo dashboard without changing records',async()=>{
+ const {createStore}=await import('./settings.js');
+ const m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
+ const store=createStore({storage});store.getState();store.enterDemo();store.getState();const before=JSON.stringify([...m]);
+ const node=()=>({dataset:{},style:{},innerHTML:'',className:'',hidden:false,querySelectorAll(){return []}});
+ const root=node(),nav=node(),toast=node();
+ globalThis.localStorage=storage;globalThis.document={querySelector:s=>({'#app':root,'#nav':nav,'#toast':toast})[s],body:node()};
+ globalThis.window={addEventListener(){},scrollY:0,scrollTo(){}};
+ globalThis.history={replaceState(){},pushState(){}};
+ globalThis.location={protocol:'file:',pathname:'/',search:''};
+ try{
+  await import('./app.js');
+  assert.equal(document.body.dataset.page,'home');
+  assert.match(root.innerHTML,/aria-label="Stamilevo: Finance"/);assert.match(root.innerHTML,/Your money, in balance\./);
+  assert.equal((root.innerHTML.match(/class="account-coin rim"/g)||[]).length,8);
+  assert.equal((root.innerHTML.match(/class="category-item"/g)||[]).length,6);
+  assert.equal((root.innerHTML.match(/class="bill-ticket"/g)||[]).length,4);
+  assert.match(root.innerHTML,/Activity calendar/);assert.match(nav.innerHTML,/Home/);
+  assert.equal(JSON.stringify([...m]),before);
+ }finally{for(const k of ['localStorage','document','window','history','location'])delete globalThis[k]}
+});
