@@ -65,6 +65,18 @@ export function convertMoney(amount,from,to,fx){
   const [num,den]=rateRatio(fx);
   return from==='LBP'?roundRatio(BigInt(amount)*100n*den,num):roundRatio(BigInt(amount)*num,100n*den);
 }
+// Central current/default rate is never applied to already-posted records.
+export function setDefaultExchangeRate(s,input){
+  const raw=String(input??'').trim();
+  if(!raw){delete s.settings.fx;return s;}
+  ensure(/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,8})?$/.test(raw),'Enter a positive LBP per USD exchange rate (up to eight decimal places).');
+  const normalized=raw.replace(/,/g,'');rateRatio(normalized);s.settings.fx=normalized;return s;
+}
+export function defaultExchangeRate(s,...accountIds){
+  if(s.settings?.fx)return String(s.settings.fx);
+  for(const id of accountIds){const a=s.accounts.find(x=>x.id===id&&x.currency==='LBP');if(a?.fx)return String(a.fx);}
+  return '';
+}
 export const usdValue = (amount,currency,fx)=>convertMoney(amount,currency,'USD',fx);
 export function cycleFor(date,payday=27){
   dateObj(date);ensure(Number.isInteger(payday)&&payday>=1&&payday<=31,'Payday must be between 1 and 31.');

@@ -346,6 +346,14 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
   label.append(select);const saveDefault=btn('Save default account',()=>{},'primary');saveDefault.type='submit';group.append(label,saveDefault);
   group.addEventListener('submit',e=>{e.preventDefault();edit(s=>{if(select.value&&!s.accounts.some(a=>a.id===select.value&&!a.archived&&a.active!==false))throw Error('Choose an active account.');s.settings.defaultAccountId=select.value;return s},'Default account saved.')});entry.append(group);
  }
+ if(state){
+  const rates=card(host,'Exchange rate','Default rate for new USD/LBP transactions and LBP account valuation. Individual transactions can use the actual rate; posted history is never recalculated. Account-specific valuation overrides still take precedence.');
+  const form=el('form','pf-setting-form'),rate=field('LBP per 1 USD','text',state.settings.fx||'');
+  rate.inp.inputMode='decimal';rate.inp.placeholder='e.g. 89500';rate.inp.autocomplete='off';
+  const save=btn('Save exchange rate',()=>{},'primary');save.type='submit';
+  form.append(rate.wrap,para('Leave blank to remove the default. Rates are entered manually; the app does not retrieve live bank rates.'),save);
+  form.addEventListener('submit',e=>{e.preventDefault();edit(s=>Core.setDefaultExchangeRate(s,rate.inp.value),'Default exchange rate saved.');});rates.append(form);
+ }
  let privacy=card(host,'Privacy','Choose the launch view. The eye on Home temporarily hides or reveals financial amounts without changing this preference. Private mode is display privacy only; it does not encrypt data or lock the device.');
  let choice=el('div','pf-setting-segments');for(let [value,label] of [['standard','Standard'],['private','Private']]){let b=btn(label,()=>run(()=>{store.setPreferences({privacy:value});onPrivacyChange();refresh('Privacy preference saved.')}),prefs.privacy===value?'primary':'secondary');b.setAttribute('aria-pressed',String(prefs.privacy===value));choice.append(b)}privacy.append(choice);
 

@@ -29,7 +29,7 @@ class Root {
  this.form=form;
  }
  this.err=new Node();this.err.hidden=true;
- const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','reconcile-preview','change-preview','archive-account','restore-account','delete-account','account-fx'];
+ const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','reconcile-preview','change-preview','change-calculate','archive-account','restore-account','delete-account','account-fx'];
  for(const name of dnames){if(html.includes('data-'+name))this.buttons['[data-'+name+']']=new Node();}
  for(const m of html.matchAll(/data-(kind|recent|account|tx|calc-key|sub-chip|ledger-group)="([^"]+)"/g)){const n=new Node();n.dataset[m[1].replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=unesc(m[2]);(this.buttons['[data-'+m[1]+']']??=[]).push(n);}
  }
@@ -333,4 +333,20 @@ test('tip reporting and CSV retain native currency and do not increase payee spe
  const {payeeTotals}=await import('./payees.js');const p=payeeTotals(s,'2026-12-28')[0];assert.equal(p.gross,1000);assert.equal(p.net,1000);assert.equal(p.tips,100);
  const {exportTransactionsCSV,previewCSV}=await import('./settings.js');const empty=structuredClone(s);empty.transactions=[];
  assert.equal(previewCSV(exportTransactionsCSV(s),empty).state.transactions[0].tipAmount,89500);
+});
+test('default rate prefills new expenses, preserved actual historical rates, and updates only valuations',async()=>{
+ const C=await import('./core.js'),s=createState();s.accounts.push({id:'lbp',name:'Cash LBP',kind:'cash',currency:'LBP',opening:8950000});
+ C.setDefaultExchangeRate(s,'89,500');assert.equal(s.settings.fx,'89500');assert.throws(()=>C.setDefaultExchangeRate(s,'0'));
+ const h=harness(s);renderEntry(h.root,h.ctx,{type:'expense',accountId:'lbp',categoryId:'home'});assert.equal(h.root.controls.fx.value,'89500');
+ h.root.set('payee','Shop');h.root.set('amount','895000');h.root.submit();const saved=h.state.transactions[0];assert.equal(saved.fx,'89500');assert.equal(saved.usdMinor,1000);
+ const before=C.accountNetWorth(h.state,h.ctx.date).netWorth;C.setDefaultExchangeRate(h.state,'100000');assert.ok(C.accountNetWorth(h.state,h.ctx.date).netWorth<before);assert.equal(C.derive(h.state,h.ctx.date).expenses,1000);
+ renderEntry(h.root,h.ctx,{transactionId:saved.id});assert.equal(h.root.controls.fx.value,'89500');renderEntry(h.root,h.ctx,{type:'expense',accountId:'lbp',categoryId:'home'});assert.equal(h.root.controls.fx.value,'100000');
+ C.setDefaultExchangeRate(h.state,'');assert.equal(h.state.settings.fx,undefined);assert.equal(h.state.transactions[0].fx,'89500');
+});
+test('cash change rate starts with default, calculates expected LBP, and actual change overrides only transaction rate',async()=>{
+ const C=await import('./core.js'),s=createState();s.accounts.push({id:'usd',name:'Cash USD',kind:'cash',currency:'USD',opening:10000},{id:'lbp',name:'Cash LBP',kind:'cash',currency:'LBP',opening:0});C.setDefaultExchangeRate(s,'89500');
+ const h=harness(s);renderEntry(h.root,h.ctx,{type:'expense',accountId:'usd',categoryId:'home'});h.root.set('amount','14');h.root.set('payee','Demo');h.root.controls.cashChange.checked=true;h.root.controls.cashChange.onchange();
+ assert.equal(h.root.controls.changeRate.value,'89500');h.root.set('changeTender','20');h.root.querySelector('[data-change-calculate]').click();assert.equal(h.root.controls.changeReceived.value,'537000');
+ h.root.set('changeReceived','540000');h.root.controls.changeReceived.oninput();assert.equal(h.root.controls.changeRate.value,'90000');h.root.submit();
+ assert.equal(h.state.transactions[0].cashChange.fx,'90000');assert.equal(h.state.settings.fx,'89500');assert.equal(C.derive(h.state,h.ctx.date).expenses,1400);
 });
