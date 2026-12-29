@@ -3,6 +3,7 @@ import {parseMoney,formatMoney,shiftDate} from './core.js';
 const e = value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const opt=(values,selected)=>values.map(([value,label])=>'<option value="'+e(value)+'"'+(value===selected?' selected':'')+'>'+e(label)+'</option>').join('');
 const money=(amount,currency)=>amount===undefined||amount===null?'':currency==='USD'?(amount/100).toFixed(2):String(amount);
+const limits={days:366,weeks:52,months:120,years:10};
 const field=(title,html)=>'<label class="pf-field"><span>'+e(title)+'</span>'+html+'</label>';
 export const recurrenceLabel=kind=>({repeat:'Repeat',subscription:'Subscription',installment:'Installments'}[kind||'repeat']||'Repeat');
 export function recurrenceFields(defaults={}, {currency='USD',amount=0,lockedFirst=false,legacy=false}={}){
@@ -10,8 +11,9 @@ export function recurrenceFields(defaults={}, {currency='USD',amount=0,lockedFir
  const first=lockedFirst?amount:p.firstAmount??amount;
  const mode=defaults.mode==='auto'&&!defaults.autoRecordFrom&&legacy?'legacy':defaults.mode||'manual';
  return '<div class="pf-recurrence-fields"><div class="v-grid2">'+field('Recurrence type','<select name="kind">'+opt([['repeat','Repeat'],['subscription','Subscription'],['installment','Installments']],defaults.kind??'repeat')+'</select>')+
- field('Frequency','<select name="frequency">'+opt([['monthly','Monthly'],['weekly','Weekly'],['yearly','Yearly']],defaults.frequency??'monthly')+'</select>')+
+ field('Frequency','<select name="frequency">'+opt([['monthly','Monthly'],['weekly','Weekly'],['yearly','Yearly'],['custom','Custom interval']],defaults.frequency??'monthly')+'</select>')+
  field('Recording','<select name="mode">'+opt([['manual','Manual · confirm actual payment'],['auto','Automatic · record on due date'],...(legacy?[['legacy','Bank automatic · verify payment']]:[])],mode)+'</select>')+'</div>'+
+ '<div data-custom-interval class="v-grid2"'+(defaults.frequency==='custom'?'':' hidden')+'>'+field('Every','<input name="intervalCount" type="number" inputmode="numeric" min="1" max="'+(limits[defaults.interval?.unit]||52)+'" step="1" value="'+e(defaults.interval?.count??2)+'">')+field('Interval unit','<select name="intervalUnit">'+opt([['days','Days'],['weeks','Weeks'],['months','Months'],['years','Years']],defaults.interval?.unit??'weeks')+'</select>')+'</div>'+
  '<p class="pf-inline-note">Manual: confirm the amount when paid. Automatic: the app records an expense on its scheduled date (or catches up when reopened), without contacting your bank. You can edit the posted amount later.</p>'+
  '<div data-installment-fields hidden><h3>Installment plan</h3><div class="v-grid2">'+
  field('Total purchase amount','<input name="installmentTotal" inputmode="decimal" value="'+e(money(p.total,currency))+'">')+
@@ -24,6 +26,7 @@ export function recurrenceFields(defaults={}, {currency='USD',amount=0,lockedFir
 export function readRecurrence(form,currency='USD'){
  const kind=form.elements.namedItem('kind').value,frequency=form.elements.namedItem('frequency').value,mode=form.elements.namedItem('mode').value;
  const result={kind,frequency,mode};
+ if(frequency==='custom'){const count=Number(form.elements.namedItem('intervalCount').value),unit=form.elements.namedItem('intervalUnit').value;if(!Object.hasOwn(limits,unit)||!Number.isInteger(count)||count<1||count>limits[unit])throw Error('Choose a valid interval: 1–366 days, 1–52 weeks, 1–120 months or 1–10 years.');result.interval={count,unit};}
  if(kind==='installment'){
   const get=n=>form.elements.namedItem(n).value;
   const total=parseMoney(get('installmentTotal'),currency),firstAmount=parseMoney(get('installmentFirst'),currency),regularAmount=parseMoney(get('installmentRegular'),currency),finalAmount=parseMoney(get('installmentFinal'),currency),remainingCount=Number(get('installmentCount'));
@@ -38,6 +41,8 @@ export function wireRecurrenceFields(form,currencyReader=()=> 'USD'){
  const named=n=>form.elements.namedItem(n),area=form.querySelector('[data-installment-fields]'),preview=form.querySelector('[data-installment-preview]');
  if(!area)return;
  const refresh=()=>{
+  const custom=form.querySelector('[data-custom-interval]');
+  if(custom){const active=named('frequency').value==='custom',count=named('intervalCount'),unit=named('intervalUnit');custom.hidden=!active;count.disabled=unit.disabled=!active;count.required=unit.required=active;count.max=String(limits[unit.value]||52);}
   const use=named('kind').value==='installment';area.hidden=!use;
   area.querySelectorAll('input').forEach(el=>{el.disabled=!use;el.required=use});
   const standard=form.querySelector('[data-regular-bill-amount]');if(standard){standard.hidden=use;standard.querySelector('input').required=!use;standard.querySelector('input').disabled=use;}
@@ -49,6 +54,9 @@ export function wireRecurrenceFields(form,currencyReader=()=> 'USD'){
  };
  area.querySelectorAll('input').forEach(el=>el.addEventListener('input',refresh));
  named('kind').addEventListener('change',refresh);
+ named('frequency').addEventListener('change',refresh);
+ named('intervalUnit')?.addEventListener('change',refresh);
+ named('intervalCount')?.addEventListener('input',refresh);
  form.querySelector('[data-installment-calc]').onclick=()=>{
   try{
    const currency=currencyReader(),total=parseMoney(named('installmentTotal').value,currency),first=parseMoney(named('installmentFirst').value,currency),count=Number(named('installmentCount').value);

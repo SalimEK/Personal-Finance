@@ -32,7 +32,7 @@
 /* Compact recurrence setup shares the existing Finance form system. */
 .pf-recurrence-fields {display:grid;gap:.6rem}
 .pf-recurrence-fields [data-installment-fields] {border-top:1px solid rgba(90,125,163,.25);padding-top:.65rem}
-.pf-recurrence-fields [data-installment-fields][hidden], [data-regular-bill-amount][hidden] {display:none!important}
+.pf-recurrence-fields [data-installment-fields][hidden], .pf-recurrence-fields [data-custom-interval][hidden], [data-regular-bill-amount][hidden] {display:none!important}
 .pf-recurrence-fields [data-installment-fields] h3 {margin:0 0 .5rem}
 .pf-recurrence-fields .pf-field {min-width:0}
 .pf-recurrence-dialog {max-height:calc(100dvh - 2rem);overflow-y:auto}

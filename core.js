@@ -426,14 +426,45 @@ function normaliseEntry(s,input,existing={}){
   return e;
 }
 const occurrenceId=(billId,d)=>billId+'@'+d;
+// Custom intervals use civil calendar arithmetic rather than elapsed local time.
+const intervalLimits={days:366,weeks:52,months:120,years:10};
+function cadenceOf(b){
+  const frequency=b.frequency??'monthly';
+  if(frequency==='custom'){
+    const {count,unit}=b.interval??{};
+    ensure(Object.hasOwn(intervalLimits,unit)&&Number.isInteger(count)&&count>=1&&count<=intervalLimits[unit],'Choose a valid interval: 1–366 days, 1–52 weeks, 1–120 months or 1–10 years.');
+    return {count,unit};
+  }
+  const unit={weekly:'weeks',monthly:'months',yearly:'years'}[frequency];
+  ensure(typeof unit==='string','Invalid recurrence frequency.');
+  return {count:1,unit};
+}
+export function recurrenceFrequencyLabel(b){
+  if(b.frequency!=='custom')return ({weekly:'Weekly',yearly:'Yearly',monthly:'Monthly'})[b.frequency??'monthly']||'Monthly';
+  const {count,unit}=cadenceOf(b);return 'Every '+count+' '+(count===1?unit.slice(0,-1):unit);
+}
+const sameCadence=(a,b)=>{const x=cadenceOf(a),y=cadenceOf(b);return x.count===y.count&&x.unit===y.unit;};
+function cadenceDate(b,index,anchor=b.start){
+  const {count,unit}=cadenceOf(b),span=count*index;
+  const date=unit==='days'||unit==='weeks'?shiftDate(anchor,span*(unit==='weeks'?7:1)):monthOffset(anchor,span*(unit==='years'?12:1),b.day??dateObj(b.start).getUTCDate());
+  return /^\d{4}-/.test(date)?date:'9999-12-32';
+}
+function firstCadenceIndex(b,begin){
+  const {count,unit}=cadenceOf(b),first=dateObj(b.start),last=dateObj(begin);
+  let index;
+  if(unit==='days'||unit==='weeks')index=Math.max(0,Math.ceil(days(b.start,begin)/(count*(unit==='weeks'?7:1))));
+  else {
+    const months=(last.getUTCFullYear()-first.getUTCFullYear())*12+last.getUTCMonth()-first.getUTCMonth();
+    index=Math.max(0,Math.floor(months/(count*(unit==='years'?12:1))));
+  }
+  while(cadenceDate(b,index)<begin)index++;
+  return index;
+}
 function installmentSchedule(b){
   const p=b.installmentPlan; if(!p)return [];
   if(b.installmentDates)return b.installmentDates.map(x=>({...x})).sort((a,b)=>a.date.localeCompare(b.date));
   const dates=[b.start];
-  for(let i=1;i<=p.remainingCount;i++){
-    const d=b.frequency==='weekly'?shiftDate(b.start,i*7):monthOffset(b.start,i*(b.frequency==='yearly'?12:1),b.day??dateObj(b.start).getUTCDate());
-    dates.push(d);
-  }
+  for(let i=1;i<=p.remainingCount;i++){const d=cadenceDate(b,i);dateObj(d);dates.push(d);}
   const amounts=[p.firstAmount,...Array.from({length:p.remainingCount},(_,i)=>i===p.remainingCount-1?p.finalAmount:p.regularAmount)];
   return dates.map((date,i)=>({date,amount:amounts[i]}));
 }
@@ -442,26 +473,14 @@ function billDates(b,start,end){
   const first=b.start||start, last=b.end&&b.end<end?b.end:end;
   if(b.effectiveStart&&b.effectiveStart>start)start=b.effectiveStart;
   if(last<start || last<first)return [];
-  dateObj(first);dateObj(last);
-  const result=[],frequency=b.frequency??'monthly';
-  if(frequency==='weekly'){
-    let d=shiftDate(first,Math.max(0,Math.ceil(days(first,start)/7))*7);
-    for(;d<=last;d=shiftDate(d,7))if(d>=start)result.push(d);
-  }else if(frequency==='yearly'){
-    const f=dateObj(first);
-    for(let y=Math.max(f.getUTCFullYear(),dateObj(start).getUTCFullYear());y<=dateObj(last).getUTCFullYear();y++){
-      const d=monthDate(y,f.getUTCMonth(),b.day??f.getUTCDate());if(d>=first&&inRange(d,start,last))result.push(d);
-    }
-  }else{
-    const begin=start>first?start:first,day=b.day??dateObj(first).getUTCDate();
-    let d=monthOffset(begin,0,day);if(d<begin)d=monthOffset(begin,1,day);
-    for(;d<=last;d=monthOffset(d,1,day))result.push(d);
-  }
+  const begin=start>first?start:first, result=[];
+  for(let i=firstCadenceIndex({...b,start:first},begin),d=cadenceDate({...b,start:first},i);d<=last;i++,d=cadenceDate({...b,start:first},i))result.push(d);
   return result;
 }
 function occurrenceFromBill(b,d){
   const amount=b.kind==='installment'?installmentSchedule(b).find(x=>x.date===d)?.amount:b.amount;
-  return {id:occurrenceId(b.id,d),billId:b.id,name:b.name,dueDate:d,amount,currency:b.currency,fx:b.fx,usdMinor:usdValue(amount,b.currency,b.fx),accountId:b.accountId,categoryId:b.categoryId,subcategory:b.subcategory,payee:b.payee||b.name,mode:b.mode??'manual',...(b.kind?{kind:b.kind}:{}),...(b.autoRecordFrom?{autoRecordFrom:b.autoRecordFrom}:{})};
+  const customWindow=b.frequency==='custom'&&['days','weeks'].includes(b.interval?.unit)?Math.min(7,Math.floor(b.interval.count*(b.interval.unit==='weeks'?7:1)/2)):undefined;
+  return {...(customWindow===undefined?{}:{matchWindow:customWindow}),id:occurrenceId(b.id,d),billId:b.id,name:b.name,dueDate:d,amount,currency:b.currency,fx:b.fx,usdMinor:usdValue(amount,b.currency,b.fx),accountId:b.accountId,categoryId:b.categoryId,subcategory:b.subcategory,payee:b.payee||b.name,mode:b.mode??'manual',...(b.kind?{kind:b.kind}:{}),...(b.autoRecordFrom?{autoRecordFrom:b.autoRecordFrom}:{})};
 }
 function occurrenceRaw(s,id){
   const linked=s.transactions.find(t=>t.occurrenceId===id);
@@ -583,10 +602,10 @@ export function deleteTransaction(s,id){
 function eligibleExpense(t,asOf){return t.type==='expense'&&!t.occurrenceId&&!t.transferFeeOf&&t.date<=asOf;}
 function occurrenceCategoryMatches(t,o){return transactionAllocations(t).some(a=>a.categoryId===o.categoryId&&(a.subcategory||'')===(o.subcategory||''));}
 function payingAccountMatches(t,o){return t.accountId===o.accountId||!!t.payments?.some(p=>p.accountId===o.accountId);}
-function closeMatch(t,o){return (payingAccountMatches(t,o)||occurrenceCategoryMatches(t,o))&&t.currency===o.currency&&t.amount===o.amount&&payeeKey(t.payee)===payeeKey(o.payee)&&Math.abs(days(t.date,o.dueDate))<=7;}
+function closeMatch(t,o){return (payingAccountMatches(t,o)||occurrenceCategoryMatches(t,o))&&t.currency===o.currency&&t.amount===o.amount&&payeeKey(t.payee)===payeeKey(o.payee)&&Math.abs(days(t.date,o.dueDate))<=(o.matchWindow??7);}
 // A likely manually paid bill may have a different account, amount, or currency.
 // Pause automatic recording for review instead of duplicating the actual payment.
-function possibleAutoMatch(t,o){return occurrenceCategoryMatches(t,o)&&payeeKey(t.payee)===payeeKey(o.payee)&&Math.abs(days(t.date,o.dueDate))<=7;}
+function possibleAutoMatch(t,o){return occurrenceCategoryMatches(t,o)&&payeeKey(t.payee)===payeeKey(o.payee)&&Math.abs(days(t.date,o.dueDate))<=(o.matchWindow??7);}
 export function existingBillExpenses(s,id,asOf=stateDate(s)){
   const o=occurrenceRaw(s,id);
   if(s.billStatuses[id]==='skipped'||s.transactions.some(t=>t.occurrenceId===id))return [];
@@ -842,7 +861,8 @@ function validateBill(s,b){
   const acc=findAcc(s,b.accountId);if(b.currency==='LBP'||acc.currency!==b.currency)rateRatio(b.fx);
   const cat=findCat(s,b.categoryId);if(b.subcategory)ensure(cat.subcategories.includes(b.subcategory),'Invalid bill subcategory.');
   dateObj(b.start);if(b.end)dateObj(b.end);if(b.effectiveStart)dateObj(b.effectiveStart);
-  ensure(['monthly','weekly','yearly'].includes(b.frequency??'monthly'),'Invalid recurrence frequency.');
+  cadenceOf(b);
+  if(b.frequency!=='custom')ensure(b.interval===undefined,'Only custom frequencies use a custom interval.');
   ensure(['manual','auto'].includes(b.mode??'manual'),'Invalid payment mode.');
   if(b.day!==undefined)ensure(Number.isInteger(b.day)&&b.day>=1&&b.day<=31,'Invalid bill day.');
   if(b.active!==undefined)ensure(typeof b.active==='boolean','Invalid bill active value.');
@@ -855,6 +875,7 @@ function validateBill(s,b){
     ensure(Number.isInteger(p.remainingCount)&&p.remainingCount>=1&&p.remainingCount<=360,'Choose 1–360 remaining installments.');
     ensure(p.firstAmount>0&&p.regularAmount>0&&p.finalAmount>0,'Installment amounts must be positive.');
     ensure(sum([p.firstAmount,p.finalAmount,...Array.from({length:p.remainingCount-1},()=>p.regularAmount)])===p.total,'First, regular and final payments must add up to the purchase total.');
+    if(b.installmentDates===undefined)installmentSchedule(b);
     if(b.installmentDates!==undefined){
       ensure(Array.isArray(b.installmentDates)&&b.installmentDates.length===p.remainingCount+1,'Rescheduled installment count does not match purchase plan.');
       const dates=new Set();
@@ -872,6 +893,7 @@ function snapshotPrior(s,b,effectiveDate){
   s.occurrenceSnapshots??={};
   for(const o of occurrences(s,b.start,end,effectiveDate).filter(o=>o.billId===b.id)){
     const {status,transactionId,paidDate,paidAmount,paidCurrency,autoRecorded,...planned}=o;
+    if(o.dueDate>=stateDate(s)&&o.mode==='auto'&&o.autoRecordFrom&&o.autoRecordFrom<=o.dueDate&&!['paid','skipped','failed'].includes(o.status))planned.futureAuto=true;
     s.occurrenceSnapshots[o.id]=planned;
   }
 }
@@ -880,13 +902,34 @@ export function upsertBill(s,input,effectiveDate=stateDate(s)){
   const idx=s.bills.findIndex(b=>b.id===input.id);
   const old=idx<0?null:s.bills[idx];
   const b={frequency:'monthly',mode:'manual',active:true,...old,...input,id:input.id||uid()};
+  if(b.frequency!=='custom')delete b.interval;
   if(b.mode!=='auto')delete b.autoRecordFrom;
   if(input.autoRecordFrom===null)delete b.autoRecordFrom;
-  if(old?.installmentDates&&old.kind==='installment'){
-    // A resumed finite plan has explicit dates that protect its paid terms.
-    // Ordinary metadata and recording-mode edits remain available. Avoid
-    // silently regenerating this historical contract from its original start.
-    ensure(b.kind==='installment'&&b.start===old.start&&(b.day??dateObj(b.start).getUTCDate())===(old.day??dateObj(old.start).getUTCDate())&&b.frequency===old.frequency&&b.currency===old.currency&&['total','firstAmount','regularAmount','finalAmount','remainingCount'].every(k=>b.installmentPlan?.[k]===old.installmentPlan[k]),'This installment plan was rescheduled. Keep its dates and payment terms; edit individual actual payments or end it and create a new plan.');
+  if(old?.kind==='installment'){
+    const oldSchedule=installmentSchedule(old);
+    const paidIds=new Set(s.transactions.filter(t=>t.occurrence?.billId===old.id).map(t=>t.occurrenceId));
+    const historical=!!old.installmentDates||oldSchedule.some(term=>term.date<effectiveDate||paidIds.has(occurrenceId(old.id,term.date)));
+    const sameTerms=b.kind==='installment'&&b.currency===old.currency&&['total','firstAmount','regularAmount','finalAmount','remainingCount'].every(k=>b.installmentPlan?.[k]===old.installmentPlan[k]);
+    if(historical){
+      ensure(sameTerms,'This installment plan has historical obligations. Keep its purchase terms; edit individual actual payments or end it and create a new plan.');
+      const reschedule=b.start!==old.start||(b.day??dateObj(b.start).getUTCDate())!==(old.day??dateObj(old.start).getUTCDate())||!sameCadence(b,old);
+      if(reschedule){
+        ensureInstallmentReschedulable(s,old);
+        // Keep already-due terms and prepaid future terms distinct. Only the
+        // unpaid future terms move onto the newly selected cadence.
+        const keep=oldSchedule.filter(term=>term.date<effectiveDate||paidIds.has(occurrenceId(old.id,term.date)));
+        const move=oldSchedule.filter(term=>term.date>=effectiveDate&&!paidIds.has(occurrenceId(old.id,term.date)));
+        const used=new Set(keep.map(term=>term.date));
+        let i=firstCadenceIndex(b,effectiveDate>b.start?effectiveDate:b.start);
+        const moved=move.map(term=>{
+          let date=cadenceDate(b,i++);while(used.has(date))date=cadenceDate(b,i++);
+          used.add(date);return {...term,date};
+        });
+        b.installmentDates=[...keep,...moved].sort((a,b)=>a.date.localeCompare(b.date));
+        // A reviewed/skipped future occurrence belonged to the old schedule.
+        // Remove those markers only after all validation succeeds below.
+      }
+    }
   }
   if(b.kind!=='installment'){delete b.installmentPlan;delete b.installmentDates;}
   validateBill(s,b);
@@ -899,20 +942,32 @@ export function upsertBill(s,input,effectiveDate=stateDate(s)){
   }
   // If the same recurrence has already been settled in this monthly/yearly
   // period, a due-day change must not silently schedule a second payment.
-  if((b.frequency??'monthly')===(old.frequency??'monthly')&&(b.kind??'repeat')===(old.kind??'repeat')&&b.kind!=='installment'){
+  if(sameCadence(b,old)&&(b.kind??'repeat')===(old.kind??'repeat')&&b.kind!=='installment'){
     const frequency=b.frequency??'monthly';
     for(const t of s.transactions.filter(t=>t.occurrence?.billId===old.id&&t.occurrence.dueDate<effectiveDate)){
-      const due=t.occurrence.dueDate,end=frequency==='weekly'?shiftDate(due,6):frequency==='yearly'?due.slice(0,4)+'-12-31':monthOffset(due,0,31);
+      const due=t.occurrence.dueDate,end=frequency==='custom'?(cadenceDate(old,1,due)==='9999-12-32'?'9999-12-31':shiftDate(cadenceDate(old,1,due),-1)):frequency==='weekly'?shiftDate(due,6):frequency==='yearly'?due.slice(0,4)+'-12-31':monthOffset(due,0,31);
       if(end<effectiveDate)continue;
       ensure(!billDates(b,effectiveDate,end).length,'This recurrence is already paid for the period containing '+due+'. Choose a later change date to avoid a duplicate bill.');
     }
   }
-  snapshotPrior(s,old,effectiveDate);b.effectiveStart=effectiveDate;
+  snapshotPrior(s,old,effectiveDate);
+  if(old.kind==='installment'&&b.installmentDates&&b.installmentDates!==old.installmentDates){
+    const paidIds=new Set(s.transactions.filter(t=>t.occurrence?.billId===old.id).map(t=>t.occurrenceId));
+    for(const term of installmentSchedule(old))if(term.date>=effectiveDate&&!paidIds.has(occurrenceId(old.id,term.date))){
+      const id=occurrenceId(old.id,term.date);delete s.occurrenceSnapshots?.[id];delete s.billStatuses[id];
+    }
+  }
+  b.effectiveStart=effectiveDate;
   s.bills[idx]=b;return b;
 }
 export function archiveBill(s,id,effectiveDate=stateDate(s)){
   const b=s.bills.find(x=>x.id===id);ensure(b,'Bill not found.');
-  snapshotPrior(s,b,effectiveDate);b.active=false;const end=shiftDate(effectiveDate,-1);b.end=b.end&&b.end<end?b.end:end;delete b.paused;return b;
+  snapshotPrior(s,b,effectiveDate);
+  const paid=new Set(s.transactions.filter(t=>t.occurrence?.billId===id).map(t=>t.occurrenceId));
+  // Prospective edits can contain not-yet-due snapshots; ending or pausing
+  // invalidates these unpaid future dates too.
+  for(const [key,o] of Object.entries(s.occurrenceSnapshots??{}))if(o.billId===id&&o.dueDate>=effectiveDate&&!paid.has(key)){delete s.occurrenceSnapshots[key];delete s.billStatuses[key];}
+  b.active=false;const end=shiftDate(effectiveDate,-1);b.end=b.end&&b.end<end?b.end:end;delete b.paused;return b;
 }
 // A prospectively edited finite plan may retain historical occurrence IDs
 // from earlier contract terms. Do not reschedule ambiguous historical terms.
@@ -938,11 +993,11 @@ export function resumeBill(s,id,effectiveDate=stateDate(s)){
     const paid=schedule.filter(x=>paidIds.has(occurrenceId(b.id,x.date))),remaining=schedule.filter(x=>!paidIds.has(occurrenceId(b.id,x.date)));
     const used=new Set(paid.map(x=>x.date));
     const cadence={...b,kind:'repeat',active:true};delete cadence.end;delete cadence.effectiveStart;
-    const first=billDates(cadence,effectiveDate,shiftDate(effectiveDate,370))[0];
+    const first=cadenceDate(cadence,firstCadenceIndex(cadence,effectiveDate>b.start?effectiveDate:b.start));
     if(remaining.length)ensure(first,'Cannot resolve the next installment date.');
     const moved=[];let next=first,i=0;
     for(const term of remaining){
-      while(used.has(next)){i++;next=b.frequency==='weekly'?shiftDate(first,i*7):monthOffset(first,i*(b.frequency==='yearly'?12:1),b.day??dateObj(b.start).getUTCDate());}
+      while(used.has(next)){i++;next=cadenceDate(b,i,first);}
       moved.push({date:next,amount:term.amount});used.add(next);
     }
     const dates=[...paid,...moved].sort((a,b)=>a.date.localeCompare(b.date));
@@ -961,9 +1016,16 @@ export function recordDueBills(s,asOf=stateDate(s)){
   dateObj(asOf);ensure(asOf<=stateDate(s),'Cannot record future transactions.');
   let recorded=0,review=0;
   for(const b of s.bills){
-    if(b.active===false||b.mode!=='auto'||!b.autoRecordFrom||b.autoRecordFrom>asOf)continue;
-    const begin=b.autoRecordFrom>b.start?b.autoRecordFrom:b.start;
-    for(const d of billDates(b,begin,asOf)){
+    if(b.active===false)continue;
+    const scheduled=new Set();
+    if(b.mode==='auto'&&b.autoRecordFrom&&b.autoRecordFrom<=asOf){
+      const begin=b.autoRecordFrom>b.start?b.autoRecordFrom:b.start;
+      for(const d of billDates(b,begin,asOf))scheduled.add(d);
+    }
+    // Dates before a future effective edit retain their old opt-in and terms.
+    // Snapshot only explicitly eligible future auto rows, not arbitrary old history.
+    for(const o of Object.values(s.occurrenceSnapshots??{}))if(o.billId===b.id&&o.futureAuto&&b.effectiveStart&&o.dueDate<b.effectiveStart&&o.dueDate<=asOf&&(!b.autoRecordFrom||o.dueDate>=b.autoRecordFrom))scheduled.add(o.dueDate);
+    for(const d of [...scheduled].sort()){
       const id=occurrenceId(b.id,d);
       if(s.billStatuses[id]||s.transactions.some(t=>t.occurrenceId===id))continue;
       const o=occurrenceRaw(s,id);
@@ -987,7 +1049,7 @@ export function createRecurringFromExpense(s,transactionId,input={}){
   const kind=input.kind??'repeat',mode=input.mode==='auto'?'auto':'manual';
   const start=input.dueDate??t.date;dateObj(start);
   ensure(!t.payments,'Set up recurring bills separately from split payments.');
-  const b={id,name,payee:t.payee||name,amount:t.amount,currency:t.currency,fx:t.fx,accountId:t.accountId,categoryId:t.categoryId,subcategory:t.subcategory||'',day:Number(start.slice(8)),start,frequency,kind,mode,active:true};
+  const b={id,name,payee:t.payee||name,amount:t.amount,currency:t.currency,fx:t.fx,accountId:t.accountId,categoryId:t.categoryId,subcategory:t.subcategory||'',day:Number(start.slice(8)),start,frequency,kind,mode,active:true,...(frequency==='custom'?{interval:input.interval}:{})};
   if(mode==='auto')b.autoRecordFrom=stateDate(s);
   if(kind==='installment'){
     ensure(input.installmentPlan?.firstAmount===t.amount,'The expense amount has changed. Review the installment plan.');
@@ -996,7 +1058,7 @@ export function createRecurringFromExpense(s,transactionId,input={}){
   }
   // Schedule the paid transaction on its real date, then subsequent recurring dates.
   // A unique match is already offered by the entry form; avoid duplicate identical schedules here.
-  const existing=s.bills.find(x=>x.active!==false&&x.accountId===b.accountId&&x.categoryId===b.categoryId&&(x.subcategory||'')===b.subcategory&&payeeKey(x.payee||x.name)===payeeKey(b.payee)&&x.currency===b.currency&&x.frequency===b.frequency&&(x.kind??'repeat')===kind&&(payeeKey(x.name)===payeeKey(b.name)||x.amount===b.amount));
+  const existing=s.bills.find(x=>x.active!==false&&x.accountId===b.accountId&&x.categoryId===b.categoryId&&(x.subcategory||'')===b.subcategory&&payeeKey(x.payee||x.name)===payeeKey(b.payee)&&x.currency===b.currency&&sameCadence(x,b)&&(x.kind??'repeat')===kind&&(payeeKey(x.name)===payeeKey(b.name)||x.amount===b.amount));
   ensure(!existing,'A similar recurring bill already exists. Link the expense to its existing occurrence instead.');
   upsertBill(s,b,stateDate(s));linkExistingExpense(s,occurrenceId(b.id,start),t.id);
   return b;
@@ -1137,6 +1199,8 @@ export function validateState(s){
     if(o.subcategory)ensure(findCat(s,o.categoryId).subcategories.includes(o.subcategory),'Invalid occurrence subcategory.');
     ensure(['auto','manual'].includes(o.mode),'Invalid planned payment mode.');
     if(o.autoRecordFrom!==undefined){dateObj(o.autoRecordFrom);ensure(o.mode==='auto','Invalid automatic recording snapshot.');}
+    if(o.futureAuto!==undefined)ensure(o.futureAuto===true&&o.mode==='auto'&&o.autoRecordFrom&&o.dueDate>=o.autoRecordFrom,'Invalid future automatic snapshot.');
+    if(o.matchWindow!==undefined)ensure(Number.isInteger(o.matchWindow)&&o.matchWindow>=0&&o.matchWindow<=7,'Invalid occurrence matching window.');
     if(o.kind!==undefined)ensure(['repeat','subscription','installment'].includes(o.kind),'Invalid occurrence recurrence type.');
   }
   for(const [id,o] of Object.entries(s.occurrenceSnapshots??{}))validateOccurrence(o,id);
