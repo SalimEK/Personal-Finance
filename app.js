@@ -1,16 +1,16 @@
-import {createState,demoState,validateState,today,derive,occurrences,formatMoney,usdMinor} from './core.js';
+import {createState,demoState,validateState,today,derive,occurrences,formatMoney,usdMinor,favoriteCategories,setFavoriteCategories} from './core.js';
 import {createStore,renderSettings} from './settings.js';
 import {renderView,resetPrivateReveals} from './views.js';
 import {renderEntry,renderAccounts} from './entry.js';
 import {renderLegal} from './legal.js';
 import {createDraftGuard,isFinanceStorageEvent} from './drafts.js';
-const VERSION='1.0.13';
+const VERSION='1.0.14';
 const app=document.querySelector('#app'), nav=document.querySelector('#nav'), toastEl=document.querySelector('#toast');
 let store;
 try{store=createStore({storage:localStorage,makeEmpty:createState,makeDemo:demoState,validate:validateState});}
 catch(error){app.textContent='Your saved record could not be opened. It has not been erased. Please reload or recover via your device backup.';throw error;}
 const routes=new Set(['home','activity','budget','more','accounts','settings','legal','bills','trends','categories','dashboard','reports','lists','entry']);
-let route={name:'home'},entryReturn={name:'home'},toastTimer,scrollToRestore=null,lastRenderDate=today();
+let route={name:'home'},entryReturn={name:'home'},toastTimer,scrollToRestore=null,lastRenderDate=today(),quickAddDialog=null;
 const drafts=createDraftGuard();
 let sessionPrivacy=null,launchPrivacy=null;
 function effectivePrivacy(){const next=store.getPreferences().privacy==='private';if(launchPrivacy!==next){launchPrivacy=next;sessionPrivacy=null}return sessionPrivacy??launchPrivacy}
@@ -27,6 +27,9 @@ const glyphs={
  personal:'<rect x="2" y="6" width="20" height="12" rx="5"/><path d="M9 12h6"/>',
  home:'<path d="M2 10 12 2l10 8M5 9v12h14V9M10 21v-7h4v7"/>',
  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M7 2v6M17 2v6M7 14h4m4 0h2m-10 4h3"/>',
+ income:'<path d="M12 2v13m-5-5 5 5 5-5M3 15v6h18v-6"/>',
+ transfer:'<path d="M3 7h18m-5-5 5 5-5 5M21 17H3m5-5-5 5 5 5"/>',
+ close:'<path d="m5 5 14 14M19 5 5 19"/>',
  plus:'<path d="M12 3v18M3 12h18"/>',
  budget:'<circle cx="12" cy="12" r="10"/><path d="M12 2v10l8 6M12 12l-8 6"/>',
  more:'<circle cx="4" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="20" cy="12" r="1"/>',
@@ -70,7 +73,54 @@ function openEntry(options={}){
 }
 function closeEntry(){navigate(entryReturn.name,entryReturn,true)}
 function stateContext(){const state=store.getState();return {state,date:dateFor(state),privacy:effectivePrivacy(),reminderLeadDays:store.getPreferences().reminderLeadDays??3,onChange:save,navigate,openEntry,closeEntry,announce,confirmDiscard:discardInternal,clearDraft:()=>drafts.clear()}}
-function renderNav(){nav.hidden=route.name==='entry';nav.style.display=route.name==='entry'?'none':'';let n=route.name;if(['accounts','settings','legal','categories'].includes(n))n='home';if(['bills','trends','dashboard','reports','lists'].includes(n))n='more';nav.innerHTML=[['home','Home','home'],['activity','Activity','calendar'],['entry','Add','plus'],['budget','Budget','budget'],['more','More','more']].map(([key,label,ico])=>'<button type="button" data-route="'+key+'" class="'+(n===key?'active':'')+'" '+(n===key?'aria-current="page"':'')+'>'+(key==='entry'?'<span class="add-icon">'+icon(ico)+'</span>':icon(ico))+'<span>'+label+'</span></button>').join('');nav.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>b.dataset.route==='entry'?openEntry():navigate(b.dataset.route)))}
+function renderNav(){nav.hidden=route.name==='entry';nav.style.display=route.name==='entry'?'none':'';let n=route.name;if(['accounts','settings','legal','categories'].includes(n))n='home';if(['bills','trends','dashboard','reports','lists'].includes(n))n='more';nav.innerHTML=[['home','Home','home'],['activity','Activity','calendar'],['entry','Add','plus'],['budget','Budget','budget'],['more','More','more']].map(([key,label,ico])=>'<button type="button" data-route="'+key+'" class="'+(n===key?'active':'')+'" '+(n===key?'aria-current="page"':'')+'>'+(key==='entry'?'<span class="add-icon">'+icon(ico)+'</span>':icon(ico))+'<span>'+label+'</span></button>').join('');nav.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>b.dataset.route==='entry'?openQuickAdd():navigate(b.dataset.route)))}
+function closeQuickAdd(){
+ const dialog=quickAddDialog;if(!dialog)return;quickAddDialog=null;
+ if(dialog.open)dialog.close();dialog.remove();
+}
+function openQuickAdd(){
+ if(quickAddDialog?.open)return;
+ const source=store.getState();const active=source.categories.filter(c=>!c.archived&&c.active!==false);
+ const dialog=document.createElement('dialog');dialog.className='quick-add-dialog';dialog.setAttribute('aria-labelledby','quick-add-title');
+ document.body.append(dialog);quickAddDialog=dialog;
+ const original=favoriteCategories(source).map(c=>c.id);let selected=[...original],editing=false;
+ const iconFor=c=>c.icon||'wallet';
+ function tile(c,compact=false){const [bg,fg]=color(c.color,source.categories.findIndex(x=>x.id===c.id));const chosen=editing&&selected.includes(c.id);
+  return '<button type="button" class="quick-add-tile'+(compact?' compact':'')+(chosen?' selected':'')+'" style="'+style(bg,fg)+'" data-quick-category="'+esc(c.id)+'" aria-label="'+esc(editing?c.name:'Add expense: '+c.name)+'"'+(editing?' aria-pressed="'+chosen+'"':'')+'><span class="quick-add-icon">'+icon(iconFor(c))+'</span><span class="quick-add-name">'+esc(c.name)+'</span>'+(chosen?'<span class="quick-add-check">'+icon('check')+'</span>':'')+'</button>'}
+ function draw(keepScroll=false){
+  const prev=keepScroll?dialog.querySelector('.quick-add-scroll')?.scrollTop||0:0;
+  const max=Math.min(6,active.length);
+  const favorites=original.map(id=>active.find(c=>c.id===id)).filter(Boolean);
+  const others=active.filter(c=>!original.includes(c.id));
+  dialog.innerHTML='<div class="quick-add-grip" aria-hidden="true"></div><header class="quick-add-header"><h1 id="quick-add-title">'+(editing?'Edit favourites':'Add transaction')+'</h1><button type="button" class="quick-add-close" data-quick-close aria-label="Close">'+icon('close')+'</button></header>'
+   +'<div class="quick-add-scroll">'+(editing?'<p class="quick-add-instruction">Choose '+max+' categories for the homepage and quick entry. <strong>'+selected.length+' / '+max+'</strong></p><div class="quick-add-grid">'+active.map(c=>tile(c,true)).join('')+'</div>':
+   '<div class="quick-add-section-title"><h2>Favourites</h2><button type="button" data-quick-edit>Edit favourites</button></div><div class="quick-add-grid">'+favorites.map(c=>tile(c)).join('')+'</div>'
+   +(others.length?'<h2 class="quick-add-other-title">Other expense categories</h2><div class="quick-add-grid">'+others.map(c=>tile(c,true)).join('')+'</div>':'')+(!active.length?'<p class="quick-add-instruction">No active expense categories. Manage your categories in More.</p>':''))+'<p class="quick-add-error" role="status"></p></div>'
+   +'<footer class="quick-add-footer">'+(editing?'<button type="button" class="secondary" data-quick-cancel>Cancel</button><button type="button" class="primary" data-quick-save'+(selected.length!==max?' disabled':'')+'>Save favourites</button>':'<button type="button" class="quick-add-income" data-quick-kind="income">'+icon('income')+'<span>Add income</span></button><button type="button" class="quick-add-transfer" data-quick-kind="transfer">'+icon('transfer')+'<span>Transfer</span></button>')+'</footer>';
+  const sc=dialog.querySelector('.quick-add-scroll');if(sc)sc.scrollTop=prev;
+ }
+ const report=message=>{const el=dialog.querySelector('.quick-add-error');if(el)el.textContent=message};
+ dialog.addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if(!button){if(event.target===dialog)closeQuickAdd();return}
+  const d=button.dataset;
+  if('quickClose'in d){closeQuickAdd();return}
+  if('quickEdit'in d){editing=true;selected=[...original];draw();return}
+  if('quickCancel'in d){editing=false;draw();return}
+  if('quickCategory'in d){
+   const id=d.quickCategory;
+   if(editing){if(selected.includes(id))selected=selected.filter(x=>x!==id);else if(selected.length<Math.min(6,active.length))selected.push(id);else{report('Remove a favourite first to choose another.');return}draw(true);dialog.querySelectorAll('[data-quick-category]').forEach(tile=>{if(tile.dataset.quickCategory===id)tile.focus({preventScroll:true})});return}
+   closeQuickAdd();openEntry({type:'expense',categoryId:id});return
+  }
+  if('quickKind'in d){closeQuickAdd();openEntry({type:d.quickKind});return}
+  if('quickSave'in d){
+   try{if(!drafts.discard())return;const next=store.getState();setFavoriteCategories(next,selected);store.save(next);drafts.clear();closeQuickAdd();render(true);openQuickAdd();announce('Favourites saved.')}catch(error){report(error.message||'Could not save favourites.')}
+  }
+ });
+ dialog.addEventListener('cancel',event=>{event.preventDefault();closeQuickAdd()});
+ dialog.addEventListener('close',()=>{if(quickAddDialog===dialog)quickAddDialog=null;dialog.remove()});
+ draw();dialog.showModal();
+}
 function section(title,link,name,body){return '<section class="home-section"><div class="section-title"><h2>'+title+'</h2><button class="link-button" data-route="'+name+'">'+link+' →</button></div>'+body+'</section>'}
 function summary(label,value,bg,fg,prior){return '<div class="summary-pill rim" style="'+style(bg,fg)+'"><label>'+label+'</label><div class="summary-value">'+(prior?'<small>'+prior+'</small>':'')+'<strong>'+value+'</strong></div></div>'}
 function svgTicket(bg,fg){const rimColor='#'+[1,3,5].map(k=>Math.round(parseInt(fg.slice(k,k+2),16)*.3+255*.7).toString(16).padStart(2,'0')).join('');const path='M12 1 H177 Q188 1 188 12 V21 A9.5 9.5 0 0 0 188 40 V49 Q188 60 177 60 H12 Q1 60 1 49 V40 A9.5 9.5 0 0 0 1 21 V12 Q1 1 12 1Z';return '<svg class="ticket-shape" viewBox="0 0 189 61" preserveAspectRatio="none" aria-hidden="true"><path d="'+path+'" fill="'+bg+'" stroke="'+rimColor+'" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M12 3 H177 Q186 3 186 12 V19.3 A11.5 11.5 0 0 0 186 41.7 V49 Q186 58 177 58 H12 Q3 58 3 49 V41.7 A11.5 11.5 0 0 0 3 19.3 V12 Q3 3 12 3Z" fill="none" stroke="#fcfdff" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>'}
@@ -84,8 +134,8 @@ function renderHome(ctx){
  const accounts=d.accounts.filter(a=>!a.archived&&a.active!==false).slice(0,8);
  const accountHtml=accounts.map((a,i)=>{const [bg,fg]=color(a.color,i);return '<button class="account-coin rim" style="'+style(bg,fg)+'" data-account="'+esc(a.id)+'" title="'+esc(a.name)+'">'+icon(a.icon||['bank','card','wallet','wallet','diamond','bank','diamond','wallet'][i])+'<span class="coin-name">'+esc(a.name)+'</span><strong class="coin-balance">'+money(a.balance,a.currency)+'</strong></button>'}).join('');
  html+=section('Accounts','All accounts','accounts',accountHtml?'<div class="account-grid">'+accountHtml+'</div>':'<div class="empty-card">No accounts yet. <button class="link-button" data-route="accounts">Add an account →</button></div>');
- const categories=d.categories.filter(c=>!c.archived&&c.active!==false).slice(0,6);
- const categoryHtml=categories.map((c,i)=>{const [bg,fg]=color(c.color,i);const progress=!privacy&&c.limit>0?Math.min(100,Math.max(0,c.spent/c.limit*100)):0;return '<button type="button" class="category-item" data-category="'+esc(c.id)+'" style="'+style(bg,fg)+';--progress:'+progress+'%"><span class="category-line"><span class="category-ring">'+icon(c.icon||['food','card','fuel','home','diamond','wallet'][i])+'</span><span class="category-name">'+esc(c.name)+'</span></span><strong class="category-money">'+money(c.spent)+' / '+(c.limitConfigured?money(c.limit):'—')+'</strong><span class="category-prior">'+(c.priorKnown?'Prior '+money(c.prior)+' · same day':'No prior records')+'</span></button>'}).join('');
+ const categories=favoriteCategories(state,d.categories);
+ const categoryHtml=categories.map((c,i)=>{const [bg,fg]=color(c.color,state.categories.findIndex(x=>x.id===c.id));const progress=!privacy&&c.limit>0?Math.min(100,Math.max(0,c.spent/c.limit*100)):0;return '<div class="category-card"><button type="button" class="category-item" data-category="'+esc(c.id)+'" style="'+style(bg,fg)+';--progress:'+progress+'%"><span class="category-line"><span class="category-ring">'+icon(c.icon||['food','card','fuel','home','diamond','wallet'][i])+'</span><span class="category-name">'+esc(c.name)+'</span></span><strong class="category-money">'+money(c.spent)+' / '+(c.limitConfigured?money(c.limit):'—')+'</strong><span class="category-prior">'+(c.priorKnown?'Prior '+money(c.prior)+' · same day':'No prior records')+'</span></button><button type="button" class="category-add" data-category-add="'+esc(c.id)+'" aria-label="Add expense: '+esc(c.name)+'">'+icon('plus')+'</button></div>'}).join('');
  html+=section('Spending categories','All categories','categories','<div class="white-block category-grid">'+categoryHtml+'</div>');
  const sorted=[...d.bills].sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,4);
  const billHtml=sorted.map((b,i)=>{const [bg,fg]=b.status==='paid'?['#d9eddd','#387f56']:b.status==='overdue'||b.status==='failed'?['#f7dfe8','#b35a80']:b.mode==='auto'?['#c3daf8','#3977b4']:i%2===1&&i!==3?['#f8efc7','#9d7c2a']:['#f7dfe8','#b35a80'];const label=b.status==='paid'?'Paid':b.status==='skipped'?'Skipped':b.status==='failed'?'Failed · review':b.status==='overdue'?'Overdue · pay':b.status==='pending'?'Verify charge':b.mode==='auto'?'Auto scheduled':'Mark paid';return '<button type="button" class="bill-ticket" style="'+style(bg,fg)+'" data-occurrence="'+esc(b.id)+'" data-txn="'+esc(b.transactionId||'')+'" data-status="'+esc(b.status)+'">'+svgTicket(bg,fg)+'<span class="bill-name">'+esc(b.name)+'</span><strong class="bill-value">'+money(b.amount,b.currency)+'</strong><span class="bill-date">'+dateShort(b.dueDate)+'</span><span class="bill-status">'+label+'</span></button>'}).join('');
@@ -93,13 +143,14 @@ function renderHome(ctx){
  const first=datePlus(date,-dateParts(date).getDay()),last=datePlus(first,6);const weekBills=occurrences(state,first,last,date);
  const week=Array.from({length:7},(_,i)=>{const day=datePlus(first,i);const postings=state.transactions.filter(t=>t.date===day&&['expense','refund'].includes(t.type));const regular=postings.filter(t=>!t.occurrenceId).reduce((sum,t)=>sum+(t.type==='refund'?-1:1)*usdMinor(t),0);const paid=postings.filter(t=>t.occurrenceId).reduce((sum,t)=>sum+usdMinor(t),0);const due=weekBills.filter(b=>b.dueDate===day&&!['paid','skipped'].includes(b.status));const outstanding=due.reduce((sum,b)=>sum+b.usdMinor,0);let billAmt=paid||outstanding;let cls=due.some(b=>['overdue','failed'].includes(b.status))?'bill-overdue':'bill-upcoming';let dtext=regular?'<span class="week-value">'+money(regular)+'</span>':(!billAmt?'<span class="week-value">—</span>':'');if(paid)dtext+='<span class="week-bill bill-paid">'+money(paid)+'*</span>';if(outstanding)dtext+='<span class="week-bill '+cls+'">'+money(outstanding)+'*</span>';return '<button class="week-cell'+(day===date?' selected':'')+'" type="button" data-day="'+day+'" aria-label="'+esc(day)+(regular?', spending '+money(regular):'')+(billAmt?', '+(paid?'paid bill':'scheduled bill')+' '+money(billAmt):'')+'"><span class="dow">'+['S','M','T','W','T','F','S'][i]+'</span><strong>'+dateParts(day).getDate()+'</strong>'+dtext+'</button>'}).join('');
  html+=section('Activity calendar','Full calendar','activity','<div class="white-block week">'+week+'</div><div class="legend" aria-label="Bill status legend"><span class="bill-paid">* Paid</span><span class="bill-overdue">* Overdue</span><span class="bill-upcoming">* Upcoming</span></div>');
- app.innerHTML=html;app.querySelectorAll('[data-privacy-eye]').forEach(b=>b.addEventListener('click',togglePrivacy));app.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.route)));app.querySelectorAll('[data-account]').forEach(b=>b.addEventListener('click',()=>navigate('accounts',{accountId:b.dataset.account})));app.querySelectorAll('[data-category]').forEach(b=>b.addEventListener('click',()=>navigate('categories',{categoryId:b.dataset.category})));app.querySelectorAll('[data-occurrence]').forEach(b=>b.addEventListener('click',()=>b.dataset.status==='skipped'?navigate('bills'):openEntry(b.dataset.txn?{transactionId:b.dataset.txn}:{type:'expense',occurrenceId:b.dataset.occurrence})));app.querySelectorAll('[data-day]').forEach(b=>b.addEventListener('click',()=>navigate('activity',{selectedDate:b.dataset.day})));
+ app.innerHTML=html;app.querySelectorAll('[data-privacy-eye]').forEach(b=>b.addEventListener('click',togglePrivacy));app.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.route)));app.querySelectorAll('[data-account]').forEach(b=>b.addEventListener('click',()=>navigate('accounts',{accountId:b.dataset.account})));app.querySelectorAll('[data-category]').forEach(b=>b.addEventListener('click',()=>navigate('categories',{categoryId:b.dataset.category})));app.querySelectorAll('[data-category-add]').forEach(b=>b.addEventListener('click',()=>openEntry({type:'expense',categoryId:b.dataset.categoryAdd})));app.querySelectorAll('[data-occurrence]').forEach(b=>b.addEventListener('click',()=>b.dataset.status==='skipped'?navigate('bills'):openEntry(b.dataset.txn?{transactionId:b.dataset.txn}:{type:'expense',occurrenceId:b.dataset.occurrence})));app.querySelectorAll('[data-day]').forEach(b=>b.addEventListener('click',()=>navigate('activity',{selectedDate:b.dataset.day})));
 }
 function renderMore(ctx){
  const entries=[['Recurring bills','Manage scheduled payments and subscriptions','bills','calendar'],['Spending trends','Compare spending across pay cycles or months','trends','chart'],['Dashboards','Visual spending, income and budget charts','dashboard','budget'],['Reports','Custom date ranges and detailed breakdowns','reports','chart'],['Categories &amp; Payees','Manage categories, subcategories and payees','lists','settings']];
  app.innerHTML='<header class="page-heading"><button class="back" data-route="home" aria-label="Back">‹</button><h1>More</h1></header><section class="card more-menu">'+entries.map(([n,desc,r,ico])=>'<button class="list-row more-row" data-route="'+r+'"><span class="more-icon">'+icon(ico)+'</span><span><strong>'+n+'</strong><small class="muted">'+desc+'</small></span><span class="more-chevron">›</span></button>').join('')+'</section>';app.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.route)))
 }
 function render(preserve=false){
+ if(quickAddDialog?.open)closeQuickAdd();
  const top=window.scrollY;lastRenderDate=today();
  document.body.dataset.page=route.name;
  try{

@@ -280,6 +280,19 @@ export function priorCycles(s,date=stateDate(s),count=6,sameElapsed=true){
     return {...spendingReport(s,{start,end}),cycleEnd,sameElapsed};
   });
 }
+// The same six favourites drive the overview and the quick-entry sheet.
+export function favoriteCategories(s,categories=s.categories){
+  const active=categories.filter(c=>!c.archived&&c.active!==false);
+  const wanted=Array.isArray(s.settings.favoriteCategoryIds)?s.settings.favoriteCategoryIds:[];
+  const selected=[...new Set(wanted)].map(id=>active.find(c=>c.id===id)).filter(Boolean).slice(0,6);
+  for(const c of active){if(selected.length>=6)break;if(!selected.some(x=>x.id===c.id))selected.push(c);}
+  return selected;
+}
+export function setFavoriteCategories(s,ids){
+  const active=s.categories.filter(c=>!c.archived&&c.active!==false);
+  ensure(Array.isArray(ids)&&ids.length===Math.min(6,active.length)&&new Set(ids).size===ids.length&&ids.every(id=>active.some(c=>c.id===id)),'Choose six available categories (or all if fewer than six).');
+  s.settings.favoriteCategoryIds=[...ids];return s;
+}
 export function derive(s,date=stateDate(s)){
   const cycle=cycleFor(date,s.settings.payday),current=spendingReport(s,{start:cycle.start,end:date});
   const previous=priorCycles(s,date,1,true)[0], priorFlex=spendingReport(s,{start:previous.start,end:previous.end,flexibleOnly:true}), currentFlex=spendingReport(s,{start:cycle.start,end:date,flexibleOnly:true});
@@ -369,6 +382,7 @@ export function validateState(s){
   for(const key of ['expectedIncome','savingsTarget','carryover','buffer'])if(settings[key]!==undefined)int(settings[key],key);
   if(settings.fx!==undefined&&settings.fx!=='')rateRatio(settings.fx);
   if(settings.privacy!==undefined)ensure(['standard','private'].includes(settings.privacy),'Invalid privacy option.');
+  if(settings.favoriteCategoryIds!==undefined)ensure(Array.isArray(settings.favoriteCategoryIds)&&settings.favoriteCategoryIds.length<=6&&settings.favoriteCategoryIds.every(id=>typeof id==='string'&&id.trim())&&new Set(settings.favoriteCategoryIds).size===settings.favoriteCategoryIds.length,'Invalid favourite categories.');
   if(settings.demoDate!==undefined){ensure(s.demo===true,'Demo date applies to demo data only.');dateObj(settings.demoDate);}
   if(s.demo!==undefined)ensure(typeof s.demo==='boolean','Invalid demo mode.');
   const accountIds=ids(s.accounts,'account'),catIds=ids(s.categories,'category'),billIds=ids(s.bills,'bill'),txIds=ids(s.transactions,'transaction');
