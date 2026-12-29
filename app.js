@@ -3,15 +3,16 @@ import {createStore,renderSettings} from './settings.js';
 import {renderView,resetPrivateReveals} from './views.js';
 import {renderPayees} from './payees.js';
 import {renderFavourites} from './favourites.js';
+import {renderTags} from './tags.js';
 import {renderEntry,renderAccounts} from './entry.js';
 import {renderLegal} from './legal.js';
 import {createDraftGuard,isFinanceStorageEvent} from './drafts.js';
-const VERSION='1.0.23';
+const VERSION='1.0.24';
 const app=document.querySelector('#app'), nav=document.querySelector('#nav'), toastEl=document.querySelector('#toast');
 let store;
 try{store=createStore({storage:localStorage,makeEmpty:createState,makeDemo:demoState,validate:validateState});}
 catch(error){app.textContent='Your saved record could not be opened. It has not been erased. Please reload or recover via your device backup.';throw error;}
-const routes=new Set(['home','activity','budget','more','accounts','settings','legal','bills','trends','categories','dashboard','reports','lists','reimbursements','payees','favourites','entry']);
+const routes=new Set(['home','activity','budget','more','accounts','settings','legal','bills','trends','categories','dashboard','reports','lists','reimbursements','payees','favourites','tags','entry']);
 let route={name:'home'},entryReturn={name:'home'},toastTimer,scrollToRestore=null,lastRenderDate=today(),quickAddDialog=null;
 const drafts=createDraftGuard();
 let sessionPrivacy=null,launchPrivacy=null;
@@ -43,6 +44,7 @@ const glyphs={
  fuel:'<rect x="2" y="2" width="11" height="20" rx="1"/><path d="M5 5h5v5H5zm8 6 4 3v5c0 2 4 2 4 0v-7l-3-4"/>',
  settings:'<path d="m9 2-1 3-3 1-3 0-1 4 3 2v3l-2 2 2 4 3-1 3 1 1 3h4l1-3 3-1 3 0 1-4-3-2v-3l2-2-2-4-3 1-3-1-1-3z"/><circle cx="12" cy="12" r="3"/>',
  chart:'<path d="M3 21V3M3 21h18M7 17v-4m5 4V7m5 10V4"/>',
+ tag:'<path d="M3 3h8l10 10-8 8L3 11V3Z"/><circle cx="8" cy="8" r="1"/>',
  arrow:'<path d="M2 12h19m-7-7 7 7-7 7"/>',
  star:'<path d="m12 2 3 6.8 7.4.8-5.5 5 1.6 7.4-6.5-3.8-6.5 3.8 1.6-7.4-5.5-5 7.4-.8Z"/>',
  check:'<path d="m3 12 6 6L21 6"/>'
@@ -77,7 +79,7 @@ function openEntry(options={}){
 function closeEntry(){navigate(entryReturn.name,entryReturn,true)}
 function commitEntryList(nextState){drafts.setAction(app.querySelector("form"));if(!beforeCommit())throw Error("Save cancelled. Your unsaved transaction remains.");store.save(nextState);}
 function stateContext(){const state=store.getState();return {state,date:dateFor(state),privacy:effectivePrivacy(),reminderLeadDays:store.getPreferences().reminderLeadDays??3,onChange:save,onListChange:commitEntryList,navigate,openEntry,closeEntry,announce,confirmDiscard:discardInternal,clearDraft:()=>drafts.clear()}}
-function renderNav(){nav.hidden=route.name==='entry';nav.style.display=route.name==='entry'?'none':'';let n=route.name;if(['accounts','settings','legal','categories'].includes(n))n='home';if(['bills','trends','dashboard','reports','lists','reimbursements','payees','favourites'].includes(n))n='more';nav.innerHTML=[['home','Home','home'],['activity','Activity','calendar'],['entry','Add','plus'],['budget','Budget','budget'],['more','More','more']].map(([key,label,ico])=>'<button type="button" data-route="'+key+'" class="'+(n===key?'active':'')+'" '+(n===key?'aria-current="page"':'')+'>'+(key==='entry'?'<span class="add-icon">'+icon(ico)+'</span>':icon(ico))+'<span>'+label+'</span></button>').join('');nav.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>b.dataset.route==='entry'?openQuickAdd():navigate(b.dataset.route)))}
+function renderNav(){nav.hidden=route.name==='entry';nav.style.display=route.name==='entry'?'none':'';let n=route.name;if(['accounts','settings','legal','categories'].includes(n))n='home';if(['bills','trends','dashboard','reports','lists','reimbursements','payees','favourites','tags'].includes(n))n='more';nav.innerHTML=[['home','Home','home'],['activity','Activity','calendar'],['entry','Add','plus'],['budget','Budget','budget'],['more','More','more']].map(([key,label,ico])=>'<button type="button" data-route="'+key+'" class="'+(n===key?'active':'')+'" '+(n===key?'aria-current="page"':'')+'>'+(key==='entry'?'<span class="add-icon">'+icon(ico)+'</span>':icon(ico))+'<span>'+label+'</span></button>').join('');nav.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>b.dataset.route==='entry'?openQuickAdd():navigate(b.dataset.route)))}
 function closeQuickAdd(){
  const dialog=quickAddDialog;if(!dialog)return;quickAddDialog=null;
  if(dialog.open)dialog.close();dialog.remove();
@@ -151,7 +153,7 @@ function renderHome(ctx){
  app.innerHTML=html;app.querySelectorAll('[data-privacy-eye]').forEach(b=>b.addEventListener('click',togglePrivacy));app.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.route)));app.querySelectorAll('[data-account]').forEach(b=>b.addEventListener('click',()=>navigate('accounts',{accountId:b.dataset.account})));app.querySelectorAll('[data-category]').forEach(b=>b.addEventListener('click',()=>navigate('categories',{categoryId:b.dataset.category})));app.querySelectorAll('[data-category-add]').forEach(b=>b.addEventListener('click',()=>openEntry({type:'expense',categoryId:b.dataset.categoryAdd})));app.querySelectorAll('[data-occurrence]').forEach(b=>b.addEventListener('click',()=>b.dataset.status==='skipped'?navigate('bills'):openEntry(b.dataset.txn?{transactionId:b.dataset.txn}:{type:'expense',occurrenceId:b.dataset.occurrence})));app.querySelectorAll('[data-day]').forEach(b=>b.addEventListener('click',()=>navigate('activity',{selectedDate:b.dataset.day})));
 }
 function renderMore(ctx){
- const entries=[['Favourites','Reuse your regular transaction templates','favourites','star'],['Recurring bills','Manage scheduled payments and subscriptions','bills','calendar'],['Reimbursements','Track expected and received expense repayments','reimbursements','income'],['Spending trends','Compare spending across pay cycles or months','trends','chart'],['Dashboards','Visual spending, income and budget charts','dashboard','budget'],['Reports','Custom date ranges and detailed breakdowns','reports','chart'],['Payees','Lifetime net spending and transaction history','payees','wallet'],['Categories &amp; Payees','Manage categories, subcategories and payees','lists','settings']];
+ const entries=[['Favourites','Reuse your regular transaction templates','favourites','star'],['Recurring bills','Manage scheduled payments and subscriptions','bills','calendar'],['Reimbursements','Track expected and received expense repayments','reimbursements','income'],['Spending trends','Compare spending across pay cycles or months','trends','chart'],['Dashboards','Visual spending, income and budget charts','dashboard','budget'],['Reports','Custom date ranges and detailed breakdowns','reports','chart'],['Payees','Lifetime net spending and transaction history','payees','wallet'],['Tags','Group spending across categories','tags','tag'],['Categories &amp; Payees','Manage categories, subcategories and payees','lists','settings']];
  app.innerHTML='<header class="page-heading"><button class="back" data-route="home" aria-label="Back">‹</button><h1>More</h1></header><section class="card more-menu">'+entries.map(([n,desc,r,ico])=>'<button class="list-row more-row" data-route="'+r+'"><span class="more-icon">'+icon(ico)+'</span><span><strong>'+n+'</strong><small class="muted">'+desc+'</small></span><span class="more-chevron">›</span></button>').join('')+'</section>';app.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.route)))
 }
 function catchUpBills(){
@@ -174,6 +176,7 @@ function render(preserve=false){
   
   else if(route.name==='payees')renderPayees(app,ctx,route.payeeKey);
   else if(route.name==='favourites')renderFavourites(app,ctx);
+  else if(route.name==='tags')renderTags(app,ctx,route.tagKey,route.tagYear);
   else if(route.name==='accounts')renderAccounts(app,ctx,route.accountId);
   else if(route.name==='entry')renderEntry(app,ctx,route.options||{});
   else {renderView(route.name,app,{...ctx,selectedDate:route.selectedDate,categoryId:route.categoryId});delete route.selectedDate;}

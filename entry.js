@@ -1,3 +1,4 @@
+import {tagKey,tagName,normaliseTags,listTags,inheritedTags} from './tags-data.js';
 import * as core from './core.js';
 import {favouriteStar} from './favourites.js';
 import {addSubcategory,renameSubcategory,deleteSubcategory,addPayee,renamePayee,deletePayee} from './settings.js';
@@ -148,6 +149,7 @@ export function renderEntry(root,ctx,opts={}){
   withTransferFee:!!(existingFee||favTemplate?.transferFee),feeAmount:moneyInput((existingFee||favTemplate?.transferFee)?.amount,(existingFee||favTemplate?.transferFee)?.currency||'USD'),feeCategoryId:(existingFee||favTemplate?.transferFee)?.categoryId||'',feeSubcategory:(existingFee||favTemplate?.transferFee)?.subcategory||'',feePayee:(existingFee||favTemplate?.transferFee)?.payee||'',
   tipAmount:moneyInput((original||favTemplate)?.tipAmount,(original||favTemplate)?.currency||'USD'),cashChange:!!(original?.cashChange||favTemplate?.cashChange&&activeAccounts(s).some(a=>a.id===favTemplate.cashChange.accountId)),changeAccountId:(original||favTemplate)?.cashChange?.accountId||'',changeTender:moneyInput((original||favTemplate)?.cashChange?.tenderedAmount,'USD'),changeReceived:moneyInput((original||favTemplate)?.cashChange?.receivedAmount,'LBP'),changeRate:(original||favTemplate)?.cashChange?.fx||'',
   payments:(original?.payments||template?.payments)?.map(p=>({accountId:original||activeAccounts(s).some(a=>a.id===p.accountId)?p.accountId:'',amount:moneyInput(p.amount,s.accounts.find(a=>a.id===p.accountId)?.currency||'USD'),fx: original?(p.fx===1?'':String(p.fx)):(core.defaultExchangeRate(s,p.accountId,template?.accountId)||(p.fx===1?'':String(p.fx)))}))||null,
+  tags:[...(original?.tags||template?.tags||[])],tagSearch:'',
   reimbursable:!!(original||favTemplate)?.reimbursementExpectedUSD,reimbursementExpected:moneyInput((original||favTemplate)?.reimbursementExpectedUSD,'USD'),split:splitRows
  };
  let receiptDraft=copy(original?.receipts||[]),receiptBusy=false,currentReceiptForm=null,readReceiptForm=null;
@@ -206,6 +208,15 @@ export function renderEntry(root,ctx,opts={}){
         (cross?label('Actual LBP per USD','<input name="paymentFx'+i+'" type="text" inputmode="decimal" required value="'+esc(p.fx)+'">'):'')+(i>0?'<button type="button" class="pf-secondary" data-payment-fill="'+i+'">Use remaining amount</button>':'')+'</div>';
     }).join('')+(model.payments.length<paymentAccounts.length?'<button type="button" class="pf-secondary" data-payment-add>+ Add payment account</button>':'')+
     '<p class="pf-split-total" data-payment-total aria-live="polite"></p>':'')+'</div>':'';
+  const knownTags=listTags(s),inherited=src&&model.type==='refund'?inheritedTags(s,{type:'refund',refundOf:src.id}):[];
+  const selectedKeys=new Set([...model.tags,...inherited].map(tagKey));
+  const suggestions=knownTags.filter(t=>!selectedKeys.has(tagKey(t)));
+  const tagHtml='<div class="pf-form-card pf-tags-entry"><h2>Tags <span class="pf-optional">optional</span></h2>'+
+   '<p class="pf-entry-note">Group related transactions without changing their category, payee or accounts.</p>'+
+   (model.tags.length?'<div class="pf-tag-chips">'+model.tags.map(t=>'<button type="button" class="selected" data-tag-remove="'+esc(t)+'" aria-label="Remove tag '+esc(t)+'">'+esc(t)+' ×</button>').join('')+'</div>':'')+
+   (inherited.length?'<p class="pf-entry-note">Inherited from the original expense: '+esc(inherited.join(' · '))+'</p>':'')+
+   '<div class="pf-tag-search-row"><input name="tagSearch" type="search" autocomplete="off" aria-label="Search or create tags" maxlength="80" placeholder="Search or create a tag…" value="'+esc(model.tagSearch)+'"><button type="button" class="pf-secondary" data-tag-add>Add</button></div>'+
+   '<div class="pf-tag-chips pf-tag-suggestions">'+suggestions.map(t=>'<button type="button" data-tag-pick="'+esc(t)+'"'+(tagKey(t).includes(tagKey(model.tagSearch))?'':' hidden')+'>+ '+esc(t)+'</button>').join('')+'</div></div>';
   root.innerHTML='<section class="pf-entry pf-calculator-entry'+(compact?' pf-compact-entry':'')+'">'+(compact?'<header class="pf-calc-header"><button type="button" data-entry-back aria-label="Cancel">×</button><div><h1><span class="pf-cat-icon">'+categoryIcon(cat.icon)+'</span>'+esc(cat.name)+' <span aria-hidden="true">⌄</span></h1><small>New expense</small></div><button type="button" data-entry-history aria-label="Category history">☷</button></header>':heading(title,opts.openedFee?'This fee belongs to the transfer below. Both are edited together.':occ?'Scheduled bills post only when you confirm payment.':'Keep a clear record of money in and out.',original||occ?'Back':'Cancel'))
   +(!lockKind&&!compact?'<div class="pf-kind-tabs" role="group" aria-label="Transaction type">'+Object.keys(kinds).filter(k=>k!=='adjustment').map(k=>'<button type="button" class="'+(k===model.type?'selected':'')+'" data-kind="'+k+'" aria-pressed="'+(k===model.type)+'">'+kinds[k]+'</button>').join('')+'</div>':'')
   +(original&&core.canFavourite(original)?'<div class="pf-entry-fav">'+favouriteStar(s,original,'data-favourite-entry')+'<span>'+(core.favouriteFor(s,original.id)?'Saved to favourites':'Save as favourite')+'</span></div>':'')
@@ -231,7 +242,7 @@ export function renderEntry(root,ctx,opts={}){
   +(needFX?label('Actual exchange rate (LBP per $1 USD)','<input name="fx" type="text" inputmode="decimal" required value="'+esc(model.fx)+'" placeholder="Enter the rate used">','Prefilled from Settings when available. Enter the actual rate used; later default changes never alter this record.'):'')
   +'</div>'+paymentHtml+'</div>'
   +'<details class="pf-entry-note-toggle"'+(noteOpen?' open':'')+'><summary>Add note</summary><div class="pf-form-card">'+label('Note <span class="pf-optional">optional</span>','<textarea name="note" rows="2" maxlength="1000" placeholder="Add a detail">'+esc(model.note)+'</textarea>')+'</div></details>'
-  +'<details class="pf-entry-more"'+(extraOpen||model.split?' open':'')+'><summary>More options</summary>'+splitHtml
+  +'<details class="pf-entry-more"'+(extraOpen||model.split?' open':'')+'><summary>More options</summary>'+splitHtml+tagHtml
   +(model.type==='expense'?'<div class="pf-form-card pf-tip-card">'+label('Tip included · '+esc(c),'<input name="tipAmount" type="text" inputmode="decimal" placeholder="Optional" value="'+esc(model.tipAmount)+'">','Already part of the expense amount, not added on top.')+(lastTip?'<p class="pf-last-tip">Last tip for '+esc(model.payee)+': <strong>'+esc(core.formatMoney(lastTip.tipAmount,lastTip.currency))+'</strong> · '+esc(lastTip.date)+'</p>':'')+'</div>':'')
   +'<div class="pf-form-card pf-receipt-card"><div class="pf-receipt-head"><strong>Receipt attachments</strong><small>Optional · local only</small></div>'
   +(receiptDraft.length?'<div class="pf-receipt-list">'+receiptDraft.map((r,i)=>'<div class="pf-receipt-row"><span><strong>'+esc(r.name)+'</strong><small>'+Math.ceil(r.size/1024)+' KB</small></span><button type="button" class="pf-secondary" data-receipt-view="'+i+'">'+(r.type==='application/pdf'?'Download':'View')+'</button><button type="button" data-receipt-remove="'+i+'" class="pf-receipt-remove" aria-label="Remove '+esc(r.name)+'">×</button></div>').join('')+'</div>':'')
@@ -275,6 +286,13 @@ export function renderEntry(root,ctx,opts={}){
   };
   root.querySelectorAll('[data-receipt-view]').forEach(b=>b.onclick=()=>{try{previewReceipt(receiptDraft[Number(b.dataset.receiptView)])}catch(e){error(err,e.message)}});
   root.querySelectorAll('[data-receipt-remove]').forEach(b=>b.onclick=()=>{read();receiptDraft.splice(Number(b.dataset.receiptRemove),1);extraOpen=true;draw();receiptMarker();});
+  const addTag=value=>{try{read();model.tags=normaliseTags([...model.tags,tagName(value)],knownTags);model.tagSearch='';extraOpen=true;f.tagSearch?.dispatchEvent?.(new Event('input',{bubbles:true}));draw();}catch(e){error(err,e.message)}};
+  const tagSearch=f.tagSearch;
+  tagSearch?.addEventListener('input',()=>{root.querySelectorAll('[data-tag-pick]').forEach(b=>b.hidden=!tagKey(b.dataset.tagPick).includes(tagKey(tagSearch.value)));});
+  tagSearch?.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();addTag(tagSearch.value)}});
+  root.querySelector('[data-tag-add]')?.addEventListener('click',()=>addTag(tagSearch.value));
+  root.querySelectorAll('[data-tag-pick]').forEach(b=>b.onclick=()=>addTag(b.dataset.tagPick));
+  root.querySelectorAll('[data-tag-remove]').forEach(b=>b.onclick=()=>{read();model.tags=model.tags.filter(t=>tagKey(t)!==tagKey(b.dataset.tagRemove));extraOpen=true;f.tagSearch?.dispatchEvent?.(new Event('input',{bubbles:true}));draw()});
   const chips=root.querySelector('.pf-subchips');if(chips)chips.scrollTop=subScroll;
   root.querySelector('[data-entry-history]')?.addEventListener('click',()=>ctx.navigate('categories',{categoryId:model.categoryId}));
   root.querySelectorAll('[data-sub-chip]').forEach(b=>b.onclick=()=>{read();model.subcategory=model.subcategory===b.dataset.subChip?'':b.dataset.subChip;if(f.subcategory){f.subcategory.value=model.subcategory;f.subcategory.dispatchEvent?.(new Event('change',{bubbles:true}))}draw();root.querySelector('[name=amount]')?.dispatchEvent?.(new Event('input',{bubbles:true}))});
@@ -449,6 +467,7 @@ export function renderEntry(root,ctx,opts={}){
     if(!(amount>0))throw Error('Enter an amount greater than zero.');
     const entry={type:model.type,date:model.date,amount,currency:c,accountId:model.accountId,payee:['transfer','adjustment'].includes(model.type)?'':model.payee.trim(),note:model.note.trim()};
     if(receiptDraft.length||original?.receipts){core.checkReceiptBudget(s,receiptDraft,original?.id||null);entry.receipts=receiptDraft.length?receiptDraft:null;}
+    entry.tags=model.tags;
     if(!['transfer','adjustment'].includes(model.type)&&!entry.payee)throw Error('Enter the payee or source.');
     if(needFX){const fx=String(model.fx).trim();if(!/^\d+(?:\.\d{1,8})?$/.test(fx)||Number(fx)<=0)throw Error('Enter a positive exchange rate, to eight decimal places.');entry.fx=fx;}else entry.fx=1;
     if(model.payments){entry.payments=paymentRows();entry.accountAmount=entry.payments[0].amount;}else if(c!==native){entry.accountAmount=core.parseMoney(model.accountAmount,native);if(entry.accountAmount<=0)throw Error('Enter the actual amount posted to the account.');}else entry.accountAmount=amount;

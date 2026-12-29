@@ -1,3 +1,4 @@
+import {normaliseTags,registerTags,validateTags} from './tags-data.js';
 // Local financial domain. Dates are civil ISO dates; money is stored in minor units.
 // USD has two decimals, LBP zero. FX means actual LBP per USD recorded at posting.
 const VERSION = 1;
@@ -87,7 +88,7 @@ export function cycleFor(date,payday=27){
 function ids(array,label){ensure(Array.isArray(array),label+' must be a list.');const seen=new Set();for(const a of array){ensure(a&&typeof a==='object','Invalid '+label+' entry.');const id=nonempty(a.id,label+' ID');ensure(!(id in Object.prototype)&&id!=='prototype','Invalid '+label+' ID.');ensure(!seen.has(id),'Duplicate '+label+' ID.');seen.add(id);}return seen;}
 // Favourites are reusable snapshots, not posted ledger records. Their source is
 // informational: removing or editing the original must not remove the shortcut.
-const favouriteFields=['type','amount','currency','accountId','accountAmount','fx','categoryId','subcategory','payee','note','toAccountId','toAmount','savingsContribution','tipAmount','allocations','cashChange','payments','reimbursementExpectedUSD'];
+const favouriteFields=['type','amount','currency','accountId','accountAmount','fx','categoryId','subcategory','payee','note','toAccountId','toAmount','savingsContribution','tipAmount','allocations','cashChange','payments','tags','reimbursementExpectedUSD'];
 export const canFavourite=t=>!!t&&['expense','income','transfer'].includes(t.type)&&!t.transferFeeOf;
 export function favouriteFor(s,transactionId){return (s.favouriteTransactions||[]).find(f=>f.sourceTransactionId===transactionId)||null;}
 export function toggleFavourite(s,transactionId){
@@ -129,6 +130,7 @@ function validateFavourites(list){
   if(t.type==='transfer'){nonempty(t.toAccountId,'Favourite destination');ensure(t.accountId!==t.toAccountId,'Invalid favourite transfer.')}
   if(t.allocations!==undefined){ensure(t.type==='expense'&&Array.isArray(t.allocations)&&t.allocations.length>=2&&t.allocations.length<=100,'Invalid favourite allocations.');for(const a of t.allocations){ensure(a&&typeof a==='object','Invalid favourite allocation.');nonempty(a.categoryId,'Favourite category');if(a.subcategory!==undefined)string(a.subcategory,'subcategory');positive(a.amount)}ensure(sum(t.allocations.map(a=>a.amount))===t.amount,'Favourite allocations do not match total.')}
   if(t.cashChange!==undefined){const c=t.cashChange;ensure(t.type==='expense'&&t.currency==='USD'&&c&&typeof c==='object','Invalid favourite change.');nonempty(c.accountId,'Favourite change account');cashChangeDetails(t.amount,c.tenderedAmount,c.receivedAmount);}
+  validateTags(t.tags);
   if(t.payments!==undefined){
     ensure(t.type==='expense'&&!t.cashChange&&Array.isArray(t.payments)&&t.payments.length>=2&&t.payments.length<=100,'Invalid favourite payments.');
     const seen=new Set();
@@ -350,6 +352,7 @@ function normaliseEntry(s,input,existing={}){
   if(e.occurrenceId)ensure(e.type==='expense','Only expenses can settle a bill occurrence.');else {delete e.occurrence;delete e.autoRecorded;}
   if(e.autoRecorded!==undefined)ensure(e.autoRecorded===true&&e.occurrenceId,'Invalid automatic recording marker.');
   normaliseReceipts(e);
+  const tags=normaliseTags(e.tags,s.tags||[]);if(tags.length)e.tags=tags;else delete e.tags;
   e.payee=text(e.payee);e.note=text(e.note);
   e.createdAt=existing.createdAt??e.createdAt??new Date().toISOString();
   e.updatedAt=new Date().toISOString();
@@ -434,7 +437,7 @@ export function addTransaction(s,input){
     ensure(s.billStatuses[e.occurrenceId]!=='skipped','Restore the skipped occurrence before recording payment.');
     delete s.billStatuses[e.occurrenceId];
   }
-  s.transactions.push(e);addPayee(s,e);return e;
+  s.transactions.push(e);addPayee(s,e);registerTags(s,e.tags);return e;
 }
 export function updateTransaction(s,id,input){
   const idx=s.transactions.findIndex(t=>t.id===id);ensure(idx!==-1,'Transaction not found.');const old=s.transactions[idx];
@@ -459,7 +462,7 @@ export function updateTransaction(s,id,input){
       }
     }
   }
-  s.transactions[idx]=e;addPayee(s,e);return e;
+  s.transactions[idx]=e;addPayee(s,e);registerTags(s,e.tags);return e;
 }
 // A transfer and its actual fee are posted in a single state change. The fee
 // remains an ordinary category expense for budgets and reports.
@@ -905,6 +908,7 @@ export function validateState(s){
     ensure(Array.isArray(c.subcategories),'Subcategories must be a list.');
     const set=new Set();for(const ss of c.subcategories){const item=nonempty(ss,'Subcategory');ensure(!set.has(item.toLowerCase()),'Duplicate subcategory.');set.add(item.toLowerCase());}
   }
+  validateTags(s.tags,100000);
   ensure(Array.isArray(s.payees)&&s.payees.every(p=>typeof p==='string'&&p.trim()),'Invalid payees.');
   function validateBudgets(value){
     ensure(value&&typeof value==='object'&&!Array.isArray(value),'Invalid budget.');
@@ -934,6 +938,7 @@ export function validateState(s){
   for(const [id,o] of Object.entries(s.occurrenceSnapshots??{}))validateOccurrence(o,id);
   const linkedIds=new Set(),feeParents=new Set();
   for(const t of s.transactions){
+    validateTags(t.tags);
     const normal=normaliseEntry(s,t,t);
     if(t.transferFeeOf){ensure(!feeParents.has(t.transferFeeOf),'Duplicate linked transfer fee.');feeParents.add(t.transferFeeOf);}
     if(t.allocations?.length)ensure(normal.categoryId===t.categoryId&&(normal.subcategory||'')===(t.subcategory||''),'Split primary category does not match allocations.');

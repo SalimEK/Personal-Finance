@@ -252,3 +252,11 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
 .pf-receipt-remove{border:0;background:none;color:#a42e33;font-size:1.35rem;min-width:35px;min-height:36px}
 .pf-receipt-preview{width:min(92vw,700px);max-height:90dvh;border:none;border-radius:16px;background:#f4f8fd;color:#233f5e;padding:14px}
 .pf-receipt-preview h2{font-size:.95rem;overflow-wrap:anywhere}.pf-receipt-preview img{display:block;max-width:100%;max-height:68dvh;object-fit:contain;margin:0 auto 12px}.pf-receipt-preview::backdrop{background:#13243a99}
+.pf-tags-entry .pf-tag-search-row{display:flex;gap:8px;align-items:center;margin:8px 0}
+.pf-tag-search-row input{flex:1;min-width:0;border:1px solid #c4d6eb;border-radius:10px;padding:8px;background:#fff;min-height:43px}
+.pf-tag-search-row .pf-secondary{flex:none;min-height:43px;margin:0;padding:7px 14px}
+.pf-tag-chips{display:flex;gap:5px;flex-wrap:wrap;margin:5px 0}
+.pf-tag-chips button{border:1px solid #c4d6eb;border-radius:20px;background:#fff;color:#426590;padding:5px 10px;min-height:35px;font-size:12px;font-weight:700;max-width:100%;overflow-wrap:anywhere}
+.pf-tag-chips button.selected{background:#426590;color:#fff;border-color:#426590}
+.pf-tag-suggestions{max-height:120px;overflow:auto;overscroll-behavior:contain}
+.pf-tag-suggestions button[hidden]{display:none}

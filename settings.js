@@ -108,10 +108,10 @@ const ordered=v=>Array.isArray(v)?v.map(ordered):isObject(v)?Object.fromEntries(
 const same=(a,b)=>JSON.stringify(ordered(a))===JSON.stringify(ordered(b));
 /** CSV includes readable columns and exact transaction JSON; JSON backup is still required for all state. */
 export function exportTransactionsCSV(state){
- let rows=[['dataset',...FIELDS,'accountName','categoryName','toAccountName','allocationsJSON','cashChangeJSON','paymentsJSON','recordJSON']];
+ let rows=[['dataset',...FIELDS,'accountName','categoryName','toAccountName','allocationsJSON','cashChangeJSON','paymentsJSON','tagsJSON','recordJSON']];
  for(let t of state.transactions){
   let account=state.accounts.find(a=>a.id===t.accountId)?.name??'',category=state.categories.find(c=>c.id===t.categoryId)?.name??'',dest=state.accounts.find(a=>a.id===t.toAccountId)?.name??'';
-  rows.push([state.demo?'demo':'real',...FIELDS.map(k=>NUMBERS.has(k)||BOOLS.has(k)?String(t[k]??''):excelSafe(t[k])),excelSafe(account),excelSafe(category),excelSafe(dest),t.allocations?.length?JSON.stringify(t.allocations):'',t.cashChange?JSON.stringify(t.cashChange):'',t.payments?JSON.stringify(t.payments):'',JSON.stringify(t)]);
+  rows.push([state.demo?'demo':'real',...FIELDS.map(k=>NUMBERS.has(k)||BOOLS.has(k)?String(t[k]??''):excelSafe(t[k])),excelSafe(account),excelSafe(category),excelSafe(dest),t.allocations?.length?JSON.stringify(t.allocations):'',t.cashChange?JSON.stringify(t.cashChange):'',t.payments?JSON.stringify(t.payments):'',t.tags?.length?JSON.stringify(t.tags):'',JSON.stringify(t)]);
  }
  return '\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
 }
@@ -164,6 +164,11 @@ export function previewCSV(text,state,validate=Core.validateState){
    let value;try{value=JSON.parse(at('paymentsJSON'))}catch{throw Error('Invalid payments JSON on row '+(i+2)+'.')}
    if(record&&!same(t.payments??null,value))throw Error('Payments and record JSON disagree on row '+(i+2)+'.');
    if(!record)t.payments=value;
+  }
+  if(headers.includes('tagsJSON')&&at('tagsJSON')){
+   let value;try{value=JSON.parse(at('tagsJSON'))}catch{throw Error('Invalid tag JSON on row '+(i+2)+'.')}
+   if(record&&!same(t.tags??[],value))throw Error('Tags and record JSON disagree on row '+(i+2)+'.');
+   if(!record)t.tags=value;
   }
   if(!t.id)throw Error('Missing transaction ID on CSV row '+(i+2)+'.');
   if(ids.has(t.id)){let old=ids.get(t.id);if(record?same(old,t):FIELDS.every(k=>!headers.includes(k)||String(old[k]??'')===String(t[k]??''))){duplicates++;continue}throw Error('Transaction ID conflict on row '+(i+2)+'. No records were imported.')}

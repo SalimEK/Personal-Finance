@@ -29,9 +29,9 @@ class Root {
  this.form=form;
  }
  this.err=new Node();this.err.hidden=true;
- const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','favourite-entry','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','account-verify','verification-preview','verification-count','verify-submit','save-checks','reconcile-preview','change-preview','change-calculate','fee-preview','payment-add','payment-total','archive-account','restore-account','delete-account','account-fx'];
+ const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','favourite-entry','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','account-verify','verification-preview','verification-count','verify-submit','save-checks','reconcile-preview','change-preview','change-calculate','fee-preview','payment-add','payment-total','tag-add','archive-account','restore-account','delete-account','account-fx'];
  for(const name of dnames){if(html.includes('data-'+name))this.buttons['[data-'+name+']']=new Node();}
- for(const m of html.matchAll(/data-(kind|recent|account|tx|calc-key|sub-chip|ledger-group|payment-fill|payment-remove)="([^"]+)"/g)){const n=new Node();n.dataset[m[1].replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=unesc(m[2]);(this.buttons['[data-'+m[1]+']']??=[]).push(n);}
+ for(const m of html.matchAll(/data-(kind|recent|account|tx|calc-key|sub-chip|ledger-group|payment-fill|payment-remove|tag-pick|tag-remove)="([^"]+)"/g)){const n=new Node();n.dataset[m[1].replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=unesc(m[2]);(this.buttons['[data-'+m[1]+']']??=[]).push(n);}
  }
  append(d){this.dialog=d;}
  get innerHTML(){return this.html;}
@@ -452,4 +452,15 @@ test('verification screen accepts an earlier statement date and recalculates its
  assert.match(h.root.innerHTML,/Recorded balance on 2026-12-20/);
  h.root.set('statementBalance',String(v.balance/100));h.root.controls.statementBalance.oninput();
  h.root.submit();assert.equal(C.accountVerificationStatus(h.state,id).date,past);
+});
+test('transaction entry selects preset tags, creates a custom tag, and removes a tag without affecting the amount',async()=>{
+ const C=await import('./core.js'),h=harness(demoState());renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries',accountId:'cash'});
+ assert.match(h.root.innerHTML,/Christmas/);assert.doesNotMatch(h.root.innerHTML,/Mother’s Day/);
+ h.root.set('amount','24.50');h.root.set('payee','Tagged vendor');
+ h.root.querySelectorAll('[data-tag-pick]').find(b=>b.dataset.tagPick==='Christmas').click();
+ h.root.set('tagSearch','Christmas Market');h.root.querySelector('[data-tag-add]').click();
+ assert.equal(h.root.controls.amount.value,'24.50');h.root.submit();
+ const t=h.state.transactions.at(-1);assert.deepEqual(t.tags,['Christmas','Christmas Market']);assert.equal(t.amount,2450);
+ renderEntry(h.root,h.ctx,{transactionId:t.id});h.root.querySelectorAll('[data-tag-remove]').find(b=>b.dataset.tagRemove==='Christmas').click();h.root.submit();
+ assert.deepEqual(h.state.transactions.at(-1).tags,['Christmas Market']);assert.equal(h.state.transactions.at(-1).amount,2450);
 });

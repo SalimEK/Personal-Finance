@@ -69,3 +69,15 @@
 .pf-fav-actions{display:flex;justify-content:flex-end;gap:8px;padding:0 0 8px}
 .pf-fav-actions button{min-height:36px}
 .pf-favourites-page .v-empty p{margin:8px 0 16px}
+.v-tags .v-tag-year{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700}
+.v-tag-year select,.v-tag-manage select,.v-tags input{min-height:42px;max-width:100%;border:1px solid #c4d6eb;border-radius:10px;background:#fff;padding:8px 10px}
+.v-tags .v-tag-summary{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.v-tag-summary span{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#61738c}
+.v-tag-summary b{font-size:16px;color:#263c5a}
+.v-tag-manage summary{font-weight:700;padding:7px 0;color:#426590;cursor:pointer}
+.v-tag-manage form{margin:12px 0}
+.v-tag-danger{color:#b63f49;min-height:44px;background:#fff;border:1px solid #e5aeb1;padding:8px 14px;border-radius:10px}
+
+.pf-view.v-tags [data-tags-list]{gap:2px}.pf-view .v-tag-year select{width:auto}.pf-view.v-tags [data-tag-tx]{min-height:55px}
+
+.v-tx-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.v-tx-tags span{font-size:.73rem;padding:3px 8px;border-radius:10px;background:#edf4fc;color:#426590}
