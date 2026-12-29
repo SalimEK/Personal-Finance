@@ -172,9 +172,38 @@ function validAmountInput(input,min,max,step='1'){input.min=String(min);if(max!=
 
 export async function checkAppUpdate(version,url='./version.json'){
  if(globalThis.navigator?.onLine===false)throw Error('You are offline. Try again when online.');
- let r=await fetch(url,{cache:'no-store',credentials:'same-origin'});if(!r.ok)throw Error('Could not check for a newer version. Try again when online.');let j=await r.json();let latest=j.version??j.build;
+ let fresh=new URL(url,globalThis.location?.href??'https://localhost/');fresh.searchParams.set('_check',String(Date.now()));let r=await fetch(fresh,{cache:'no-store',credentials:'same-origin'});if(!r.ok)throw Error('Could not check for a newer version. Try again when online.');let j=await r.json();let latest=j.version??j.build;
  if(!['string','number'].includes(typeof latest))throw Error('The update version could not be verified.');
  const a=String(latest).split('.').map(Number),b=String(version).split('.').map(Number);let newer=String(latest)!==String(version);if(a.every(Number.isFinite)&&b.every(Number.isFinite)){newer=false;for(let i=0;i<Math.max(a.length,b.length);i++){let d=(a[i]??0)-(b[i]??0);if(d){newer=d>0;break;}}}return {latest:String(latest),available:newer};
+}
+
+// Wait for a complete installation before permitting activation. Never clear user storage.
+export async function waitForUpdate(registration, timeoutMs=20000){
+ if(!registration)throw Error('Offline updater is unavailable. Close and reopen the app, then retry.');
+ if(registration.waiting)return registration.waiting;
+ return new Promise((resolve,reject)=>{
+  let worker, timer, done=false;
+  const finish=(err,result)=>{if(done)return;done=true;clearTimeout(timer);registration.removeEventListener('updatefound',inspect);worker?.removeEventListener('statechange',inspect);err?reject(err):resolve(result)};
+  const inspect=()=>{
+   if(registration.waiting)return finish(null,registration.waiting);
+   if(registration.installing!==worker&&registration.installing){worker?.removeEventListener('statechange',inspect);worker=registration.installing;worker.addEventListener('statechange',inspect)}
+   if(worker?.state==='redundant')return finish(Error('Update could not be installed. Please try again later.'));
+   if(worker?.state==='installed'&&registration.waiting)return finish(null,registration.waiting);
+  };
+  timer=setTimeout(()=>finish(Error('The new files are not ready yet. Please try again in a few minutes.')),timeoutMs);
+  registration.addEventListener('updatefound',inspect);inspect();
+  Promise.resolve().then(()=>registration.update()).then(inspect).catch(e=>finish(e));
+ });
+}
+export async function activateUpdate(registration, serviceWorker, timeoutMs=20000){
+ const waiting=await waitForUpdate(registration,timeoutMs);
+ return new Promise((resolve,reject)=>{
+  let timer;
+  const finish=err=>{clearTimeout(timer);serviceWorker.removeEventListener('controllerchange',changed);err?reject(err):resolve()};
+  const changed=()=>finish();
+  serviceWorker.addEventListener('controllerchange',changed,{once:true});timer=setTimeout(()=>finish(Error('Update is still activating. Close and reopen Finance to finish.')),timeoutMs);
+  try{waiting.postMessage({type:'SKIP_WAITING'})}catch(e){finish(e)}
+ });
 }
 
 export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNavigate=()=>{},listsOnly=false}={}){
@@ -260,8 +289,8 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
  }else demo.append(btn('Explore demo',()=>run(()=>{store.enterDemo();onChange();onNavigate('home')}),'primary'));
 
  let updates=card(host,'Application updates','Version '+version);
- let updateStatus=para('Updates are applied only when you choose.','pf-setting-state'),apply=btn('Apply update',async()=>{apply.disabled=true;try{let registration=await navigator.serviceWorker?.getRegistration();if(registration?.waiting){let waiting=registration.waiting;let changed=new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));waiting.postMessage({type:'SKIP_WAITING'});await Promise.race([changed,new Promise(resolve=>setTimeout(resolve,2500))])}location.reload()}catch(e){apply.disabled=false;updateStatus.textContent=e.message}},'primary');apply.hidden=true;
- updates.append(btn('Check for updates',async()=>{updateStatus.textContent='Checking…';try{let info=await checkAppUpdate(version);if(info.available){await navigator.serviceWorker?.getRegistration()?.then(r=>r?.update()).catch(()=>{});updateStatus.textContent='Version '+info.latest+' is available.';apply.hidden=false}else{updateStatus.textContent='You have the latest available version.';apply.hidden=true}}catch(e){updateStatus.textContent=e.message}}),updateStatus,apply);
+ let updateStatus=para('Updates are applied only when you choose.','pf-setting-state'),apply=btn('Apply update',async()=>{apply.disabled=true;updateStatus.textContent='Applying update…';try{let registration=await navigator.serviceWorker?.getRegistration();await activateUpdate(registration,navigator.serviceWorker);location.reload()}catch(e){apply.disabled=false;updateStatus.textContent=e.message}},'primary');apply.hidden=true;
+ updates.append(btn('Check for updates',async()=>{updateStatus.textContent='Checking…';apply.hidden=true;try{let info=await checkAppUpdate(version);if(info.available){updateStatus.textContent='Preparing version '+info.latest+'…';let registration=await navigator.serviceWorker?.getRegistration();await waitForUpdate(registration);updateStatus.textContent='Version '+info.latest+' is ready to apply.';apply.hidden=false}else{updateStatus.textContent='You have the latest available version.'}}catch(e){updateStatus.textContent=e.message}}),updateStatus,apply);
  
  let legal=card(host,'License & privacy','Copyright © 2026 Salim El Khoury · Terms version 1.0');
  let doc=el('details','pf-setting-details');doc.dataset.detail='legal';doc.append(el('summary',null,'Read license, privacy & safety terms'));for(let [t,p] of LEGAL){doc.append(el('h3',null,t),para(p))}legal.append(doc);

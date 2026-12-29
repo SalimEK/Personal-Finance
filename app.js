@@ -2,7 +2,7 @@ import {createState,demoState,validateState,today,derive,occurrences,formatMoney
 import {createStore,renderSettings} from './settings.js';
 import {renderView} from './views.js';
 import {renderEntry,renderAccounts} from './entry.js';
-const VERSION='1.0.3';
+const VERSION='1.0.4';
 const app=document.querySelector('#app'), nav=document.querySelector('#nav'), toastEl=document.querySelector('#toast');
 let store;
 try{store=createStore({storage:localStorage,makeEmpty:createState,makeDemo:demoState,validate:validateState});}
@@ -100,6 +100,6 @@ window.addEventListener('popstate',event=>{route=event.state&&routes.has(event.s
 window.addEventListener('storage',event=>{if(route.name!=='entry'&&event.key)render(true)});
 history.replaceState(route,'',location.pathname+location.search+'#home');render();
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
- navigator.serviceWorker.register('./sw.js').then(reg=>{window.financeServiceWorker=reg;}).catch(error=>console.warn('Offline shell unavailable',error));
+ navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{window.financeServiceWorker=reg;}).catch(error=>console.warn('Offline shell unavailable',error));
  let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(window.financeUpdateApproved&&!reloaded){reloaded=true;location.reload()}});
 }
