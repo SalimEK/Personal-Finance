@@ -43,16 +43,16 @@ test('trends payee filter and grouping use one display label and sum spelling va
 
 test('category details are actual transactions, distinguish fixed bills and include subcategory breakdown',()=>{
  const html=render('categories',demoState(),{categoryId:'home'});
- assert.match(html,/<h1>Home<\/h1>/);assert.match(html,/Flexible spending<\/p><strong>\$5/);assert.match(html,/Fixed bill spending<\/p><strong>\$900/);
+ assert.match(html,/<h1>Home<\/h1>/);assert.match(html,/Flexible spending<\/p><strong>\$23/);assert.match(html,/Fixed bill spending<\/p><strong>\$900/);
  assert.match(html,/Subcategories/);assert.match(html,/Transactions/);assert.doesNotMatch(html,/Monthly plan/);
 });
 test('dashboard charts reflect posted income and expenses, and hide monetary values and proportions in private mode',()=>{
  const state=demoState(),html=render('dashboard',state);
- assert.match(html,/conic-gradient/);assert.match(html,/\$3,200/);assert.match(html,/\$974/);
- const privateHtml=render('dashboard',state,{privacy:true});assert.doesNotMatch(privateHtml,/conic-gradient|\$3,200|\$974/);
+ assert.match(html,/conic-gradient/);assert.match(html,/\$3,200/);assert.match(html,/\$1,122/);
+ const privateHtml=render('dashboard',state,{privacy:true});assert.doesNotMatch(privateHtml,/conic-gradient|\$3,200|\$1,122/);
 });
 test('reports support a dedicated date-range editor and show actual posted total, not the budget',()=>{
- const html=render('reports',demoState());assert.match(html,/name="start"/);assert.match(html,/name="end"/);assert.match(html,/\$974/);assert.match(html,/Matching transactions/);assert.doesNotMatch(html,/Monthly plan/);
+ const html=render('reports',demoState());assert.match(html,/name="start"/);assert.match(html,/name="end"/);assert.match(html,/\$1,122/);assert.match(html,/Matching transactions/);assert.doesNotMatch(html,/Monthly plan/);
 });
 test('relative Reports preset rolls forward across new day and payday cycle',()=>{
  const state=createState(),root=screen(),ctx={state,date:'2026-12-28',privacy:false,onChange(){},navigate(){},openEntry(){}};

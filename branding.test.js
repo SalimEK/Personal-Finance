@@ -70,11 +70,11 @@ test('actual entry point renders the new header plus complete demo dashboard wit
   assert.equal(JSON.stringify([...m]),before);
   assert.match(root.innerHTML,/aria-label="Hide financial amounts"/);
   clickHandlers.eye();assert.match(root.innerHTML,/aria-label="Reveal financial amounts"/);
-  assert.doesNotMatch(root.innerHTML,/\$1,126|\$3,200|\$974|\$1,600|\$900|94 percent remaining/);
+  assert.doesNotMatch(root.innerHTML,/\$934|\$3,200|\$1,122|\$3,940.16|\$900|82 percent remaining/);
   assert.match(root.innerHTML,/Budget progress hidden/);
   assert.match(root.innerHTML,/aria-label="2026-12-28, spending ••••"/);
   assert.equal(JSON.stringify([...m]),before);
-  clickHandlers.eye();assert.match(root.innerHTML,/\$1,126/);
+  clickHandlers.eye();assert.match(root.innerHTML,/\$934/);
   assert.equal(JSON.stringify([...m]),before);
  }finally{for(const k of ['localStorage','document','window','history','location'])delete globalThis[k]}
 });
@@ -102,14 +102,14 @@ test('private launch is re-applied on reload; session reveal never changes store
  globalThis.history={replaceState(){},pushState(){}};globalThis.location={protocol:'file:',pathname:'/',search:''};
  try{
   await import('./app.js?private-launch-first');
-  assert.match(root.innerHTML,/Reveal financial amounts/);assert.doesNotMatch(root.innerHTML,/\$1,126/);
-  eye();assert.match(root.innerHTML,/\$1,126/);assert.equal(JSON.stringify([...m]),before);
-  back({state:{name:'dashboard'}});assert.match(root.innerHTML,/\$1,126/);
+  assert.match(root.innerHTML,/Reveal financial amounts/);assert.doesNotMatch(root.innerHTML,/\$934/);
+  eye();assert.match(root.innerHTML,/\$934/);assert.equal(JSON.stringify([...m]),before);
+  back({state:{name:'dashboard'}});assert.match(root.innerHTML,/\$934/);
   back({state:{name:'home'}});eye();
-  back({state:{name:'dashboard'}});assert.doesNotMatch(root.innerHTML,/\$1,126/);assert.match(root.innerHTML,/Chart hidden/);
-  back({state:{name:'home'}});eye();assert.match(root.innerHTML,/\$1,126/);
+  back({state:{name:'dashboard'}});assert.doesNotMatch(root.innerHTML,/\$934/);assert.match(root.innerHTML,/Chart hidden/);
+  back({state:{name:'home'}});eye();assert.match(root.innerHTML,/\$934/);
   await import('./app.js?private-launch-reload');
-  assert.match(root.innerHTML,/Reveal financial amounts/);assert.doesNotMatch(root.innerHTML,/\$1,126/);
+  assert.match(root.innerHTML,/Reveal financial amounts/);assert.doesNotMatch(root.innerHTML,/\$934/);
   assert.equal(store.getPreferences().privacy,'private');
   assert.equal(JSON.stringify([...m]),before);
  }finally{for(const k of ['localStorage','document','window','history','location'])delete globalThis[k]}

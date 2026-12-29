@@ -397,17 +397,65 @@ function renderCategories(container,ctx,date){
  entryEvents(container,ctx);
 }
 let visualPeriod='cycle', reportFilter=null, reportError='';
+// Dashboard groups share the same posted allocation rows and historical FX.
+// A category allocation can span several accounts; summing the allocation
+// matrix preserves exact totals without counting the parent expense twice.
+export function dashboardBreakdowns(state,report){
+ const category=new Map(),subcategory=new Map(),payee=new Map(),income=new Map();
+ const labels=new Map(C.uniquePayees([...state.payees,...report.transactions.map(t=>t.payee)]).map(name=>[C.payeeKey(name),name]));
+ const cats=new Map(state.categories.map(c=>[c.id,c.name]));
+ const collect=(m,key,name,value)=>{
+   const row=m.get(key);
+   if(row)row[1]+=value;
+   else m.set(key,[name,value]);
+ };
+ for(const a of report.allocationRows){
+   if(a.type!=='expense')continue;
+   const categoryName=cats.get(a.categoryId)||'Uncategorised';
+   collect(category,a.categoryId||'',categoryName,a.usdMinor);
+   const sub=a.subcategory||'';
+   collect(subcategory,JSON.stringify([a.categoryId,sub]),categoryName+' · '+(sub||'No subcategory'),a.usdMinor);
+   const key=C.payeeKey(a.payee);
+   collect(payee,key,labels.get(key)||a.payee||'No payee',a.usdMinor);
+ }
+ for(const t of report.transactions){
+   if(t.type!=='income')continue; // refunds/reimbursements are not income
+   collect(income,t.incomeCategoryId||'',C.incomeCategoryName(state,t.incomeCategoryId),C.usdMinor(t));
+ }
+ const nonzero=m=>[...m.values()].filter(([,n])=>n>0);
+ return {category:nonzero(category),subcategory:nonzero(subcategory),payee:nonzero(payee),income:nonzero(income)};
+}
+// The first nine colors mirror the earlier dashboard. Additional legend
+// colors stay distinct, and each legend uses exactly its slice's color.
+const dashboardColor=i=>chartColors[i]||'hsl('+Math.round((i*137.508)%360)+'deg 52% '+(38+(i%4)*8)+'%)';
+function dashboardChart(title,description,center,values,total,ctx,emptyText){
+ const rows=[...values].sort((a,b)=>(ctx.privacy?0:b[1]-a[1])||a[0].localeCompare(b[0],undefined,{sensitivity:'base'}));
+ let chart='';
+ if(rows.length&&!ctx.privacy){
+   let accumulated=0;
+   const segments=rows.map(([,n],i)=>{
+     const from=accumulated/total*100;
+     accumulated+=n;
+     const to=i===rows.length-1?100:accumulated/total*100;
+     return dashboardColor(i)+' '+from+'% '+to+'%';
+   });
+   chart='<div class="finance-donut" style="background:conic-gradient('+segments.join(',')+')" role="img" aria-label="'+e(title+' chart; exact values in list below')+'"><div><small>'+e(center)+'</small><strong>'+e(baseAmount(total,ctx))+'</strong></div></div>';
+ }else if(rows.length){
+   chart='<p class="v-dashboard-hidden">Chart hidden in Private mode.</p>';
+ }
+ const list=rows.map(([name,n],i)=>'<div class="v-list-item"><div class="v-row v-dashboard-breakdown-row"><span class="report-name">'+(ctx.privacy?'':'<i style="background:'+dashboardColor(i)+'"></i>')+e(name)+'</span><strong class="v-number">'+e(baseAmount(n,ctx))+'</strong></div></div>').join('');
+ return card('<h2>'+e(title)+'</h2><p>'+e(description)+'</p>'+chart+(list||'<div class="v-empty">'+e(emptyText)+'</div>'));
+}
 function renderDashboard(container,ctx,date){
  const w=dateRange(ctx.state,date,visualPeriod),r=C.spendingReport(ctx.state,w),d=C.derive(ctx.state,date);
- const expenses=r.transactions.filter(t=>t.type==='expense'),refunds=r.refunds,gross=r.grossExpenses;
- const groups=Object.create(null);
- r.allocationRows.filter(t=>t.type==='expense').forEach(t=>{const key=nameOf(ctx.state.categories,t.categoryId,'Unclassified');groups[key]=(groups[key]||0)+t.usdMinor});
- const values=Object.entries(groups).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]);let pos=0;
- const segments=values.map(([,n],i)=>{let start=pos;pos+=n/gross*100;return chartColors[i%chartColors.length]+' '+start.toFixed(4)+'% '+pos.toFixed(4)+'%'});
- const donut=ctx.privacy||!gross?'#dce6f1':('conic-gradient('+segments.join(',')+')');
+ const refunds=r.refunds,gross=r.grossExpenses, breakdown=dashboardBreakdowns(ctx.state,r);
  let html=header('Dashboards','Visual overview of your actual finances.');
  html+=card('<div class="v-row"><h2>Period</h2><div>'+periodSelect(visualPeriod,'data-dashboard-period')+'</div></div><p>'+e(titleDate(w.start,false)+' – '+titleDate(w.end))+'</p><div class="v-grid2"><div><p>Income received</p><strong class="v-value v-positive">'+e(baseAmount(r.income,ctx))+'</strong></div><div><p>Net expenses</p><strong class="v-value">'+e(baseAmount(r.expenses,ctx))+'</strong></div><div><p>Net cash flow</p><strong>'+e(baseAmount(r.net,ctx))+'</strong></div><div><p>Refunds</p><strong>'+e(baseAmount(refunds,ctx))+'</strong></div><div><p>Reimbursements received</p><strong>'+e(baseAmount(r.reimbursements,ctx))+'</strong></div></div>','v-glass');
- html+=card('<h2>Spending by category</h2><p>Gross posted expenses; refunds and reimbursements are shown separately above.</p><div class="finance-donut" style="background:'+donut+'" role="img" aria-label="'+(ctx.privacy?'Chart hidden':'Gross expenses by category')+'"><div><small>Total expenses</small><strong>'+e(baseAmount(gross,ctx))+'</strong></div></div>'+spendRows(values,ctx));
+ const grossLabel='Gross posted expenses; refunds and reimbursements are shown separately above.';
+ html+=dashboardChart('Spending by category',grossLabel,'Total expenses',breakdown.category,gross,ctx,'No spending in this period.');
+ html+=dashboardChart('Spending by subcategory',grossLabel,'Total expenses',breakdown.subcategory,gross,ctx,'No spending in this period.');
+ html+=dashboardChart('Spending by payee',grossLabel,'Total expenses',breakdown.payee,gross,ctx,'No spending in this period.');
+ html+=dashboardChart('Income by category','Posted income only; reimbursements are shown separately above.','Total income',breakdown.income,r.income,ctx,'No income in this period.');
  const bars=[['Income',r.income,'#60a681'],['Net expenses',r.expenses,'#c97192'],['Net cash flow',r.net,'#5d8dbd']],max=Math.max(1,...bars.map(x=>Math.abs(x[1])));
  html+=card('<h2>Income and spending</h2>'+bars.map(([name,n,color])=>'<div><div class="v-row"><span>'+e(name)+'</span><strong>'+e(baseAmount(n,ctx))+'</strong></div><div class="v-track"><span style="background:'+color+';width:'+(ctx.privacy?0:Math.abs(n)/max*100)+'%"></span></div></div>').join(''));
  html+=card('<h2>Current payday cycle</h2><div class="v-grid2"><div><p>Available to spend</p><strong>'+e(baseAmount(d.available,ctx))+'</strong></div><div><p>Fixed bills remaining</p><strong>'+e(baseAmount(d.remainingBills,ctx))+'</strong></div></div><p>Flexible budget used</p><div class="v-track"><span style="width:'+(ctx.privacy||!d.flexibleBudget?0:Math.min(100,Math.max(0,d.flexibleSpent/d.flexibleBudget*100)))+'%"></span></div><p>'+e(baseAmount(d.flexibleSpent,ctx))+' / '+e(d.budgetConfigured?baseAmount(d.flexibleBudget,ctx):'Not set')+'</p>');

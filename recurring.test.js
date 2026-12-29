@@ -78,7 +78,7 @@ test('actual app startup catches up opted-in bills, saves ledger once without ch
  try{
   await import('./app.js?recurring-startup');
   const loaded=store.getState();assert.equal(loaded.transactions.length,before+2);
-  assert.deepEqual(loaded.transactions.filter(t=>t.autoRecorded).map(t=>t.date),['2026-11-28','2026-12-28']);assert.match(root.innerHTML,/Scheduled test/);
+  assert.deepEqual(loaded.transactions.filter(t=>t.autoRecorded&&t.occurrence?.billId==='auto-test').map(t=>t.date),['2026-11-28','2026-12-28']);assert.match(root.innerHTML,/Scheduled test/);
   const beforeReload=JSON.stringify([...m]);await import('./app.js?recurring-reload');assert.equal(JSON.stringify([...m]),beforeReload);
  }finally{for(const k of ['localStorage','document','window','history','location'])delete globalThis[k]}
 });

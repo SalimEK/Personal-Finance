@@ -10,7 +10,7 @@ const storage=()=>{const m=new Map();return{getItem:k=>m.get(k)??null,setItem:(k
 const can=x=>JSON.parse(JSON.stringify(x));
 test('new and legacy personal ledgers start with no preset income categories; old records remain unclassified',()=>{
  const fresh=C.createState();assert.deepEqual(C.incomeCategories(fresh),[]);delete fresh.incomeCategories;assert.deepEqual(C.incomeCategories(fresh),[]);assert.equal(C.validateState(fresh),true);
- const s=C.demoState(),before=can(s.transactions);delete s.incomeCategories;const legacy=C.incomeReport(s);assert.equal(legacy.income,C.derive(s).income);assert.equal(legacy.categories[0].name,'Uncategorised');C.addIncomeCategory(s,'Fictional income group');assert.deepEqual(can(s.transactions),before);assert.equal(C.validateState(s),true);
+ const s=C.demoState();for(const t of s.transactions){delete t.incomeCategoryId;delete t.incomeSubcategory;}const before=can(s.transactions);delete s.incomeCategories;const legacy=C.incomeReport(s);assert.equal(legacy.income,C.derive(s).income);assert.equal(legacy.categories[0].name,'Uncategorised');C.addIncomeCategory(s,'Fictional income group');assert.deepEqual(can(s.transactions),before);assert.equal(C.validateState(s),true);
 });
 test('categorization matches existing income totals, preserves payer/account/FX and linked reimbursement stays separate',()=>{
  const s=C.demoState(),before=C.derive(s),cat=C.addIncomeCategory(s,'Fictional earnings');C.addIncomeSubcategory(s,cat.id,'Contract');s.accounts.push({id:'qa-lbp',name:'QA LBP',currency:'LBP',kind:'cash',opening:100000,fx:'89500'});
@@ -31,7 +31,7 @@ test('rename/remove/archive preserve ledger, update favourites and historical su
  C.updateTransaction(s,tx.id,{note:'Historical edited'});assert.equal(C.incomeReport(s,{categoryId:cat.id}).income,10000);C.restoreIncomeCategory(s,cat.id);
  C.updateTransaction(s,tx.id,{incomeCategoryId:null,incomeSubcategory:null});assert.equal(s.transactions.find(t=>t.id===tx.id).incomeCategoryId,undefined);assert.deepEqual(C.accountBalances(s),before);
  C.removeIncomeCategory(s,cat.id);assert.equal(C.incomeCategories(s).find(x=>x.id===cat.id).archived,true); // favourite reference still retained
- C.removeFavourite(s,f.id);C.removeIncomeCategory(s,cat.id);assert.equal(C.incomeCategories(s).length,0);assert.equal(C.validateState(s),true);
+ C.removeFavourite(s,f.id);C.removeIncomeCategory(s,cat.id);assert.equal(C.incomeCategories(s).some(x=>x.id===cat.id),false);assert.equal(C.validateState(s),true);
 });
 test('reject income classification on refunds/expenses, unknown categories, invalid subcategories and malformed lists',()=>{
  const s=C.demoState(),cat=C.addIncomeCategory(s,'QA distinct'),n=s.transactions.length;

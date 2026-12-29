@@ -485,7 +485,7 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
  async function storageCheck(request=false){try{if(!navigator.storage?.persisted){storageStatus.textContent='Persistent storage status is not available on this browser.';return}let ok=request&&navigator.storage.persist?await navigator.storage.persist():await navigator.storage.persisted();storageStatus.textContent=ok?'Persistent storage granted by browser.':'Persistent storage has not been granted. Keep verified external backups.'}catch{storageStatus.textContent='Storage protection status could not be checked.'}}
  storageCheck();storage.append(btn('Request persistent storage',()=>storageCheck(true)));
 
- let demo=card(host,'Demo data',isDemo?'You are using fictional demo records. Your personal data is separate and unchanged.':'Explore a complete fictional dataset without entering personal financial information. Personal records will not be modified.');
+ let demo=card(host,'Demo data',isDemo?'You are using fictional demo records. Your personal data is separate and unchanged. Reset demo data to load the latest expanded sample; this replaces only the demo records.':'Explore a complete fictional dataset without entering personal financial information. Personal records will not be modified.');
  if(isDemo){
   demo.append(btn('Exit demo · return to my records',()=>run(()=>{store.exitDemo();onPrivacyChange();onCommitted();onChange();onNavigate('home')}),'primary'));
   let dConfirm=el('div','pf-setting-confirm');demo.append(btn('Reset demo data',()=>confirmAction(dConfirm,'Replace only your demo data with the original sample records?',()=>{store.resetDemo();refresh('Demo reset.')},notify),'danger'),dConfirm);

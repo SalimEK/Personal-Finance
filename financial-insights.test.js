@@ -10,9 +10,9 @@ import {readFileSync} from 'node:fs';
 
 test('fictional full-year demo retains approved homepage numbers and 12 recorded cycles',()=>{
  const s=C.demoState(),d=C.derive(s);
- assert.equal(d.income,320000);assert.equal(d.expenses,97400);
- assert.equal(d.available,112600);assert.equal(d.priorExpenses,99800);
- assert.ok(s.transactions.length>=190);assert.ok(s.accounts.every(a=>a.opening>=0));
+ assert.equal(d.income,320000);assert.equal(d.expenses,112200);
+ assert.equal(d.available,93400);assert.equal(d.priorExpenses,99800);
+ assert.ok(s.transactions.length>=900);assert.ok(s.accounts.every(a=>a.opening>=0));
  for(const a of s.accounts)assert.ok(Number.isSafeInteger(a.opening));
  const rows=financialTrendData(s,s.settings.demoDate,{count:12}).rows;
  assert.equal(rows.length,12);assert.ok(rows.every(r=>r.hasRecords&&r.budget.amount!==null));
@@ -39,7 +39,7 @@ test('all summary periods reconcile against lookback and raw posted ledger; no f
  }
  for(const months of [1,3,6,12])for(const includeIncome of [true,false])for(const includeFlexible of [true,false]){
   const f=cashFlowForecast(s,{date,months,includeIncome,includeFlexible});
-  const cash=C.accountBalances(s,date).filter(a=>!a.archived&&a.active!==false).reduce((n,a)=>n+a.balance,0);
+  const cash=C.accountBalances(s,date).filter(a=>!a.archived&&a.active!==false).reduce((n,a)=>n+C.usdValue(a.balance,a.currency,a.fx||s.settings.fx),0);
   assert.equal(f.starting.total.usd,cash);
   assert.equal(f.commits?.length??f.commitments.length,f.totals.commitments.count);
   assert.equal(f.ending.total.usd,cash-f.totals.commitments.usd+f.totals.income.usd-f.totals.flexible.usd);
@@ -86,12 +86,12 @@ test('the real app shell exposes every Insights view from More and protects priv
   }
   back({state:{name:'summary',period:'cycle'}});assert.match(root.innerHTML,/\$3,200/);
   back({state:{name:'lookback',start:'2026-12-27',end:'2026-12-28',showIncome:true}});
-  assert.match(root.innerHTML,/2026-12-27/);assert.match(root.innerHTML,/\$974/);
+  assert.match(root.innerHTML,/2026-12-27/);assert.match(root.innerHTML,/\$1,122/);
   back({state:{name:'home'}});handler.eye();
   for(const [key,title] of pages){
    back({state:{name:key}});
    assert.match(root.innerHTML,new RegExp('<h1>'+title+'</h1>'));
-   assert.doesNotMatch(root.innerHTML,/\$3,200|\$974|\$1,600|\$1,126/);
+   assert.doesNotMatch(root.innerHTML,/\$3,200|\$1,122|\$3,940.16|\$934/);
   }
   assert.equal(JSON.stringify([...m]),before);
  }finally{for(const k of ['localStorage','document','window','history','location'])delete globalThis[k]}

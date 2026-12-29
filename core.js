@@ -1232,67 +1232,197 @@ export function validateState(s){
   accountBalances(s,stateDate(s));derive(s,stateDate(s));
   return true;
 }
+let demoTemplate=null;
 export function demoState(){
+  if(demoTemplate)return copy(demoTemplate);
   const s=createState();s.demo=true;
-  Object.assign(s.settings,{demoDate:'2026-12-28',expectedIncome:320000,savingsTarget:65000});
+  Object.assign(s.settings,{demoDate:'2026-12-28',expectedIncome:320000,savingsTarget:65000,fx:'89500'});
+  const demoDate=s.settings.demoDate;
+  // Eight fictional accounts, including actual LBP cash. IDs are stable and
+  // distinct from bank and account names used in the user's personal ledger.
   const defs=[
-    ['bank','Bank','bank','#3274b3','checking',160000],
-    ['card','Card account','card','#7950ae','checking',61600],
-    ['wallet','Wallet','wallet','#b7723b','cash',12600],
-    ['cash','Cash','wallet','#35835b','cash',20000],
-    ['savings','Savings','diamond','#b34f7e','savings',250000],
-    ['reserve','Reserve','bank','#977b2e','reserve',80000],
-    ['emergency','Emergency','diamond','#378a95','savings',35000],
-    ['travel','Travel','card','#8667ab','savings',15000]
+    ['bank','Bank','bank','#3274b3','checking',160000,'USD'],
+    ['card','Card account','card','#7950ae','checking',61600,'USD'],
+    ['wallet','Wallet','wallet','#b7723b','cash',12600,'USD'],
+    ['cash','Cash','wallet','#35835b','cash',20000,'USD'],
+    ['savings','Savings','diamond','#b34f7e','savings',250000,'USD'],
+    ['reserve','Reserve','bank','#977b2e','reserve',80000,'USD'],
+    ['emergency','Emergency','diamond','#378a95','savings',35000,'USD'],
+    ['demo-cash-lbp','Cash LBP','wallet','#8667ab','cash',13425000,'LBP']
   ];
-  s.accounts=defs.map(([id,name,icon,color,kind])=>({id,name,icon,color,currency:'USD',kind,opening:0,includeInSpendable:!['savings','reserve'].includes(kind)}));
+  s.accounts=defs.map(([id,name,icon,color,kind,,currency])=>({id,name,icon,color,currency,kind,opening:0,includeInSpendable:!['savings','reserve'].includes(kind)}));
+  const customCategories=[
+    {id:'demo-pets',name:'Pets',icon:'other',color:'#946bb6',subcategories:['Food','Vet','Supplies'],spendingType:'variable'},
+    {id:'demo-transport',name:'Transport',icon:'fuel',color:'#6899a7',subcategories:['Taxi','Parking','Maintenance'],spendingType:'variable'},
+    {id:'demo-gifts',name:'Gifts',icon:'other',color:'#ba6c8d',subcategories:['Birthday','Holiday','Occasion'],spendingType:'discretionary'},
+    {id:'demo-leisure',name:'Entertainment',icon:'other',color:'#77965e',subcategories:['Cinema','Books','Outings'],spendingType:'discretionary'}
+  ];
+  s.categories.push(...customCategories);
+  s.categories.find(c=>c.id==='personal').subcategories.push('Barber','Wellness');
+  s.categories.find(c=>c.id==='bills').subcategories.push('Mobile','Insurance','Bank fees','Memberships');
+  s.incomeCategories=[
+    {id:'demo-salary',name:'Salary',subcategories:['Monthly salary','Bonus']},
+    {id:'demo-freelance',name:'Freelance',subcategories:['Project work','Consulting']},
+    {id:'demo-extra',name:'Other income',subcategories:['Interest','Occasional income']}
+  ];
   const cats=['groceries','dining-out','fuel','home','health','personal'];
   const limits=[35000,20000,20000,15000,15000,15000];
   s.budgets=Object.fromEntries(cats.map((c,i)=>[c,limits[i]]));
-  s.bills=[
-    {id:'rent',name:'Rent',amount:90000,day:28,start:'2026-12-28',mode:'manual',categoryId:'home',subcategory:'Rent',accountId:'bank'},
-    {id:'internet',name:'Internet',amount:4500,day:2,start:'2027-01-02',mode:'manual',categoryId:'bills',subcategory:'Internet',accountId:'bank'},
-    {id:'netflix',name:'Netflix',amount:1600,day:4,start:'2027-01-04',mode:'auto',categoryId:'personal',subcategory:'Subscriptions',accountId:'card'},
-    {id:'utilities',name:'Utilities',amount:8900,day:12,start:'2027-01-12',mode:'manual',categoryId:'home',subcategory:'Utilities',accountId:'bank'}
-  ].map(b=>({...b,currency:'USD',frequency:'monthly',active:true}));
   const post=e=>addTransaction(s,{currency:'USD',accountId:'bank',...e});
-  post({id:'salary-current',date:'2026-12-27',type:'income',amount:320000,payee:'Demo employer'});
+  const recurring=(id,name,amount,day,start,categoryId,subcategory,extra={})=>({
+    id,name,payee:name,amount,day,start,categoryId,subcategory,mode:'manual',accountId:'bank',currency:'USD',frequency:'monthly',kind:'repeat',active:true,...extra
+  });
+  const auto=(start)=>({mode:'auto',autoRecordFrom:start});
+  s.bills=[
+    recurring('rent','Rent',90000,28,'2026-01-28','home','Rent'),
+    recurring('internet','Internet',4500,2,'2026-01-02','bills','Internet'),
+    recurring('netflix','Netflix',1600,4,'2026-01-04','personal','Subscriptions',{kind:'subscription',accountId:'card',...auto('2026-01-04')}),
+    recurring('utilities','Utilities',8900,12,'2026-01-12','home','Utilities'),
+    recurring('demo-building','Demo Building Maintenance',5500,5,'2026-01-05','home','Maintenance'),
+    recurring('demo-mobile','Demo Mobile Plan',2500,8,'2026-01-08','bills','Mobile',{accountId:'card',...auto('2026-01-08')}),
+    recurring('demo-insurance','Demo Insurance Premium',8000,15,'2026-01-15','bills','Insurance'),
+    recurring('demo-bankfee','Demo Bank Monthly Fee',400,20,'2026-01-20','bills','Bank fees',auto('2026-01-20')),
+    recurring('demo-cloud','Demo Cloud Storage',600,13,'2026-01-13','personal','Subscriptions',{kind:'subscription',accountId:'card',...auto('2026-01-13')}),
+    recurring('demo-gym','Demo Fitness Club',3200,18,'2026-01-18','bills','Memberships',{kind:'subscription',accountId:'card'}),
+    recurring('demo-music','Demo Music Service',1200,9,'2026-01-09','personal','Subscriptions',{kind:'subscription',accountId:'card',...auto('2026-01-09')}),
+    recurring('demo-domain','Demo Domain Renewal',2400,14,'2026-01-14','bills','Memberships',{kind:'subscription',frequency:'yearly',accountId:'card',...auto('2026-01-14')}),
+    recurring('demo-quarterly','Demo Quarterly Service',6000,10,'2026-03-10','home','Maintenance',{frequency:'custom',interval:{count:3,unit:'months'}}),
+    recurring('demo-cleaning','Demo Cleaning Service',1800,6,'2026-01-06','home','Maintenance',{frequency:'custom',interval:{count:2,unit:'weeks'},accountId:'cash'}),
+    recurring('demo-carservice','Demo Vehicle Service',12000,3,'2026-03-03','demo-transport','Maintenance',{frequency:'custom',interval:{count:6,unit:'months'}}),
+    recurring('demo-membership','Demo Annual Library',5500,10,'2026-11-10','demo-leisure','Books',{kind:'subscription',frequency:'yearly'}),
+    recurring('demo-laptop','Demo Laptop Installments',7500,16,'2026-04-16','home','Appliances',{kind:'installment',accountId:'card',installmentPlan:{total:50000,firstAmount:12500,regularAmount:7500,finalAmount:7500,remainingCount:5}}),
+    recurring('demo-phone','Demo Phone Installments',6500,17,'2026-08-17','personal','Subscriptions',{kind:'installment',accountId:'card',installmentPlan:{total:45000,firstAmount:12000,regularAmount:6500,finalAmount:7000,remainingCount:5}})
+  ];
+  const salary=(id,date,amount,subcategory='Monthly salary')=>post({id,date,type:'income',amount,payee:'Demo employer',incomeCategoryId:'demo-salary',incomeSubcategory:subcategory});
+  salary('salary-current','2026-12-27',300000);
+  salary('salary-current-bonus','2026-12-27',15000,'Bonus');
+  post({id:'demo-current-freelance',date:'2026-12-28',type:'income',amount:5000,payee:'Demo Studio',incomeCategoryId:'demo-freelance',incomeSubcategory:'Project work'});
   payOccurrence(s,'rent@2026-12-28',{id:'rent-current',date:'2026-12-27'});
   const payees=['Demo supermarket','Demo cafe','Demo fuel station','Demo home shop','Demo pharmacy','Demo retailer'];
+  const subcats=['Supermarket','Coffee','Petrol','Maintenance','Pharmacy','Clothes'];
   const current=[3200,1800,1400,500,300,200],prior=[4300,2500,2000,500,300,200];
   cats.forEach((c,i)=>{
-    post({id:'current-'+i,type:'expense',date:'2026-12-28',amount:current[i],categoryId:c,payee:payees[i],accountId:i===0?'card':i===1?'wallet':'bank'});
-    post({id:'prior-'+i,type:'expense',date:'2026-11-28',amount:prior[i],categoryId:c,payee:payees[i],accountId:'bank'});
+    post({id:'current-'+i,type:'expense',date:'2026-12-28',amount:current[i],categoryId:c,subcategory:subcats[i],payee:payees[i],accountId:i===0?'card':i===1?'wallet':'bank'});
+    post({id:'prior-'+i,type:'expense',date:'2026-11-28',amount:prior[i],categoryId:c,subcategory:subcats[i],payee:payees[i],accountId:'bank'});
   });
-  post({id:'salary-prior',date:'2026-11-27',type:'income',amount:320000,payee:'Demo employer'});
-  post({id:'rent-prior',date:'2026-11-27',type:'expense',amount:90000,categoryId:'home',subcategory:'Rent',payee:'Rent',fixed:true});
-  // A populated fictional year makes all report horizons useful. Retain the
-  // approved current and previous same-elapsed figures exactly.
+  salary('salary-prior','2026-11-27',320000);
+  payOccurrence(s,'rent@2026-11-28',{id:'rent-prior',date:'2026-11-27'});
+  // Current period covers just two days; add purchases that are plausible in
+  // those two days and give the dashboard meaningful category/subcategory detail.
+  const currentExtras=[
+    ['groceries','Market','Demo produce stand',1100,'cash'],
+    ['dining-out','Restaurant','Demo bistro',2300,'card'],
+    ['fuel','Diesel','Demo service station',2100,'bank'],
+    ['home','Appliances','Demo appliance shop',1800,'card'],
+    ['health','Doctor','Demo family clinic',900,'cash'],
+    ['personal','Barber','Demo barber',2200,'wallet'],
+    ['demo-pets','Food','Demo pet supply',1200,'card'],
+    ['demo-transport','Parking','Demo car park',400,'demo-cash-lbp'],
+    ['demo-gifts','Holiday','Demo gift boutique',1500,'card'],
+    ['demo-leisure','Books','Demo bookshop',1300,'wallet']
+  ];
+  currentExtras.forEach(([categoryId,subcategory,payee,amount,accountId],i)=>post({
+    id:'demo-current-extra-'+i,type:'expense',date:i%3===0?'2026-12-27':'2026-12-28',categoryId,subcategory,payee,accountId,
+    ...(accountId==='demo-cash-lbp'?{currency:'LBP',amount:convertMoney(amount,'USD','LBP','89500'),fx:'89500'}:{amount}),...(subcategory==='Barber'?{tipAmount:200}:{})
+  }));
   for(let m=0;m<=9;m++){
     const month=String(m+1).padStart(2,'0'),period='2026-'+month+'-27';
-    const income= m<6 ? 305000+(m%3)*9500 : 320000;
-    post({id:'salary-hist-'+m,type:'income',date:period,amount:income,payee:'Demo employer'});
-    post({id:'rent-hist-'+m,type:'expense',date:period,amount:90000,categoryId:'home',subcategory:'Rent',payee:'Rent',fixed:true});
-    cats.forEach((c,i)=>post({id:'hist-'+m+'-'+i,type:'expense',date:'2026-'+month+'-28',amount:prior[i]+(m+1)*100*(i+1),categoryId:c,payee:payees[i]}));
-    const extra=16000+(m%4)*2500;
-    post({id:'hist-extra-'+m,type:'expense',date:'2026-'+month+'-'+(m===1?'28':'29'),amount:extra,categoryId:'groceries',payee:payees[0]});
-    post({id:'hist-fuel-'+m,type:'expense',date:'2026-'+month+'-28',amount:4500+(m%3)*900,categoryId:'fuel',payee:payees[2]});
-    post({id:'hist-save-'+m,type:'transfer',date:period,amount:15000+(m%4)*2500,toAccountId:'savings'});
+    salary('salary-hist-'+m,period,m<6?305000+(m%3)*9500:320000);
+    payOccurrence(s,'rent@2026-'+month+'-28',{id:'rent-hist-'+m,date:period});
+    cats.forEach((c,i)=>post({id:'hist-'+m+'-'+i,type:'expense',date:'2026-'+month+'-28',amount:prior[i]+(m+1)*100*(i+1),categoryId:c,subcategory:subcats[i],payee:payees[i]}));
     s.budgetPeriods[period]={budgets:Object.fromEntries(cats.map((c,i)=>[c,limits[i]+(m%3)*1000]))};
   }
-  // Spread the remaining fictional monthly outgoings across the pay cycle,
-  // rather than concentrating twelve months of purchases on payday.
+  // Each full prior pay cycle has dozens of ordinary purchases distributed
+  // across real civil dates, with stable deterministic amounts and payees.
+  const shopping=[
+    ['groceries','Supermarket','Demo supermarket',2800,'card',10],
+    ['groceries','Market','Demo produce stand',1300,'cash',5],
+    ['dining-out','Coffee','Demo cafe',600,'wallet',5],
+    ['dining-out','Restaurant','Demo bistro',1900,'card',5],
+    ['fuel','Petrol','Demo fuel station',3200,'bank',4],
+    ['home','Maintenance','Demo hardware',2200,'bank',2],
+    ['home','Utilities','Demo water supplier',1800,'cash',1],
+    ['health','Pharmacy','Demo pharmacy',1600,'card',2],
+    ['health','Doctor','Demo family clinic',3000,'cash',1],
+    ['personal','Clothes','Demo retailer',2800,'card',2],
+    ['personal','Barber','Demo barber',2000,'wallet',1],
+    ['personal','Wellness','Demo Wellness',1500,'wallet',1],
+    ['demo-pets','Food','Demo pet supply',2200,'card',2],
+    ['demo-pets','Supplies','Demo pet supply',900,'cash',1],
+    ['demo-transport','Taxi','Demo taxi service',700,'cash',2],
+    ['demo-transport','Parking','Demo car park',500,'demo-cash-lbp',3],
+    ['demo-gifts','Birthday','Demo gift boutique',2500,'card',1],
+    ['demo-leisure','Cinema','Demo cinema',1200,'wallet',1],
+    ['demo-leisure','Books','Demo bookshop',1600,'wallet',1],
+    ['other','','Demo local shop',900,'cash',2]
+  ];
   for(let m=0;m<=10;m++){
-    const start='2026-'+String(m+1).padStart(2,'0')+'-27';
-    const additional=[45000,30000,15000,35000,15000,40000];
-    cats.forEach((category,i)=>post({id:'hist-mid-'+m+'-'+i,type:'expense',date:shiftDate(start,4+i*3),amount:additional[i]+((m+i)%3-1)*1500,categoryId:category,payee:payees[i]}));
+    const start='2026-'+String(m+1).padStart(2,'0')+'-27',cy=cycleFor(start,27);
+    const fx=m<4?'89000':m<8?'90000':'89500';
+    let i=0;
+    for(const [categoryId,subcategory,payee,base,accountId,count] of shopping)for(let n=0;n<count;n++){
+      const date=shiftDate(start,2+((i*7+m*3)%(cy.totalDays-2)));
+      const amount=Math.max(100,base+((m*11+i*7)%9-4)*Math.round(base/9));
+      post({id:'demo-daily-'+m+'-'+i,type:'expense',date,categoryId,subcategory,payee,accountId,
+        ...(accountId==='demo-cash-lbp'?{currency:'LBP',amount:convertMoney(amount,'USD','LBP',fx),fx}:{amount}),...(subcategory==='Barber'?{tipAmount:200}:{})
+      });i++;
+    }
+    // Diverse income streams, account funding, real exchange and savings
+    // movements; none is presented as bank-synced or as an invented personal transaction.
+    post({id:'demo-freelance-'+m,type:'income',date:shiftDate(start,11),amount:7500+(m%4)*2500,payee:'Demo Studio',incomeCategoryId:'demo-freelance',incomeSubcategory:m%2?'Consulting':'Project work'});
+    post({id:'demo-interest-'+m,type:'income',date:shiftDate(start,17),amount:300+(m%4)*100,payee:'Demo Bank',incomeCategoryId:'demo-extra',incomeSubcategory:'Interest'});
+    post({id:'demo-fund-card-'+m,type:'transfer',date:shiftDate(start,2),amount:72000,toAccountId:'card'});
+    post({id:'demo-fund-wallet-'+m,type:'transfer',date:shiftDate(start,2),amount:8500,toAccountId:'wallet'});
+    post({id:'demo-fund-cash-'+m,type:'transfer',date:shiftDate(start,2),amount:23000,toAccountId:'cash'});
+    post({id:'demo-exchange-'+m,type:'transfer',date:shiftDate(start,3),amount:3000,toAccountId:'demo-cash-lbp',fx,toAmount:convertMoney(3000,'USD','LBP',fx)});
+    post({id:'hist-save-'+m,type:'transfer',date:shiftDate(start,4),amount:30000+(m%4)*2500,toAccountId:'savings',savingsContribution:true});
+    post({id:'demo-reserve-'+m,type:'transfer',date:shiftDate(start,5),amount:9000,toAccountId:'reserve'});
+    post({id:'demo-emergency-'+m,type:'transfer',date:shiftDate(start,6),amount:4000,toAccountId:'emergency'});
+    if(m%3===0){
+      const id='demo-split-'+m,amount=6000;
+      post({id,type:'expense',date:shiftDate(start,16),amount,accountId:'cash',categoryId:'groceries',subcategory:'Supermarket',payee:'Demo supermarket',allocations:[{categoryId:'groceries',subcategory:'Supermarket',amount:4500},{categoryId:'home',subcategory:'Maintenance',amount:1500}],payments:[{accountId:'cash',amount:4000},{accountId:'demo-cash-lbp',amount:convertMoney(2000,'USD','LBP',fx),fx}]});
+      post({id:'demo-change-'+m,type:'expense',date:shiftDate(start,19),amount:1400,accountId:'cash',categoryId:'dining-out',subcategory:'Restaurant',payee:'Demo bistro',cashChange:{accountId:'demo-cash-lbp',tenderedAmount:2000,receivedAmount:convertMoney(600,'USD','LBP',fx)}});
+    }
   }
+  // Settle all historical recurring terms (including opted-in auto bills).
+  // This avoids an unexpected first-open automatic posting. Manual examples
+  // have realistic actual differences while fixed schedules retain their terms.
+  for(const bill of s.bills.filter(b=>b.id!=='rent')){
+    for(const o of occurrences(s,bill.start,demoDate,demoDate).filter(o=>o.billId===bill.id)){
+      const amount=bill.id==='utilities'?o.amount+((Number(o.dueDate.slice(5,7))%4)-1)*600:o.amount;
+      payOccurrence(s,o.id,{id:'demo-paid-'+o.id,date:o.dueDate,amount,...(bill.mode==='auto'?{autoRecorded:true}:{})});
+    }
+  }
+  // Examples of completed, partial and outstanding insurance claims, ordinary
+  // refunds, a linked transfer fee, and tagged occasions. All are fictional.
+  for(const [i,date,amount,expected,received,receiptDate] of [
+    [0,'2026-03-08',11000,8000,8000,'2026-04-05'],
+    [1,'2026-06-11',15000,12000,8500,'2026-07-04'],
+    [2,'2026-10-13',9500,6500,6500,'2026-11-02'],
+    [3,'2026-12-16',12000,9000,0,null]
+  ]){
+    const e=post({id:'demo-claim-'+i,type:'expense',date,amount,accountId:'cash',categoryId:'health',subcategory:'Doctor',payee:'Demo specialist',reimbursementExpectedUSD:expected});
+    if(received)post({id:'demo-claim-receipt-'+i,type:'refund',date:receiptDate,amount:received,refundOf:e.id,reimbursement:true,categoryId:'health',subcategory:'Doctor',payee:'Demo Health Insurer'});
+  }
+  const returnOriginal=post({id:'demo-return-original',type:'expense',date:'2026-08-14',amount:7800,categoryId:'personal',subcategory:'Clothes',payee:'Demo retailer'});
+  post({id:'demo-return',type:'refund',date:'2026-08-20',amount:2800,refundOf:returnOriginal.id,categoryId:'personal',subcategory:'Clothes',payee:'Demo retailer'});
+  const transfer=saveTransferWithFee(s,{id:'demo-withdrawal',type:'transfer',date:'2026-09-05',currency:'USD',accountId:'bank',toAccountId:'cash',amount:12000},{amount:200,categoryId:'bills',subcategory:'Bank fees',payee:'Demo Bank'});
+  s.transactions.find(t=>t.transferFeeOf===transfer.id).id='demo-withdrawal-fee';
+  post({id:'demo-occasion',type:'expense',date:'2026-02-14',amount:4500,categoryId:'demo-gifts',subcategory:'Occasion',payee:'Demo gift boutique',tags:['Valentine']});
+  post({id:'demo-anniversary',type:'expense',date:'2026-07-19',amount:5200,categoryId:'dining-out',subcategory:'Restaurant',payee:'Demo bistro',tags:['Wedding Anniversary']});
   s.budgetPeriods['2026-11-27']={budgets:{...s.budgets}};
   s.budgetPeriods['2026-12-27']={budgets:{...s.budgets}};
-  // Classifications here are visibly fictional demo examples only.
   for(const c of s.categories){if(['groceries','fuel','health'].includes(c.id))c.spendingType='variable';else if(['dining-out','personal'].includes(c.id))c.spendingType='discretionary';else if(['home','bills'].includes(c.id))c.spendingType='fixed';}
-  // Opening balances are fictional starting balances, not income. Preserve the approved current account examples.
-  const balances=accountBalances(s,s.settings.demoDate);
-  for(let i=0;i<defs.length;i++)s.accounts[i].opening=defs[i][5]-balances[i].balance;
-  validateState(s);return s;
+  // Choose fictional opening balances, never negative or booked as income.
+  // Retain the older current account targets where the denser ledger permits.
+  const balances=accountBalances(s,demoDate);
+  for(let i=0;i<defs.length;i++){
+    const minimum=s.accounts[i].currency==='LBP'?895000:1000;
+    const history=accountLedger(s,s.accounts[i].id,demoDate);
+    const lowest=history.reduce((n,row)=>Math.min(n,row.balance),0);
+    s.accounts[i].opening=Math.max(minimum-lowest,defs[i][5]-balances[i].balance);
+  }
+  // Stable fictional timestamps; independent callers get independent copies.
+  for(const t of s.transactions){t.createdAt=t.date+'T12:00:00.000Z';t.updatedAt=t.createdAt;}
+  validateState(s);demoTemplate=copy(s);return s;
 }

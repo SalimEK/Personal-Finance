@@ -14,10 +14,10 @@ const tx=(s,e)=>C.addTransaction(s,{date:s.settings.demoDate,type:'expense',acco
 const bill=(s,extra={})=>C.upsertBill(s,{id:'rent',name:'Rent',amount:20000,currency:'USD',day:28,start:'2026-12-28',mode:'manual',categoryId:'home',subcategory:'Rent',accountId:'cash',...extra});
 test('demo reconciles every approved homepage value',()=>{
  const s=C.demoState();const d=C.derive(s);
- assert.equal(d.income,320000);assert.equal(d.expenses,97400);assert.equal(d.available,112600);assert.equal(d.priorExpenses,99800);
- assert.equal(d.remainingBills,15000);assert.equal(d.flexibleBudget,120000);assert.equal(d.flexibleSpent,7400);assert.equal(d.unassigned,30000);
- assert.deepEqual(d.accounts.map(a=>a.balance),[160000,61600,12600,20000,250000,80000,35000,15000]);
- assert.deepEqual(d.categories.slice(0,6).map(c=>[c.spent,c.limit,c.prior]),[[3200,35000,4300],[1800,20000,2500],[1400,20000,2000],[500,15000,500],[300,15000,300],[200,15000,200]]);
+ assert.equal(d.income,320000);assert.equal(d.expenses,112200);assert.equal(d.available,93400);assert.equal(d.priorExpenses,99800);
+ assert.equal(d.remainingBills,49400);assert.equal(d.flexibleBudget,120000);assert.equal(d.flexibleSpent,22200);assert.equal(d.unassigned,-4400);
+ assert.deepEqual(d.accounts.map(a=>a.balance),[394016,61600,12600,20000,368500,100000,45000,13425000]);
+ assert.deepEqual(d.categories.slice(0,6).map(c=>[c.spent,c.limit,c.prior]),[[4300,35000,4300],[4100,20000,2500],[3500,20000,2000],[2300,15000,500],[1200,15000,300],[2400,15000,200]]);
  assert.equal(d.bills[0].dueDate,'2026-12-28');assert.equal(d.bills[0].paidDate,'2026-12-27');
 });
 test('27th pay cycle boundaries and month/day clamping',()=>{
@@ -100,7 +100,7 @@ test('prior comparison uses same number of elapsed days, and full optional perio
 });
 test('strict backup validation, duplicate payments and malformed date integrity',()=>{
  const s=C.demoState();assert.equal(C.validateState(s),true);
- let bad=clone(s);bad.transactions.push({...bad.transactions[1],id:'duplicate-rent'});assert.throws(()=>C.validateState(bad),/Duplicate bill payment/);
+ let bad=clone(s);bad.transactions.push({...bad.transactions.find(t=>t.id==='rent-current'),id:'duplicate-rent'});assert.throws(()=>C.validateState(bad),/Duplicate bill payment/);
  bad=clone(s);bad.transactions[0].accountId='missing';assert.throws(()=>C.validateState(bad));
  bad=clone(s);bad.transactions[0].date='2026-02-31';assert.throws(()=>C.validateState(bad));
  bad=clone(s);bad.transactions[0].usdMinor=1;assert.throws(()=>C.validateState(bad),/conversion/);
