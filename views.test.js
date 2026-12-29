@@ -81,3 +81,10 @@ test('reimbursements page shows outstanding, receipts and net cost, with private
  assert.match(render('dashboard',s),/Reimbursements received/);
  assert.match(render('reimbursements',createState()),/No reimbursements yet/);
 });
+
+test('split category details and dashboard show allocated amounts, not duplicate payment totals',()=>{
+ const s=demoState();addTransaction(s,{date:'2026-12-28',type:'expense',accountId:'cash',currency:'USD',amount:10000,categoryId:'groceries',payee:'QA store',allocations:[{categoryId:'groceries',amount:7000},{categoryId:'home',subcategory:'Maintenance',amount:3000}]});
+ const home=render('categories',s,{categoryId:'home'});assert.match(home,/QA store/);assert.match(home,/Maintenance/);assert.match(home,/Total transaction: \$100/);assert.match(home,/−\$30/);
+ const groc=render('categories',s,{categoryId:'groceries'});assert.match(groc,/−\$70/);assert.match(groc,/Total transaction: \$100/);
+ assert.doesNotMatch(render('categories',s,{categoryId:'home',privacy:true}),/\$100|\$30/);
+});

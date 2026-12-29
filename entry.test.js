@@ -27,7 +27,7 @@ class Root {
  this.form=form;
  }
  this.err=new Node();this.err.hidden=true;
- const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','archive-account','restore-account','delete-account','account-fx'];
+ const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','payee-picker','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','archive-account','restore-account','delete-account','account-fx'];
  for(const name of dnames){if(html.includes('data-'+name))this.buttons['[data-'+name+']']=new Node();}
  for(const m of html.matchAll(/data-(kind|recent|account|tx)="([^"]+)"/g)){const n=new Node();n.dataset[m[1]]=unesc(m[2]);(this.buttons['[data-'+m[1]+']']??=[]).push(n);}
  }
@@ -35,7 +35,7 @@ class Root {
  querySelector(s){if(s==='form')return this.form;if(s==='.pf-entry-error')return this.err;if(s.startsWith('[name='))return this.controls[s.slice(6,-1)];const n=this.buttons[s];return Array.isArray(n)?n[0]:n||null;}
  querySelectorAll(s){const n=this.buttons[s];return Array.isArray(n)?n:n?[n]:[];}
  set(name,value){this.controls[name].value=value;}
- submit(){this.form.onsubmit({preventDefault(){}});if(!this.err.hidden)throw Error(this.err.textContent);}
+ submit(submitter){this.form.onsubmit({preventDefault(){},submitter});if(!this.err.hidden)throw Error(this.err.textContent);}
 }
 function harness(state){const root=new Root();const ctx={state,date:state.settings.demoDate||'2026-12-28',privacy:false,onChange(next){validateState(next);ctx.state=next;},navigate(){},openEntry(){},closeEntry(){}};return{root,ctx,get state(){return ctx.state;}}}
 test('entry callback saves expense and restores correct budget totals',()=>{const h=harness(demoState());renderEntry(h.root,h.ctx,{type:'expense'});h.root.set('amount','25.50');h.root.set('payee','Test shop');h.root.set('categoryId','groceries');h.root.submit();assert.equal(h.state.transactions.at(-1).amount,2550);assert.equal(derive(h.state).expenses,99950);});
@@ -134,4 +134,35 @@ test('first expense entry can mark reimbursable and later credit different accou
  const after=Object.fromEntries(accountBalances(h.state).map(a=>[a.id,a.balance]));assert.equal(after.cash,before.cash-10000);assert.equal(after.bank,before.bank+6000);assert.equal(C.reimbursementClaim(h.state,expense.id).outstanding,2000);
  renderEntry(h.root,h.ctx,{transactionId:expense.id});assert.match(h.root.innerHTML,/Linked reimbursements/);assert.match(h.root.innerHTML,/Record reimbursement/);
  h.root.set('reimbursementExpected','60');h.root.submit();assert.equal(C.reimbursementClaim(h.state,expense.id).outstanding,0);
+});
+
+test('split entry and editing existing expense use one account debit and exact allocation rows',async()=>{
+ const C=await import('./core.js'),h=harness(demoState()),before=C.accountBalances(h.state).find(a=>a.id==='cash').balance,n=h.state.transactions.length;
+ h.state.settings.defaultAccountId='cash';
+ renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries'});assert.equal(h.root.controls.accountId.value,'cash');assert.equal(h.root.controls.categoryId.value,'groceries');
+ h.root.set('amount','100');h.root.set('payee','QA shop');h.root.querySelector('[data-split-toggle]').click();assert.match(h.root.innerHTML,/Split allocations/);
+ h.root.set('splitAmount0','70');h.root.set('splitCategory1','home');h.root.controls.splitCategory1.onchange();h.root.set('splitSubcategory1','Maintenance');h.root.set('splitAmount1','30');
+ h.root.submit();let t=h.state.transactions.at(-1);assert.equal(h.state.transactions.length,n+1);assert.equal(t.allocations[1].amount,3000);assert.equal(C.accountBalances(h.state).find(a=>a.id==='cash').balance,before-10000);
+ renderEntry(h.root,h.ctx,{transactionId:t.id});h.root.set('splitAmount0','60');h.root.set('splitAmount1','40');h.root.submit();t=h.state.transactions.at(-1);assert.equal(t.allocations[1].amount,4000);assert.equal(C.accountBalances(h.state).find(a=>a.id==='cash').balance,before-10000);
+});
+test('split return form has original categories and receives only actual allocated amount',async()=>{
+ const C=await import('./core.js'),h=harness(demoState());
+ const t=C.addTransaction(h.state,{type:'expense',date:'2026-12-28',currency:'USD',accountId:'cash',categoryId:'groceries',amount:10000,payee:'QA shop',allocations:[{categoryId:'groceries',amount:7000},{categoryId:'home',subcategory:'Maintenance',amount:3000}]});
+ renderEntry(h.root,h.ctx,{type:'refund',refundOf:t.id,reimbursement:true});assert.match(h.root.innerHTML,/Allocate the actual receipt/);
+ h.root.set('accountId','bank');h.root.controls.accountId.onchange();h.root.set('payee','QA insurer');h.root.set('amount','30');h.root.set('splitAmount1','30');h.root.submit();
+ const r=h.state.transactions.at(-1);assert.equal(r.reimbursement,true);assert.equal(r.categoryId,'home');assert.equal(r.subcategory,'Maintenance');assert.equal(r.amount,3000);assert.equal(r.refundOf,t.id);assert.equal(r.allocations,undefined);assert.equal(C.validateState(h.state),true);
+});
+test('continuous entry and use as new transaction never duplicate linked status or amount history',async()=>{
+ const C=await import('./core.js'),h=harness(demoState());let opened=null;h.ctx.openEntry=opts=>{opened=opts};
+ h.state.settings.defaultAccountId='cash';renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries'});h.root.set('amount','25');h.root.set('payee','QA shop');h.root.submit({dataset:{saveAnother:''}});assert.deepEqual(opened,{type:'expense',categoryId:'groceries'});
+ const t=h.state.transactions.at(-1);renderEntry(h.root,h.ctx,{transactionId:t.id});h.root.querySelector('[data-duplicate]').click();assert.equal(opened.duplicateFrom,t.id);
+ C.updateTransaction(h.state,t.id,{reimbursementExpectedUSD:1000});renderEntry(h.root,h.ctx,{duplicateFrom:t.id,revealPrivate:true});
+ assert.equal(h.root.controls.amount.value,'25');assert.equal(h.root.controls.payee.value,'QA shop');assert.equal(h.root.controls.date.value,'2026-12-28');assert.equal(h.root.controls.reimbursable.checked,false);
+ h.root.set('amount','30');h.root.submit();const r=h.state.transactions.at(-1);assert.notEqual(r.id,t.id);assert.equal(r.amount,3000);assert.equal(r.reimbursementExpectedUSD,undefined);assert.equal(r.accountId,'cash');
+});
+test('smart payee prioritizes selected category and does not change default account or chosen subcategory',async()=>{
+ const C=await import('./core.js'),h=harness(demoState());h.state.settings.defaultAccountId='cash';
+ C.addTransaction(h.state,{date:'2026-12-28',type:'expense',accountId:'bank',currency:'USD',amount:1000,categoryId:'home',subcategory:'Maintenance',payee:'QA home payee'});
+ renderEntry(h.root,h.ctx,{type:'expense',categoryId:'home'});const recent=h.root.querySelectorAll('[data-recent]').find(b=>b.dataset.recent==='QA home payee');assert.ok(recent);recent.click();assert.equal(h.root.controls.subcategory.value,'Maintenance');assert.equal(h.root.controls.accountId.value,'cash');assert.equal(h.root.controls.categoryId.value,'home');
+ h.root.set('subcategory','Rent');h.root.querySelectorAll('[data-recent]').find(b=>b.dataset.recent==='QA home payee').click();assert.equal(h.root.controls.subcategory.value,'Rent');assert.match(h.root.innerHTML,/data-payee-picker/);
 });

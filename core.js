@@ -78,6 +78,44 @@ export function createState(){
 }
 const findAcc=(s,id)=>s.accounts.find(x=>x.id===id)??fail('Choose a valid account.');
 const findCat=(s,id)=>s.categories.find(x=>x.id===id)??fail('Choose a valid category.');
+// One ledger record may allocate its transaction amount to several categories.
+// Integer USD cents are apportioned by largest remainder, so reporting cannot
+// create or lose a cent even for a historical LBP exchange rate.
+export function transactionAllocations(t){
+ if(!['expense','refund'].includes(t.type))return [];
+ if(!t.allocations?.length)return [{categoryId:t.categoryId,subcategory:t.subcategory||'',amount:t.amount,usdMinor:postedUSD(t)}];
+ const denominator=BigInt(t.amount),total=BigInt(postedUSD(t));
+ const rows=t.allocations.map((a,i)=>{const n=total*BigInt(a.amount);return {...a,subcategory:a.subcategory||'',usdMinor:Number(n/denominator),remainder:n%denominator,i}});
+ let extra=Number(total)-rows.reduce((n,a)=>n+a.usdMinor,0);
+ const order=[...rows].sort((a,b)=>a.remainder===b.remainder?a.i-b.i:a.remainder>b.remainder?-1:1);
+ for(let i=0;i<extra;i++)order[i].usdMinor++;
+ return rows.map(({remainder,i,...a})=>a);
+}
+function normaliseAllocations(s,e){
+ if(e.allocations===undefined||e.allocations===null){delete e.allocations;return}
+ ensure(Array.isArray(e.allocations)&&e.allocations.length<=100,'Invalid split allocations.');
+ if(!e.allocations.length){delete e.allocations;return}
+ ensure(['expense','refund'].includes(e.type),'Only expenses and refunds can have split allocations.');
+ const rows=e.allocations.map(a=>{
+  ensure(a&&typeof a==='object'&&!Array.isArray(a),'Invalid split allocation.');
+  const cat=findCat(s,a.categoryId),sub=text(a.subcategory),amount=int(a.amount,'Allocation amount');
+  ensure(amount>0,'Allocation amounts must be greater than zero.');
+  if(sub)ensure(cat.subcategories.includes(sub),'Invalid split subcategory.');
+  return {categoryId:cat.id,...(sub?{subcategory:sub}:{}),amount};
+ });
+ ensure(sum(rows.map(a=>a.amount))===e.amount,'Split amounts must equal the transaction amount.');
+ e.categoryId=rows[0].categoryId;if(rows[0].subcategory)e.subcategory=rows[0].subcategory;else delete e.subcategory;
+ if(rows.length===1)delete e.allocations;else e.allocations=rows;
+}
+const allocationKey=a=>JSON.stringify([a.categoryId,a.subcategory||'']);
+function validateSplitReturns(original,returns){
+ const limits=new Map(),used=new Map();
+ for(const a of transactionAllocations(original)){const k=allocationKey(a);limits.set(k,(limits.get(k)||0)+a.usdMinor)}
+ for(const r of returns)for(const a of transactionAllocations(r)){
+  const k=allocationKey(a);ensure(limits.has(k),'A linked return must use a category and subcategory from the original split.');
+  const n=int((used.get(k)||0)+a.usdMinor,'Returned allocation');ensure(n<=limits.get(k),'A return exceeds the remaining amount in an original split allocation.');used.set(k,n);
+ }
+}
 function normaliseEntry(s,input,existing={}){
   const e={...existing,...input};
   ensure(TYPES.includes(e.type),'Invalid transaction type.');
@@ -103,6 +141,7 @@ function normaliseEntry(s,input,existing={}){
   int(accountAmount,'Account amount');ensure(accountAmount>0,'Account amount must be greater than zero.');
   if(account.currency===e.currency)ensure(accountAmount===e.amount,'Same-currency account amount must equal transaction amount.');
   e.accountAmount=accountAmount;
+  normaliseAllocations(s,e);
   if(e.type==='transfer'){
     const target=findAcc(s,e.toAccountId);ensure(target.id!==account.id,'Choose a different destination account.');
     const expected=convertMoney(accountAmount,account.currency,target.currency,e.fx);
@@ -115,11 +154,15 @@ function normaliseEntry(s,input,existing={}){
       const cat=findCat(s,e.categoryId);if(e.subcategory)ensure(cat.subcategories.includes(e.subcategory),'Invalid subcategory.'); else delete e.subcategory;
       if(e.type==='refund' && e.refundOf){
         const original=s.transactions.find(t=>t.id===e.refundOf);ensure(original?.type==='expense','Refund must refer to an expense.');
-        ensure(original.categoryId===e.categoryId,'Refund category must match the original expense.');
-        if(e.reimbursement)ensure((original.subcategory||'')===(e.subcategory||''),'Reimbursement subcategory must match the original expense.');
         ensure(e.date>=original.date,'Refund cannot predate the expense.');
-        const refunded=sum(s.transactions.filter(t=>t.id!==e.id && t.type==='refund'&&t.refundOf===original.id).map(t=>t.usdMinor??usdValue(t.amount,t.currency,t.fx)));
+        const previous=s.transactions.filter(t=>t.id!==e.id&&t.type==='refund'&&t.refundOf===original.id);
+        const refunded=sum(previous.map(postedUSD));
         ensure(refunded+e.usdMinor<=postedUSD(original),'Refund exceeds the original expense.');
+        if(original.allocations?.length)validateSplitReturns(original,[...previous,e]);
+        else{
+          ensure(!e.allocations?.length&&original.categoryId===e.categoryId,'Refund category must match the original expense.');
+          if(e.reimbursement)ensure((original.subcategory||'')===(e.subcategory||''),'Reimbursement subcategory must match the original expense.');
+        }
       }
     }else{delete e.categoryId;delete e.subcategory;delete e.refundOf;}
   }
@@ -205,12 +248,15 @@ export function updateTransaction(s,id,input){
   const e=normaliseEntry(s,combined,old);
   const refunds=s.transactions.filter(t=>t.refundOf===id);
   if(refunds.length){
-    ensure(e.type==='expense'&&refunds.every(r=>r.date>=e.date&&(r.reimbursement||r.categoryId===e.categoryId)),'This expense has linked returns. Review the linked records first.');
+    ensure(e.type==='expense'&&refunds.every(r=>r.date>=e.date),'This expense has linked returns. Review the linked records first.');
     ensure(sum(refunds.map(postedUSD))<=e.usdMinor,'Amount cannot be below linked refunds and reimbursements.');
-    // Correcting an expense category/subcategory also corrects its linked
-    // reimbursements, never their credit amount, receiving account or date.
-    for(const r of refunds.filter(t=>t.reimbursement)){
-      r.categoryId=e.categoryId;if(e.subcategory)r.subcategory=e.subcategory;else delete r.subcategory;
+    if(old.allocations?.length||e.allocations?.length){ensure(e.allocations?.length||!refunds.some(r=>r.allocations?.length),'Keep the original split while it has linked split returns.');validateSplitReturns(e,refunds);}
+    else{
+      ensure(refunds.every(r=>r.reimbursement||r.categoryId===e.categoryId),'This expense has linked refunds. Review the linked records first.');
+      // A single-category reimbursement follows its original expense.
+      for(const r of refunds.filter(t=>t.reimbursement)){
+        r.categoryId=e.categoryId;if(e.subcategory)r.subcategory=e.subcategory;else delete r.subcategory;
+      }
     }
   }
   s.transactions[idx]=e;addPayee(s,e);return e;
@@ -304,15 +350,23 @@ function fixed(s,t){const original=t.type==='refund'&&t.refundOf?s.transactions.
 function between(s,start,end){return s.transactions.filter(t=>inRange(t.date,start,end));}
 export function spendingReport(s,{start,end,categoryId,accountId,payee,subcategory,flexibleOnly=false}={}){
   const date=stateDate(s),cycle=cycleFor(date,s.settings.payday);start??=cycle.start;end??=date;dateObj(start);dateObj(end);ensure(start<=end,'Invalid report date range.');
-  const transactions=between(s,start,end).filter(t=>(!categoryId||t.categoryId===categoryId)&&(!accountId||t.accountId===accountId||t.toAccountId===accountId)&&(!payee||payeeKey(t.payee)===payeeKey(payee))&&(!subcategory||t.subcategory===subcategory)&&(!flexibleOnly||!fixed(s,t))).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt?.localeCompare(a.createdAt??'')||0);
+  const source=between(s,start,end).filter(t=>(!accountId||t.accountId===accountId||t.toAccountId===accountId)&&(!payee||payeeKey(t.payee)===payeeKey(payee))&&(!flexibleOnly||!fixed(s,t))).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt?.localeCompare(a.createdAt??'')||0);
+  const allocationRows=[],transactions=[];
+  for(const t of source){
+    const rows=transactionAllocations(t).filter(a=>(!categoryId||a.categoryId===categoryId)&&(!subcategory||a.subcategory===subcategory));
+    if((categoryId||subcategory)&&!rows.length)continue;
+    transactions.push(t);
+    for(const a of rows)allocationRows.push({...a,transactionId:t.id,type:t.type,accountId:t.accountId,payee:t.payee,reimbursement:!!t.reimbursement,fixed:fixed(s,t)});
+  }
   const income=sum(transactions.filter(t=>t.type==='income').map(postedUSD));
-  const expenses=sum(transactions.map(spending));
-  const flexibleSpent=sum(transactions.filter(t=>!fixed(s,t)).map(spending));
-  const categories=s.categories.map(c=>({...c,spent:sum(transactions.filter(t=>t.categoryId===c.id).map(spending))}));
-  const grossExpenses=sum(transactions.filter(t=>t.type==='expense').map(postedUSD));
-  const reimbursements=sum(transactions.filter(t=>t.type==='refund'&&t.reimbursement).map(postedUSD));
-  const refunds=sum(transactions.filter(t=>t.type==='refund'&&!t.reimbursement).map(postedUSD));
-  return {start,end,income,expenses,net:income-expenses,flexibleSpent,categories,transactions,grossExpenses,reimbursements,refunds};
+  const signed=a=>a.type==='refund'?-a.usdMinor:a.usdMinor;
+  const expenses=sum(allocationRows.map(signed));
+  const flexibleSpent=sum(allocationRows.filter(a=>!a.fixed).map(signed));
+  const categories=s.categories.map(c=>({...c,spent:sum(allocationRows.filter(a=>a.categoryId===c.id).map(signed))}));
+  const grossExpenses=sum(allocationRows.filter(a=>a.type==='expense').map(a=>a.usdMinor));
+  const reimbursements=sum(allocationRows.filter(a=>a.type==='refund'&&a.reimbursement).map(a=>a.usdMinor));
+  const refunds=sum(allocationRows.filter(a=>a.type==='refund'&&!a.reimbursement).map(a=>a.usdMinor));
+  return {start,end,income,expenses,net:income-expenses,flexibleSpent,categories,transactions,allocationRows,grossExpenses,reimbursements,refunds};
 }
 export function priorCycles(s,date=stateDate(s),count=6,sameElapsed=true){
   const cycle=cycleFor(date,s.settings.payday);ensure(Number.isInteger(count)&&count>0&&count<=120,'Invalid comparison range.');
@@ -324,6 +378,10 @@ export function priorCycles(s,date=stateDate(s),count=6,sameElapsed=true){
   });
 }
 // The same six favourites drive the overview and the quick-entry sheet.
+export function defaultAccount(s){
+ const active=s.accounts.filter(a=>!a.archived&&a.active!==false);
+ return active.find(a=>a.id===s.settings.defaultAccountId)||active[0]||null;
+}
 export function favoriteCategories(s,categories=s.categories){
   const active=categories.filter(c=>!c.archived&&c.active!==false);
   const wanted=Array.isArray(s.settings.favoriteCategoryIds)?s.settings.favoriteCategoryIds:[];
@@ -425,6 +483,7 @@ export function validateState(s){
   for(const key of ['expectedIncome','savingsTarget','carryover','buffer'])if(settings[key]!==undefined)int(settings[key],key);
   if(settings.fx!==undefined&&settings.fx!=='')rateRatio(settings.fx);
   if(settings.privacy!==undefined)ensure(['standard','private'].includes(settings.privacy),'Invalid privacy option.');
+  if(settings.defaultAccountId!==undefined)ensure(typeof settings.defaultAccountId==='string','Invalid default account.');
   if(settings.favoriteCategoryIds!==undefined)ensure(Array.isArray(settings.favoriteCategoryIds)&&settings.favoriteCategoryIds.length<=6&&settings.favoriteCategoryIds.every(id=>typeof id==='string'&&id.trim())&&new Set(settings.favoriteCategoryIds).size===settings.favoriteCategoryIds.length,'Invalid favourite categories.');
   if(settings.demoDate!==undefined){ensure(s.demo===true,'Demo date applies to demo data only.');dateObj(settings.demoDate);}
   if(s.demo!==undefined)ensure(typeof s.demo==='boolean','Invalid demo mode.');
@@ -467,6 +526,7 @@ export function validateState(s){
   const linkedIds=new Set();
   for(const t of s.transactions){
     const normal=normaliseEntry(s,t,t);
+    if(t.allocations?.length)ensure(normal.categoryId===t.categoryId&&(normal.subcategory||'')===(t.subcategory||''),'Split primary category does not match allocations.');
     if(t.usdMinor!==undefined)ensure(t.usdMinor===normal.usdMinor,'Invalid historical currency conversion.');
     if(!t.occurrenceId)ensure(!t.occurrence,'Unexpected bill snapshot on unlinked entry.');
     if(t.occurrenceId){

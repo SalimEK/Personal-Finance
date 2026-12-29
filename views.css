@@ -25,3 +25,7 @@
 .pf-view .v-report-transaction{border-bottom:1px solid var(--v-line);padding:5px 0}
 .pf-view .v-report-transaction:last-child{border-bottom:0}
 .pf-view .v-report-transaction .v-list-item{padding-top:4px}
+
+.v-split-detail{padding:6px 9px;border-radius:10px;background:#edf4fd;margin-top:7px}
+.v-split-detail p{display:flex;justify-content:space-between;gap:8px;margin:5px 0;font-size:12px}
+.v-split-detail small{color:#5c6f8b}

@@ -28,12 +28,14 @@ const sum=(xs,fn)=>xs.reduce((a,x)=>a+fn(x),0);
 const displayTransaction=(t,ctx)=>{
  const account=nameOf(ctx.state.accounts,t.accountId,'Account');
  const kind=t.reimbursement?'Reimbursement':({expense:'Expense',refund:'Refund',income:'Income',transfer:'Transfer',adjustment:'Balance adjustment'}[t.type]||'Transaction');
- const category=nameOf(ctx.state.categories,t.categoryId,'');
+ const category=t.allocations?.length?'Split · '+t.allocations.length+' allocations':nameOf(ctx.state.categories,t.categoryId,'');
  const descr=t.type==='transfer'?account+' → '+nameOf(ctx.state.accounts,t.toAccountId,'Account'):[t.reimbursement?'Reimbursement':'',account,category,t.subcategory].filter(Boolean).join(' · ');
- const am=fmtCurrency(t.amount,t.currency||'USD',ctx);
+ const matched=t.allocations?.length&&ctx.reportAllocations?ctx.reportAllocations.filter(a=>a.transactionId===t.id):null;
+ const matchedAmount=matched?.length?sum(matched,a=>a.amount):t.amount;
+ const am=fmtCurrency(matchedAmount,t.currency||'USD',ctx);
  const prefix=t.type==='expense'?'−':t.type==='income'||t.type==='refund'?'+':'';
  const label=t.payee||kind;
- return '<div class="v-list-item"><div class="v-row"><strong class="v-wrap">'+e(label)+'</strong><strong class="v-number '+(t.type==='income'||t.type==='refund'?'v-positive':'')+'">'+e(prefix+am)+'</strong></div><div class="v-row"><span class="v-muted v-wrap">'+e(descr||kind)+'</span>'+btn('View / edit','data-edit-entry="'+e(t.id)+'"','v-quiet')+'</div>'+ (t.note?'<p>'+e(t.note)+'</p>':'')+'</div>';
+ return '<div class="v-list-item"><div class="v-row"><strong class="v-wrap">'+e(label)+'</strong><strong class="v-number '+(t.type==='income'||t.type==='refund'?'v-positive':'')+'">'+e(prefix+am)+'</strong></div><div class="v-row"><span class="v-muted v-wrap">'+e(descr||kind)+'</span>'+btn('View / edit','data-edit-entry="'+e(t.id)+'"','v-quiet')+'</div>'+ (t.allocations?.length?'<div class="v-split-detail">'+(matchedAmount!==t.amount?'<small>Total transaction: '+e(fmtCurrency(t.amount,t.currency,ctx))+'</small>':'')+(matched||C.transactionAllocations(t)).map(a=>'<p>'+e(nameOf(ctx.state.categories,a.categoryId,'Category')+(a.subcategory?' · '+a.subcategory:''))+' <strong>'+e(fmtCurrency(a.amount,t.currency,ctx))+'</strong></p>').join('')+'</div>':'')+(t.note?'<p>'+e(t.note)+'</p>':'')+'</div>';
 };
 const model={activity:{day:null,month:null,filter:'all'},trends:{period:'cycle',count:3,basis:'elapsed',category:'',account:'',payee:'',subcategory:'',group:'category'},lastDemo:null};
 function setup(ctx){const date=ctx.date||C.today();if(model.lastDate&&model.activity.day===model.lastDate&&model.lastDate!==date){model.activity.day=date;model.activity.month=monthStart(date)}model.lastDate=date;if(model.lastDemo!==ctx.state.demo||!model.activity.day){model.activity={day:date,month:monthStart(date),filter:'all'};model.trends={period:'cycle',count:3,basis:'elapsed',category:'',account:'',payee:'',subcategory:'',group:'category'};model.lastDemo=ctx.state.demo;editingBill=null;revealBudget=false;visualPeriod="cycle";reportFilter=null;reportError=""}return date}
@@ -92,7 +94,7 @@ function reportWindows(date,period,count,basis,payday){
  }return result;
 }
 function groupValues(report,group,ctx,filters){
- const rows=report.transactions.filter(t=>(t.type==='expense'||t.type==='refund')&&(!filters.payee||C.payeeKey(t.payee)===C.payeeKey(filters.payee)));
+ const rows=report.allocationRows.filter(t=>!filters.payee||C.payeeKey(t.payee)===C.payeeKey(filters.payee));
  const payeeLabels=new Map(C.uniquePayees([...ctx.state.payees,...ctx.state.transactions.map(t=>t.payee)]).map(p=>[C.payeeKey(p),p]));
  const groups=Object.create(null);
  for(const tx of rows){
@@ -233,7 +235,7 @@ function renderCategories(container,ctx,date){
   const entries=r.transactions.filter(t=>['expense','refund'].includes(t.type));
   html+=card(btn('‹ All categories','data-category-back','v-quiet')+'<p>'+e(titleDate(d.cycle.start,false)+' – '+titleDate(date))+'</p><strong class="v-value">'+e(baseAmount(r.expenses,ctx))+'</strong><p>Total net posted spending, including fixed bills.</p><div class="v-grid2"><div><p>Flexible spending</p><strong>'+e(baseAmount(row.spent,ctx))+'</strong></div><div><p>Fixed bill spending</p><strong>'+e(baseAmount(r.expenses-row.spent,ctx))+'</strong></div><div><p>Prior flexible · same day</p><strong>'+e(row.priorKnown?baseAmount(row.prior,ctx):'No prior records')+'</strong></div><div><p>Budget limit</p><strong>'+e(row.limitConfigured?baseAmount(row.limit,ctx):'Not set')+'</strong></div></div>'+(!cat.archived&&cat.active!==false?btn('+ Add expense','data-category-add','v-primary'):''),'v-glass');
   html+=card('<h2>Subcategories</h2>'+spendRows(Object.entries(groups).sort((a,b)=>b[1]-a[1]),ctx));
-  html+=card('<h2>Transactions</h2>'+(entries.map(t=>'<div class="v-report-transaction"><p>'+e(titleDate(t.date))+'</p>'+displayTransaction(t,ctx)+'</div>').join('')||'<div class="v-empty">No transactions this pay cycle.</div>'));
+  html+=card('<h2>Transactions</h2>'+(entries.map(t=>'<div class="v-report-transaction"><p>'+e(titleDate(t.date))+'</p>'+displayTransaction(t,{...ctx,reportAllocations:r.allocationRows})+'</div>').join('')||'<div class="v-empty">No transactions this pay cycle.</div>'));
   html+=card(btn('Compare periods','data-category-trends','v-primary'));
  }
  container.innerHTML=html;
@@ -249,7 +251,7 @@ function renderDashboard(container,ctx,date){
  const w=dateRange(ctx.state,date,visualPeriod),r=C.spendingReport(ctx.state,w),d=C.derive(ctx.state,date);
  const expenses=r.transactions.filter(t=>t.type==='expense'),refunds=r.refunds,gross=r.grossExpenses;
  const groups=Object.create(null);
- expenses.forEach(t=>{const key=nameOf(ctx.state.categories,t.categoryId,'Unclassified');groups[key]=(groups[key]||0)+transactionUSD(t)});
+ r.allocationRows.filter(t=>t.type==='expense').forEach(t=>{const key=nameOf(ctx.state.categories,t.categoryId,'Unclassified');groups[key]=(groups[key]||0)+t.usdMinor});
  const values=Object.entries(groups).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]);let pos=0;
  const segments=values.map(([,n],i)=>{let start=pos;pos+=n/gross*100;return chartColors[i%chartColors.length]+' '+start.toFixed(4)+'% '+pos.toFixed(4)+'%'});
  const donut=ctx.privacy||!gross?'#dce6f1':('conic-gradient('+segments.join(',')+')');
@@ -275,7 +277,7 @@ function renderReports(container,ctx,date){
  const groups=groupValues(r,f.group,ctx,f);
  html+=card('<p>'+e(titleDate(f.start)+' – '+titleDate(f.end))+'</p><strong class="v-value">'+e(baseAmount(r.expenses,ctx))+'</strong><p>Net spending (expenses less refunds and reimbursements)</p><div class="v-grid2"><div><p>Income received</p><strong>'+e(baseAmount(r.income,ctx))+'</strong></div><div><p>Net cash flow</p><strong>'+e(baseAmount(r.net,ctx))+'</strong></div><div><p>Reimbursements received</p><strong>'+e(baseAmount(r.reimbursements,ctx))+'</strong></div></div>','v-glass');
  html+=card('<h2>Breakdown by '+e(f.group)+'</h2>'+spendRows(Object.entries(groups).sort((a,b)=>b[1]-a[1]),ctx));
- html+=card('<h2>Matching transactions</h2>'+(r.transactions.map(t=>'<div class="v-report-transaction"><p>'+e(titleDate(t.date))+'</p>'+displayTransaction(t,ctx)+'</div>').join('')||'<div class="v-empty">No matching transactions.</div>'));
+ html+=card('<h2>Matching transactions</h2>'+(r.transactions.map(t=>'<div class="v-report-transaction"><p>'+e(titleDate(t.date))+'</p>'+displayTransaction(t,{...ctx,reportAllocations:r.allocationRows})+'</div>').join('')||'<div class="v-empty">No matching transactions.</div>'));
  container.innerHTML=html;
  bind(container,'[data-report-period]','change',(_,el)=>{if(ctx.confirmDiscard?.()===false){el.value=f.mode;return}f.mode=el.value;if(f.mode!=='custom')Object.assign(f,dateRange(ctx.state,date,f.mode));reportError='';renderReports(container,ctx,date)});
  bind(container,'[data-report-dates]','submit',(ev,form)=>{ev.preventDefault();const start=form.querySelector('[name=start]').value,end=form.querySelector('[name=end]').value;if(!start||!end||start>end){mountError(container,new Error('Choose a valid start and end date.'));return}try{C.spendingReport(ctx.state,{start,end});Object.assign(f,{mode:'custom',start,end});reportError='';ctx.clearDraft?.();renderReports(container,ctx,date)}catch(err){mountError(container,err)}});
@@ -290,7 +292,7 @@ function renderReimbursements(container,ctx,date){
  html+=card(btn('‹ More','data-reimburse-back','v-quiet')+'<div class="v-grid2"><div><p>Outstanding</p><strong class="v-value">'+e(baseAmount(outstanding,ctx))+'</strong></div><div><p>Received</p><strong class="v-value v-positive">'+e(baseAmount(collected,ctx))+'</strong></div><div><p>Original expenses</p><strong>'+e(baseAmount(paid,ctx))+'</strong></div><div><p>Net cost after returns</p><strong>'+e(baseAmount(net,ctx))+'</strong></div></div>','v-glass');
  if(!claims.length)html+=card('<h2>No reimbursements yet</h2><p>Check Reimbursable during expense entry and enter the expected amount. Once the repayment arrives, record it here.</p>');
  for(const c of claims){
-  const t=c.expense,category=nameOf(ctx.state.categories,t.categoryId,'Expense'),account=nameOf(ctx.state.accounts,t.accountId,'Account');
+  const t=c.expense,category=t.allocations?.length?'Split expense':nameOf(ctx.state.categories,t.categoryId,'Expense'),account=nameOf(ctx.state.accounts,t.accountId,'Account');
   html+=card('<div class="v-row"><h2>'+e(t.payee||category)+'</h2><span class="v-badge '+(c.outstanding>0?'v-upcoming':'v-paid')+'">'+(c.outstanding>0?(c.received>0?'Part-received':'Awaiting repayment'):'Settled')+'</span></div><p>'+e(titleDate(t.date)+' · '+category+' · '+account)+'</p><div class="v-grid2"><div><p>Paid</p><strong>'+e(baseAmount(c.paid,ctx))+'</strong></div><div><p>Expected</p><strong>'+e(baseAmount(c.expected,ctx))+'</strong></div><div><p>Received</p><strong>'+e(baseAmount(c.received,ctx))+'</strong></div><div><p>Outstanding</p><strong>'+e(baseAmount(c.outstanding,ctx))+'</strong></div><div><p>Net cost</p><strong>'+e(baseAmount(c.netCost,ctx))+'</strong></div></div>'
    +(c.receipts.length?'<div class="v-list"><h3>Receipts</h3>'+c.receipts.map(r=>'<div class="v-report-transaction"><p>'+e(titleDate(r.date))+'</p>'+displayTransaction(r,ctx)+'</div>').join('')+'</div>':'')
    +'<div class="v-actions">'+(c.netCost>0?btn('Record reimbursement','data-reimburse-original="'+e(t.id)+'"','v-primary'):'')+btn('View / edit expense','data-edit-entry="'+e(t.id)+'"','v-quiet')+'</div>');

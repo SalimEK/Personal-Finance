@@ -88,3 +88,27 @@
 .pf-reimbursement-summary small{display:block;color:#5c6f8b;font-size:.75rem}
 .pf-reimbursement-summary strong{font-size:.94rem}
 .pf-reimbursement-receipts{margin-top:12px}
+
+/* Split editor: one ledger movement, visible allocation totals. */
+.pf-split-heading,.pf-split-row-head{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.pf-split-heading h2{margin:0;font-size:15px}
+.pf-split-toggle,.pf-split-remove{font-size:13px;font-weight:700;color:#426590;min-height:40px}
+.pf-split-row{margin:10px 0;padding:12px;border:1px solid #cbdced;border-radius:14px;background:#edf4fd}
+.pf-split-row-head{margin:0 0 8px;font-size:13px}
+.pf-split-total{font-size:13px;font-weight:700;color:#426590;margin-top:10px}
+.pf-field,.pf-entry-form,.pf-form-card{min-width:0}
+.pf-field input[type=date]{min-width:0;max-width:100%;width:100%;-webkit-min-logical-width:0;box-sizing:border-box;display:block}
+.pf-field input[type=date]::-webkit-date-and-time-value{text-align:left}
+
+.pf-payee-select{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;border:1px solid #c2d1e4;border-radius:12px;padding:11px 12px;min-height:46px;background:#fff;color:#1d2d4a;font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.pf-payee-select span{color:#426590}
+.pf-payee-dialog{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,560px);max-height:calc(100dvh - env(safe-area-inset-top,0px) - 8px);height:min(72dvh,680px);border:1px solid #bed2e9;border-bottom:0;border-radius:24px 24px 0 0;padding:16px 16px calc(12px + env(safe-area-inset-bottom,0px));background:#edf4fd;color:#1d2d4a;overflow:hidden}
+.pf-payee-dialog[open]{display:flex;flex-direction:column;gap:8px}
+.pf-payee-dialog::backdrop{background:#23345155}
+.pf-payee-dialog header{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.pf-payee-dialog header h2{font-size:20px;margin:0}
+.pf-payee-dialog header button{font-size:27px;min-width:44px;min-height:44px;color:#426590}
+.pf-payee-dialog>label{flex:none;margin:0}
+.pf-payee-results{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.pf-payee-row{width:100%;min-height:44px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;margin-bottom:5px;text-align:left;background:#fff;color:#1d2d4a;font-size:14px;font-weight:650}
+.pf-payee-dialog footer{flex:none}

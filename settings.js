@@ -108,10 +108,10 @@ const ordered=v=>Array.isArray(v)?v.map(ordered):isObject(v)?Object.fromEntries(
 const same=(a,b)=>JSON.stringify(ordered(a))===JSON.stringify(ordered(b));
 /** CSV includes readable columns and exact transaction JSON; JSON backup is still required for all state. */
 export function exportTransactionsCSV(state){
- let rows=[['dataset',...FIELDS,'accountName','categoryName','toAccountName','recordJSON']];
+ let rows=[['dataset',...FIELDS,'accountName','categoryName','toAccountName','allocationsJSON','recordJSON']];
  for(let t of state.transactions){
   let account=state.accounts.find(a=>a.id===t.accountId)?.name??'',category=state.categories.find(c=>c.id===t.categoryId)?.name??'',dest=state.accounts.find(a=>a.id===t.toAccountId)?.name??'';
-  rows.push([state.demo?'demo':'real',...FIELDS.map(k=>NUMBERS.has(k)||BOOLS.has(k)?String(t[k]??''):excelSafe(t[k])),excelSafe(account),excelSafe(category),excelSafe(dest),JSON.stringify(t)]);
+  rows.push([state.demo?'demo':'real',...FIELDS.map(k=>NUMBERS.has(k)||BOOLS.has(k)?String(t[k]??''):excelSafe(t[k])),excelSafe(account),excelSafe(category),excelSafe(dest),t.allocations?.length?JSON.stringify(t.allocations):'',JSON.stringify(t)]);
  }
  return '\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
 }
@@ -150,6 +150,11 @@ export function previewCSV(text,state,validate=Core.validateState){
   }else{
    for(let k of FIELDS){let v=at(k);if(v==='')continue;if(NUMBERS.has(k)){if(!/^\d+$/.test(v)||!Number.isSafeInteger(Number(v)))throw Error('Invalid '+k+' on CSV row '+(i+2)+'.');t[k]=Number(v)}else if(BOOLS.has(k)){if(v!=='true'&&v!=='false')throw Error('Invalid '+k+' on CSV row '+(i+2)+'.');t[k]=v==='true'}else t[k]=excelDecode(v)}
   }
+  if(headers.includes('allocationsJSON')&&at('allocationsJSON')){
+   let list;try{list=JSON.parse(at('allocationsJSON'))}catch{throw Error('Invalid split allocations JSON on row '+(i+2)+'.')}
+   if(record&&!same(t.allocations??[],list))throw Error('Split allocations and record JSON disagree on row '+(i+2)+'.');
+   if(!record)t.allocations=list;
+  }
   if(!t.id)throw Error('Missing transaction ID on CSV row '+(i+2)+'.');
   if(ids.has(t.id)){let old=ids.get(t.id);if(record?same(old,t):FIELDS.every(k=>!headers.includes(k)||String(old[k]??'')===String(t[k]??''))){duplicates++;continue}throw Error('Transaction ID conflict on row '+(i+2)+'. No records were imported.')}
   if(record){
@@ -174,13 +179,13 @@ export function renameCategory(state,id,name){name=str(name,'Category');let c=st
 export function deleteCategory(state,id,presetIds=Core.createState().categories.map(x=>x.id)){
  if(presetIds.includes(id))throw Error('Preset categories cannot be deleted.');
  let c=state.categories.find(x=>x.id===id);if(!c)throw Error('Category not found.');
- if(state.transactions.some(t=>t.categoryId===id||t.occurrence?.categoryId===id)||state.bills.some(t=>t.categoryId===id)||Object.values(state.occurrenceSnapshots??{}).some(o=>o.categoryId===id)||Object.hasOwn(state.budgets,id)||Object.values(state.budgetPeriods??{}).some(p=>Object.hasOwn(p.budgets??{},id)))c.archived=true;
+ if(state.transactions.some(t=>t.categoryId===id||t.occurrence?.categoryId===id||t.allocations?.some(a=>a.categoryId===id))||state.bills.some(t=>t.categoryId===id)||Object.values(state.occurrenceSnapshots??{}).some(o=>o.categoryId===id)||Object.hasOwn(state.budgets,id)||Object.values(state.budgetPeriods??{}).some(p=>Object.hasOwn(p.budgets??{},id)))c.archived=true;
  else state.categories=state.categories.filter(x=>x.id!==id);
  return state;
 }
 export function addSubcategory(state,id,name){name=str(name,'Subcategory');let c=state.categories.find(x=>x.id===id);if(!c)throw Error('Category not found.');if(c.subcategories.some(x=>caseSame(x,name)))throw Error('Subcategory already exists.');c.subcategories.push(name);return state}
-export function renameSubcategory(state,id,old,name){name=str(name,'Subcategory');let c=state.categories.find(x=>x.id===id);if(!c?.subcategories.includes(old))throw Error('Subcategory not found.');if(c.subcategories.some(x=>x!==old&&caseSame(x,name)))throw Error('Subcategory already exists.');c.subcategories=c.subcategories.map(x=>x===old?name:x);for(let r of [...state.transactions,...state.bills,...Object.values(state.occurrenceSnapshots??{}),...state.transactions.map(t=>t.occurrence).filter(Boolean)])if(r.categoryId===id&&r.subcategory===old)r.subcategory=name;return state}
-export function deleteSubcategory(state,id,name){let c=state.categories.find(x=>x.id===id);if(!c?.subcategories.includes(name))throw Error('Subcategory not found.');if(Core.createState().categories.find(x=>x.id===id)?.subcategories?.includes(name))throw Error('Preset subcategories cannot be deleted.');for(let r of [...state.transactions,...state.bills,...Object.values(state.occurrenceSnapshots??{}),...state.transactions.map(t=>t.occurrence).filter(Boolean)])if(r.categoryId===id&&r.subcategory===name)delete r.subcategory;c.subcategories=c.subcategories.filter(x=>x!==name);return state}
+export function renameSubcategory(state,id,old,name){name=str(name,'Subcategory');let c=state.categories.find(x=>x.id===id);if(!c?.subcategories.includes(old))throw Error('Subcategory not found.');if(c.subcategories.some(x=>x!==old&&caseSame(x,name)))throw Error('Subcategory already exists.');c.subcategories=c.subcategories.map(x=>x===old?name:x);for(let r of [...state.transactions,...state.transactions.flatMap(t=>t.allocations||[]),...state.bills,...Object.values(state.occurrenceSnapshots??{}),...state.transactions.map(t=>t.occurrence).filter(Boolean)])if(r.categoryId===id&&r.subcategory===old)r.subcategory=name;return state}
+export function deleteSubcategory(state,id,name){let c=state.categories.find(x=>x.id===id);if(!c?.subcategories.includes(name))throw Error('Subcategory not found.');if(Core.createState().categories.find(x=>x.id===id)?.subcategories?.includes(name))throw Error('Preset subcategories cannot be deleted.');for(let r of [...state.transactions,...state.transactions.flatMap(t=>t.allocations||[]),...state.bills,...Object.values(state.occurrenceSnapshots??{}),...state.transactions.map(t=>t.occurrence).filter(Boolean)])if(r.categoryId===id&&r.subcategory===name)delete r.subcategory;c.subcategories=c.subcategories.filter(x=>x!==name);return state}
 export function addPayee(state,name){name=str(name,'Payee');if(state.payees.some(x=>Core.payeeKey(x)===Core.payeeKey(name)))throw Error('Payee already exists.');state.payees.push(name);return state}
 export function renamePayee(state,old,name){name=str(name,'Payee');const key=Core.payeeKey(old);if(!state.payees.some(x=>Core.payeeKey(x)===key))throw Error('Payee not found.');if(state.payees.some(x=>Core.payeeKey(x)!==key&&Core.payeeKey(x)===Core.payeeKey(name)))throw Error('Payee already exists.');state.payees=Core.uniquePayees(state.payees.map(x=>Core.payeeKey(x)===key?name:x));for(let r of [...state.transactions,...state.bills,...Object.values(state.occurrenceSnapshots??{}),...state.transactions.map(t=>t.occurrence).filter(Boolean)])if(Core.payeeKey(r.payee)===key)r.payee=name;for(let b of state.bills)if(Core.payeeKey(b.payee||b.name)===key)b.payee=name;return state}
 export function deletePayee(state,name){state.payees=state.payees.filter(x=>Core.payeeKey(x)!==Core.payeeKey(name));return state}
@@ -326,6 +331,16 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
   form.addEventListener('submit',e=>{e.preventDefault();edit(s=>{let p=Number(payday.inp.value);if(!Number.isInteger(p)||p<1||p>31)throw Error('Payday must be between 1 and 31.');s.settings.payday=p;s.settings.expectedIncome=usdMinor(income.inp.value);s.settings.savingsTarget=usdMinor(savings.inp.value);return s})});plan.append(form);
  }
 
+ if(state){
+  const active=state.accounts.filter(a=>!a.archived&&a.active!==false);
+  const entry=card(host,'Transaction entry','Choose which account is preselected for new transactions. An explicitly selected account, saved entry or linked bill always takes precedence.');
+  const group=el('form','pf-setting-form'),label=el('label','pf-setting-field','Default account'),select=el('select');
+  const first=el('option',null,'First active account');first.value='';select.append(first);
+  for(const a of active){const option=el('option',null,a.name+' · '+a.currency);option.value=a.id;select.append(option)}
+  select.value=active.some(a=>a.id===state.settings.defaultAccountId)?state.settings.defaultAccountId:'';
+  label.append(select);const saveDefault=btn('Save default account',()=>{},'primary');saveDefault.type='submit';group.append(label,saveDefault);
+  group.addEventListener('submit',e=>{e.preventDefault();edit(s=>{if(select.value&&!s.accounts.some(a=>a.id===select.value&&!a.archived&&a.active!==false))throw Error('Choose an active account.');s.settings.defaultAccountId=select.value;return s},'Default account saved.')});entry.append(group);
+ }
  let privacy=card(host,'Privacy','Choose the launch view. The eye on Home temporarily hides or reveals financial amounts without changing this preference. Private mode is display privacy only; it does not encrypt data or lock the device.');
  let choice=el('div','pf-setting-segments');for(let [value,label] of [['standard','Standard'],['private','Private']]){let b=btn(label,()=>run(()=>{store.setPreferences({privacy:value});onPrivacyChange();refresh('Privacy preference saved.')}),prefs.privacy===value?'primary':'secondary');b.setAttribute('aria-pressed',String(prefs.privacy===value));choice.append(b)}privacy.append(choice);
 
