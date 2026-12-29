@@ -212,3 +212,5 @@ body:not([data-page="home"]) #app{padding-top:calc(max(8px,env(safe-area-inset-t
 button.summary-pill{text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer}
 /* Backup reminders only occupy a row when explicitly enabled and due. */
 .backup-reminder{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #e5d5a4;border-radius:12px;background:#fff7df;color:#805f27;padding:7px 10px;margin:0 0 8px;font-size:12px;font-weight:600;min-height:34px;text-align:left}.backup-reminder span:last-child{white-space:nowrap;font-weight:700}.backup-reminder:focus-visible{outline:2px solid #805f27;outline-offset:2px}
+
+.more-section{margin-bottom:16px}.more-section h2{font-size:13px;font-weight:750;letter-spacing:.02em;margin:0 4px 7px;color:#345579}.more-section .more-menu{margin:0}

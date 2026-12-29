@@ -1170,6 +1170,7 @@ export function validateState(s){
   for(const c of s.categories){
     nonempty(c.name,'Category name');
     ensure(Array.isArray(c.subcategories),'Subcategories must be a list.');
+    if(c.spendingType!==undefined)ensure(['fixed','variable','discretionary','unclassified'].includes(c.spendingType),'Invalid category spending type.');
     const set=new Set();for(const ss of c.subcategories){const item=nonempty(ss,'Subcategory');ensure(!set.has(item.toLowerCase()),'Duplicate subcategory.');set.add(item.toLowerCase());}
   }
   validateIncomeCategories(s);
@@ -1265,13 +1266,31 @@ export function demoState(){
   });
   post({id:'salary-prior',date:'2026-11-27',type:'income',amount:320000,payee:'Demo employer'});
   post({id:'rent-prior',date:'2026-11-27',type:'expense',amount:90000,categoryId:'home',subcategory:'Rent',payee:'Rent',fixed:true});
-  // Earlier completed cycles demonstrate reports without altering current vs prior same-day totals.
-  for(let m=6;m<=9;m++){
-    const month=String(m+1).padStart(2,'0');
-    post({id:'salary-hist-'+m,type:'income',date:'2026-'+month+'-27',amount:320000,payee:'Demo employer'});
-    post({id:'rent-hist-'+m,type:'expense',date:'2026-'+month+'-27',amount:90000,categoryId:'home',subcategory:'Rent',payee:'Rent',fixed:true});
-    cats.forEach((c,i)=>post({id:'hist-'+m+'-'+i,type:'expense',date:'2026-'+month+'-28',amount:prior[i]+(m-5)*100*(i+1),categoryId:c,payee:payees[i]}));
+  // A populated fictional year makes all report horizons useful. Retain the
+  // approved current and previous same-elapsed figures exactly.
+  for(let m=0;m<=9;m++){
+    const month=String(m+1).padStart(2,'0'),period='2026-'+month+'-27';
+    const income= m<6 ? 305000+(m%3)*9500 : 320000;
+    post({id:'salary-hist-'+m,type:'income',date:period,amount:income,payee:'Demo employer'});
+    post({id:'rent-hist-'+m,type:'expense',date:period,amount:90000,categoryId:'home',subcategory:'Rent',payee:'Rent',fixed:true});
+    cats.forEach((c,i)=>post({id:'hist-'+m+'-'+i,type:'expense',date:'2026-'+month+'-28',amount:prior[i]+(m+1)*100*(i+1),categoryId:c,payee:payees[i]}));
+    const extra=16000+(m%4)*2500;
+    post({id:'hist-extra-'+m,type:'expense',date:'2026-'+month+'-'+(m===1?'28':'29'),amount:extra,categoryId:'groceries',payee:payees[0]});
+    post({id:'hist-fuel-'+m,type:'expense',date:'2026-'+month+'-28',amount:4500+(m%3)*900,categoryId:'fuel',payee:payees[2]});
+    post({id:'hist-save-'+m,type:'transfer',date:period,amount:15000+(m%4)*2500,toAccountId:'savings'});
+    s.budgetPeriods[period]={budgets:Object.fromEntries(cats.map((c,i)=>[c,limits[i]+(m%3)*1000]))};
   }
+  // Spread the remaining fictional monthly outgoings across the pay cycle,
+  // rather than concentrating twelve months of purchases on payday.
+  for(let m=0;m<=10;m++){
+    const start='2026-'+String(m+1).padStart(2,'0')+'-27';
+    const additional=[45000,30000,15000,35000,15000,40000];
+    cats.forEach((category,i)=>post({id:'hist-mid-'+m+'-'+i,type:'expense',date:shiftDate(start,4+i*3),amount:additional[i]+((m+i)%3-1)*1500,categoryId:category,payee:payees[i]}));
+  }
+  s.budgetPeriods['2026-11-27']={budgets:{...s.budgets}};
+  s.budgetPeriods['2026-12-27']={budgets:{...s.budgets}};
+  // Classifications here are visibly fictional demo examples only.
+  for(const c of s.categories){if(['groceries','fuel','health'].includes(c.id))c.spendingType='variable';else if(['dining-out','personal'].includes(c.id))c.spendingType='discretionary';else if(['home','bills'].includes(c.id))c.spendingType='fixed';}
   // Opening balances are fictional starting balances, not income. Preserve the approved current account examples.
   const balances=accountBalances(s,s.settings.demoDate);
   for(let i=0;i<defs.length;i++)s.accounts[i].opening=defs[i][5]-balances[i].balance;

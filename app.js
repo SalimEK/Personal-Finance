@@ -1,6 +1,9 @@
 import {createState,demoState,validateState,today,derive,occurrences,formatMoney,usdMinor,favoriteCategories,setFavoriteCategories,recordDueBills} from './core.js';
 import {createStore,renderSettings} from './settings.js';
 import {renderView,resetPrivateReveals} from './views.js';
+import {renderForecast} from './forecast.js';
+import {renderLookback} from './report-lookback.js';
+import {renderSummary} from './report-summary.js';
 import {renderIncome} from './income.js';
 import {renderPayees} from './payees.js';
 import {renderFavourites} from './favourites.js';
@@ -8,12 +11,12 @@ import {renderTags} from './tags.js';
 import {renderEntry,renderAccounts} from './entry.js';
 import {renderLegal} from './legal.js';
 import {createDraftGuard,isFinanceStorageEvent} from './drafts.js';
-const VERSION='1.0.28';
+const VERSION='1.0.29';
 const app=document.querySelector('#app'), nav=document.querySelector('#nav'), toastEl=document.querySelector('#toast');
 let store;
 try{store=createStore({storage:localStorage,makeEmpty:createState,makeDemo:demoState,validate:validateState});}
 catch(error){app.textContent='Your saved record could not be opened. It has not been erased. Please reload or recover via your device backup.';throw error;}
-const routes=new Set(['home','activity','search','income','budget','more','accounts','settings','legal','bills','trends','categories','dashboard','reports','lists','reimbursements','payees','favourites','tags','entry']);
+const routes=new Set(['home','activity','search','income','budget','more','accounts','settings','legal','bills','trends','summary','lookback','forecast','categories','dashboard','reports','lists','reimbursements','payees','favourites','tags','entry']);
 let route={name:'home'},entryReturn={name:'home'},toastTimer,scrollToRestore=null,lastRenderDate=today(),quickAddDialog=null;
 const drafts=createDraftGuard();
 let sessionPrivacy=null,launchPrivacy=null;
@@ -80,7 +83,7 @@ function openEntry(options={}){
 function closeEntry(){navigate(entryReturn.name,entryReturn,true)}
 function commitEntryList(nextState){drafts.setAction(app.querySelector("form"));if(!beforeCommit())throw Error("Save cancelled. Your unsaved transaction remains.");store.save(nextState);}
 function stateContext(){const state=store.getState();return {state,date:dateFor(state),privacy:effectivePrivacy(),reminderLeadDays:store.getPreferences().reminderLeadDays??3,backupReminder:store.getBackupReminder(),onChange:save,onListChange:commitEntryList,navigate,openEntry,closeEntry,announce,confirmDiscard:discardInternal,clearDraft:()=>drafts.clear()}}
-function renderNav(){nav.hidden=route.name==='entry';nav.style.display=route.name==='entry'?'none':'';let n=route.name;if(n==='search')n='activity';if(['accounts','settings','legal','categories','income'].includes(n))n='home';if(['bills','trends','dashboard','reports','lists','reimbursements','payees','favourites','tags'].includes(n))n='more';nav.innerHTML=[['home','Home','home'],['activity','Activity','calendar'],['entry','Add','plus'],['budget','Budget','budget'],['more','More','more']].map(([key,label,ico])=>'<button type="button" data-route="'+key+'" class="'+(n===key?'active':'')+'" '+(n===key?'aria-current="page"':'')+'>'+(key==='entry'?'<span class="add-icon">'+icon(ico)+'</span>':icon(ico))+'<span>'+label+'</span></button>').join('');nav.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>b.dataset.route==='entry'?openQuickAdd():navigate(b.dataset.route)))}
+function renderNav(){nav.hidden=route.name==='entry';nav.style.display=route.name==='entry'?'none':'';let n=route.name;if(n==='search')n='activity';if(['accounts','settings','legal','categories','income'].includes(n))n='home';if(['bills','trends','summary','lookback','forecast','dashboard','reports','lists','reimbursements','payees','favourites','tags'].includes(n))n='more';nav.innerHTML=[['home','Home','home'],['activity','Activity','calendar'],['entry','Add','plus'],['budget','Budget','budget'],['more','More','more']].map(([key,label,ico])=>'<button type="button" data-route="'+key+'" class="'+(n===key?'active':'')+'" '+(n===key?'aria-current="page"':'')+'>'+(key==='entry'?'<span class="add-icon">'+icon(ico)+'</span>':icon(ico))+'<span>'+label+'</span></button>').join('');nav.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>b.dataset.route==='entry'?openQuickAdd():navigate(b.dataset.route)))}
 function closeQuickAdd(){
  const dialog=quickAddDialog;if(!dialog)return;quickAddDialog=null;
  if(dialog.open)dialog.close();dialog.remove();
@@ -155,8 +158,25 @@ function renderHome(ctx){
  app.innerHTML=html;app.querySelectorAll('[data-backup-reminder]').forEach(b=>b.addEventListener('click',()=>navigate('settings',{focusSection:'backup'})));app.querySelectorAll('[data-privacy-eye]').forEach(b=>b.addEventListener('click',togglePrivacy));app.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.route)));app.querySelectorAll('[data-account]').forEach(b=>b.addEventListener('click',()=>navigate('accounts',{accountId:b.dataset.account})));app.querySelectorAll('[data-category]').forEach(b=>b.addEventListener('click',()=>navigate('categories',{categoryId:b.dataset.category})));app.querySelectorAll('[data-category-add]').forEach(b=>b.addEventListener('click',()=>openEntry({type:'expense',categoryId:b.dataset.categoryAdd})));app.querySelectorAll('[data-occurrence]').forEach(b=>b.addEventListener('click',()=>b.dataset.status==='skipped'?navigate('bills'):openEntry(b.dataset.txn?{transactionId:b.dataset.txn}:{type:'expense',occurrenceId:b.dataset.occurrence})));app.querySelectorAll('[data-day]').forEach(b=>b.addEventListener('click',()=>navigate('activity',{selectedDate:b.dataset.day})));
 }
 function renderMore(ctx){
- const entries=[['Income','View incoming money by category','income','income'],['Favourites','Reuse your regular transaction templates','favourites','star'],['Recurring bills','Manage scheduled payments and subscriptions','bills','calendar'],['Reimbursements','Track expected and received expense repayments','reimbursements','income'],['Spending trends','Compare spending across pay cycles or months','trends','chart'],['Dashboards','Visual spending, income and budget charts','dashboard','budget'],['Reports','Custom date ranges and detailed breakdowns','reports','chart'],['Payees','Lifetime net spending and transaction history','payees','wallet'],['Tags','Group spending across categories','tags','tag'],['Categories &amp; Payees','Manage categories, subcategories and payees','lists','settings']];
- app.innerHTML='<header class="page-heading"><button class="back" data-route="home" aria-label="Back">‹</button><h1>More</h1></header><section class="card more-menu">'+entries.map(([n,desc,r,ico])=>'<button class="list-row more-row" data-route="'+r+'"><span class="more-icon">'+icon(ico)+'</span><span><strong>'+n+'</strong><small class="muted">'+desc+'</small></span><span class="more-chevron">›</span></button>').join('')+'</section>';app.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.route)))
+ const sections=[
+  ['Financial insights',[
+   ['Quick summary','Today, week, month, payday cycle and year','summary','calendar'],
+   ['Spending trends','Income, expenses and budgets across periods','trends','chart'],
+   ['Lookback','Custom dates, spending breakdowns and classifications','lookback','chart'],
+   ['Cash-flow forecast','Upcoming commitments and projected account balances','forecast','arrow'],
+   ['Dashboards','Visual spending, income and budget charts','dashboard','budget'],
+   ['Detailed reports','Original transaction-level reports and filters','reports','chart']]],
+  ['Money management',[
+   ['Income','View incoming money by category','income','income'],
+   ['Favourites','Reuse your regular transaction templates','favourites','star'],
+   ['Recurring bills','Manage scheduled payments and subscriptions','bills','calendar'],
+   ['Reimbursements','Track expected and received expense repayments','reimbursements','income']]],
+  ['Organisation',[
+   ['Payees','Lifetime net spending and transaction history','payees','wallet'],
+   ['Tags','Group spending across categories','tags','tag'],
+   ['Categories &amp; Payees','Manage categories, subcategories and payees','lists','settings']]]
+ ];
+ app.innerHTML='<header class="page-heading"><button class="back" data-route="home" aria-label="Back">‹</button><h1>More</h1></header>'+sections.map(([heading,entries])=>'<section class="more-section"><h2>'+heading+'</h2><div class="card more-menu">'+entries.map(([n,desc,r,ico])=>'<button class="list-row more-row" data-route="'+r+'"><span class="more-icon">'+icon(ico)+'</span><span><strong>'+n+'</strong><small class="muted">'+desc+'</small></span><span class="more-chevron">›</span></button>').join('')+'</div></section>').join('');app.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.route)))
 }
 function catchUpBills(){
  if(drafts.dirty)return;
@@ -176,6 +196,9 @@ function render(preserve=false){
   catchUpBills();app.className='';if(route.name==='legal'){renderLegal(app,{store,onBack:()=>navigate('settings'),beforeCommit,onCommitted:()=>drafts.clear()});renderNav();return}if(route.name==='settings'||route.name==='lists'){renderSettings(app,{store,version:VERSION,effectivePrivacy,onPrivacyChange:applyPrivacyPreference,onChange:()=>{},onNavigate:navigate,listsOnly:route.name==='lists',focusSection:route.focusSection,beforeCommit,onCommitted:()=>drafts.clear(),confirmDiscard:discardInternal});renderNav();if(preserve)requestAnimationFrame(()=>window.scrollTo(0,top));return}const ctx=stateContext();if(route.name==='home')renderHome(ctx);
   else if(route.name==='more')renderMore(ctx);
   
+  else if(route.name==='lookback')renderLookback(app,ctx,route);
+  else if(route.name==='forecast')renderForecast(app,ctx,route);
+  else if(route.name==='summary')renderSummary(app,ctx,route);
   else if(route.name==='income')renderIncome(app,ctx,route);
   else if(route.name==='payees')renderPayees(app,ctx,route.payeeKey);
   else if(route.name==='favourites')renderFavourites(app,ctx);
