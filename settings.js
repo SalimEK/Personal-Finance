@@ -97,9 +97,9 @@ export function createStore({storage=globalThis.localStorage,makeEmpty=Core.crea
  };
 }
 
-const FIELDS=['id','type','date','amount','currency','fx','accountId','accountAmount','toAccountId','toAmount','usdMinor','categoryId','subcategory','payee','note','occurrenceId','refundOf','direction','savingsContribution','fixed','createdAt','updatedAt'];
-const NUMBERS=new Set(['amount','accountAmount','toAmount','usdMinor']);
-const BOOLS=new Set(['savingsContribution','fixed']);
+const FIELDS=['id','type','date','amount','currency','fx','accountId','accountAmount','toAccountId','toAmount','usdMinor','categoryId','subcategory','payee','note','occurrenceId','refundOf','reimbursement','reimbursementExpectedUSD','direction','savingsContribution','fixed','createdAt','updatedAt'];
+const NUMBERS=new Set(['amount','accountAmount','toAmount','usdMinor','reimbursementExpectedUSD']);
+const BOOLS=new Set(['savingsContribution','fixed','reimbursement']);
 const FORMULA=/^[\s]*[=+\-@]|^['\t\r\n]/;
 function excelSafe(value){let s=String(value??'');return FORMULA.test(s)?"'"+s:s}
 function excelDecode(s){return s.startsWith("'")&&FORMULA.test(s.slice(1))?s.slice(1):s}

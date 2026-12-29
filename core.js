@@ -87,6 +87,16 @@ function normaliseEntry(s,input,existing={}){
   int(e.amount);ensure(e.amount>0,'Amount must be greater than zero.');
   if(e.currency==='LBP'||account.currency!==e.currency)rateRatio(e.fx);
   e.usdMinor=usdValue(e.amount,e.currency,e.fx);
+  // A reimbursement is a linked credit, not earned income. Keep the existing
+  // refund posting primitive so every account and report uses the same ledger.
+  if(e.reimbursement!==undefined)ensure(typeof e.reimbursement==='boolean','Invalid reimbursement flag.');
+  if(e.reimbursement)ensure(e.type==='refund'&&e.refundOf,'Reimbursement must be linked to an expense.');
+  else delete e.reimbursement;
+  if(e.reimbursementExpectedUSD!==undefined){
+    int(e.reimbursementExpectedUSD,'Expected reimbursement');
+    ensure(e.type==='expense'&&e.reimbursementExpectedUSD<=e.usdMinor,'Expected reimbursement cannot exceed the expense (USD equivalent).');
+    if(e.reimbursementExpectedUSD===0)delete e.reimbursementExpectedUSD;
+  }
   // Optional actual debit preserves bank/cash amount in the account currency.
   const converted=convertMoney(e.amount,e.currency,account.currency,e.fx);
   const accountAmount=e.accountAmount??converted;
@@ -106,6 +116,7 @@ function normaliseEntry(s,input,existing={}){
       if(e.type==='refund' && e.refundOf){
         const original=s.transactions.find(t=>t.id===e.refundOf);ensure(original?.type==='expense','Refund must refer to an expense.');
         ensure(original.categoryId===e.categoryId,'Refund category must match the original expense.');
+        if(e.reimbursement)ensure((original.subcategory||'')===(e.subcategory||''),'Reimbursement subcategory must match the original expense.');
         ensure(e.date>=original.date,'Refund cannot predate the expense.');
         const refunded=sum(s.transactions.filter(t=>t.id!==e.id && t.type==='refund'&&t.refundOf===original.id).map(t=>t.usdMinor??usdValue(t.amount,t.currency,t.fx)));
         ensure(refunded+e.usdMinor<=postedUSD(original),'Refund exceeds the original expense.');
@@ -193,12 +204,20 @@ export function updateTransaction(s,id,input){
   if((input.amount!==undefined||input.currency!==undefined||input.fx!==undefined||input.accountId!==undefined||input.toAccountId!==undefined)&&input.toAmount===undefined)combined.toAmount=undefined;
   const e=normaliseEntry(s,combined,old);
   const refunds=s.transactions.filter(t=>t.refundOf===id);
-  if(refunds.length){ensure(e.type==='expense'&&refunds.every(r=>r.categoryId===e.categoryId&&r.date>=e.date),'This expense has linked refunds.');ensure(sum(refunds.map(postedUSD))<=e.usdMinor,'Amount cannot be below linked refunds.');}
+  if(refunds.length){
+    ensure(e.type==='expense'&&refunds.every(r=>r.date>=e.date&&(r.reimbursement||r.categoryId===e.categoryId)),'This expense has linked returns. Review the linked records first.');
+    ensure(sum(refunds.map(postedUSD))<=e.usdMinor,'Amount cannot be below linked refunds and reimbursements.');
+    // Correcting an expense category/subcategory also corrects its linked
+    // reimbursements, never their credit amount, receiving account or date.
+    for(const r of refunds.filter(t=>t.reimbursement)){
+      r.categoryId=e.categoryId;if(e.subcategory)r.subcategory=e.subcategory;else delete r.subcategory;
+    }
+  }
   s.transactions[idx]=e;addPayee(s,e);return e;
 }
 export function deleteTransaction(s,id){
   const idx=s.transactions.findIndex(t=>t.id===id);ensure(idx!==-1,'Transaction not found.');
-  ensure(!s.transactions.some(t=>t.refundOf===id),'Delete or unlink associated refunds first.');
+  ensure(!s.transactions.some(t=>t.refundOf===id),'Delete or unlink associated refunds and reimbursements first.');
   const [removed]=s.transactions.splice(idx,1);
   if(removed.occurrence){s.occurrenceSnapshots??={};s.occurrenceSnapshots[removed.occurrenceId]=copy(removed.occurrence);}
   return removed;
@@ -260,6 +279,27 @@ export function accountBalances(s,date=stateDate(s)){
 }
 const postedUSD=t=>t.usdMinor??usdValue(t.amount,t.currency,t.fx);
 const spending=t=>t.type==='expense'?postedUSD(t):t.type==='refund'?-postedUSD(t):0;
+function claimForExpense(expense,returns){
+ const receipts=returns.filter(t=>t.reimbursement).sort((a,b)=>b.date.localeCompare(a.date));
+ const paid=postedUSD(expense),expected=expense.reimbursementExpectedUSD??0;
+ const received=sum(receipts.map(postedUSD)),refunds=sum(returns.filter(t=>!t.reimbursement).map(postedUSD));
+ const netCost=Math.max(0,paid-received-refunds),outstanding=Math.max(0,Math.min(expected-received,netCost));
+ return {expense,paid,expected,received,refunds,netCost,outstanding,receipts};
+}
+export function reimbursementClaim(s,id,date=stateDate(s)){
+ const expense=s.transactions.find(t=>t.id===id&&t.type==='expense'&&t.date<=date);
+ if(!expense)return null;
+ return claimForExpense(expense,s.transactions.filter(t=>t.type==='refund'&&t.refundOf===id&&t.date<=date));
+}
+export function reimbursementClaims(s,date=stateDate(s)){
+ const grouped=new Map();
+ for(const t of s.transactions)if(t.type==='refund'&&t.refundOf&&t.date<=date){
+   if(!grouped.has(t.refundOf))grouped.set(t.refundOf,[]);grouped.get(t.refundOf).push(t);
+ }
+ return s.transactions.filter(t=>t.type==='expense'&&t.date<=date&&(t.reimbursementExpectedUSD>0||grouped.get(t.id)?.some(r=>r.reimbursement)))
+ .map(t=>claimForExpense(t,grouped.get(t.id)||[]))
+ .sort((a,b)=>Number(b.outstanding>0)-Number(a.outstanding>0)||b.expense.date.localeCompare(a.expense.date));
+}
 function fixed(s,t){const original=t.type==='refund'&&t.refundOf?s.transactions.find(x=>x.id===t.refundOf):null;return !!(t.occurrenceId||t.fixed||original?.occurrenceId||original?.fixed);}
 function between(s,start,end){return s.transactions.filter(t=>inRange(t.date,start,end));}
 export function spendingReport(s,{start,end,categoryId,accountId,payee,subcategory,flexibleOnly=false}={}){
@@ -269,7 +309,10 @@ export function spendingReport(s,{start,end,categoryId,accountId,payee,subcatego
   const expenses=sum(transactions.map(spending));
   const flexibleSpent=sum(transactions.filter(t=>!fixed(s,t)).map(spending));
   const categories=s.categories.map(c=>({...c,spent:sum(transactions.filter(t=>t.categoryId===c.id).map(spending))}));
-  return {start,end,income,expenses,net:income-expenses,flexibleSpent,categories,transactions};
+  const grossExpenses=sum(transactions.filter(t=>t.type==='expense').map(postedUSD));
+  const reimbursements=sum(transactions.filter(t=>t.type==='refund'&&t.reimbursement).map(postedUSD));
+  const refunds=sum(transactions.filter(t=>t.type==='refund'&&!t.reimbursement).map(postedUSD));
+  return {start,end,income,expenses,net:income-expenses,flexibleSpent,categories,transactions,grossExpenses,reimbursements,refunds};
 }
 export function priorCycles(s,date=stateDate(s),count=6,sameElapsed=true){
   const cycle=cycleFor(date,s.settings.payday);ensure(Number.isInteger(count)&&count>0&&count<=120,'Invalid comparison range.');
@@ -333,7 +376,7 @@ export function derive(s,date=stateDate(s)){
   // The total cannot be asserted when a nonzero spendable balance lacks a valuation rate.
   const cashAfterReservations=cashKnown?spendableCash-remainingBills-savingsRemaining-buffer:null;
   const available=cashKnown?Math.max(0,Math.min(cashPlan,budgetConfigured?flexibleRemaining:Infinity,cashAfterReservations)):null;
-  return {cycle,today:date,income:current.income,expectedIncome,expenses:current.expenses,remainingBills,possibleUnlinkedBills,savingsTarget,savingsContributed,savingsRemaining,available,cashPlan,cashKnown,unknownFXAccounts,spendableCash:cashKnown?spendableCash:null,cashAfterReservations,deficit:cashKnown?Math.max(0,-Math.min(cashPlan,budgetConfigured?flexibleRemaining:Infinity,cashAfterReservations)):null,budgetConfigured,flexibleBudget,flexibleSpent,flexibleRemaining,priorExpenses:previous.expenses,priorKnown,priorFlexibleSpent:previous.flexibleSpent,categories,accounts,bills,unassigned:expectedIncome+carryover-current.expenses+flexibleSpent-remainingBills-savingsUsed-flexibleBudget-buffer};
+  return {cycle,today:date,income:current.income,expectedIncome,expenses:current.expenses,grossExpenses:current.grossExpenses,refunds:current.refunds,reimbursements:current.reimbursements,remainingBills,possibleUnlinkedBills,savingsTarget,savingsContributed,savingsRemaining,available,cashPlan,cashKnown,unknownFXAccounts,spendableCash:cashKnown?spendableCash:null,cashAfterReservations,deficit:cashKnown?Math.max(0,-Math.min(cashPlan,budgetConfigured?flexibleRemaining:Infinity,cashAfterReservations)):null,budgetConfigured,flexibleBudget,flexibleSpent,flexibleRemaining,priorExpenses:previous.expenses,priorKnown,priorFlexibleSpent:previous.flexibleSpent,categories,accounts,bills,unassigned:expectedIncome+carryover-current.expenses+flexibleSpent-remainingBills-savingsUsed-flexibleBudget-buffer};
 }
 
 // Editing a recurrence takes effect prospectively; stable past occurrences are snapshots.

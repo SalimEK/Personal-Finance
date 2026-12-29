@@ -72,3 +72,12 @@ test('unknown current cash valuation is explicit in budget and dashboard; unset 
  const budget=render('budget',state);assert.match(budget,/class="v-value">—/);assert.match(budget,/Available spending is unknown/);assert.match(budget,/Not set/);assert.match(budget,/No prior records/);
  const dashboard=render('dashboard',state);assert.match(dashboard,/Available to spend<\/p><strong>—/);assert.match(dashboard,/Available spending is unknown/);
 });
+
+test('reimbursements page shows outstanding, receipts and net cost, with private amounts hidden',()=>{
+ const s=demoState();const e=addTransaction(s,{type:'expense',date:'2026-11-28',amount:10000,currency:'USD',accountId:'cash',categoryId:'health',subcategory:'Doctor',payee:'Test doctor',reimbursementExpectedUSD:8000});
+ addTransaction(s,{type:'refund',refundOf:e.id,reimbursement:true,date:'2026-12-28',amount:6000,currency:'USD',accountId:'bank',categoryId:'health',subcategory:'Doctor',payee:'Test insurance'});
+ const html=render('reimbursements',s);assert.match(html,/Test doctor/);assert.match(html,/Part-received/);assert.match(html,/Test insurance/);assert.match(html,/Record reimbursement/);assert.match(html,/\$20/);assert.match(html,/\$40/);
+ assert.doesNotMatch(render('reimbursements',s,{privacy:true}),/\$100|\$80|\$60|\$40|\$20/);
+ assert.match(render('dashboard',s),/Reimbursements received/);
+ assert.match(render('reimbursements',createState()),/No reimbursements yet/);
+});

@@ -80,3 +80,11 @@
  .pf-account-list .pf-primary{min-height:43px;padding:8px 14px;font-size:13px}
  .pf-account-list .pf-entry-note{font-size:10px;line-height:1.35;margin-top:6px}
 }
+
+.pf-reimbursement-card .pf-check-field{margin:0;min-height:42px;font-weight:700}
+.pf-reimbursement-card .pf-field{margin-top:10px}
+.pf-reimbursement-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+.pf-reimbursement-summary>div{padding:9px;border-radius:11px;background:#e9f1fc;min-width:0}
+.pf-reimbursement-summary small{display:block;color:#5c6f8b;font-size:.75rem}
+.pf-reimbursement-summary strong{font-size:.94rem}
+.pf-reimbursement-receipts{margin-top:12px}

@@ -120,3 +120,18 @@ test('private entry hides recorded amounts until explicit reveal, without changi
  assert.equal(h.root.form,null);assert.match(h.root.innerHTML,/Reveal amounts to edit/);
  renderEntry(h.root,h.ctx,{type:'expense'});assert.ok(h.root.form);
 });
+
+test('first expense entry can mark reimbursable and later credit different account once',async()=>{
+ const C=await import('./core.js'),h=harness(demoState()),before=Object.fromEntries(accountBalances(h.state).map(a=>[a.id,a.balance]));
+ renderEntry(h.root,h.ctx,{type:'expense',categoryId:'health',accountId:'cash'});
+ assert.equal(h.root.controls.categoryId.value,'health');assert.ok(h.root.controls.reimbursable);assert.equal(h.root.controls.reimbursementExpected,undefined);
+ h.root.set('amount','100');h.root.set('date','2026-11-28');h.root.set('payee','QA doctor');h.root.set('subcategory','Doctor');
+ h.root.controls.reimbursable.checked=true;h.root.controls.reimbursable.onchange();assert.equal(h.root.controls.amount.value,'100');h.root.set('reimbursementExpected','80');
+ h.root.submit();const expense=h.state.transactions.at(-1);assert.equal(expense.reimbursementExpectedUSD,8000);assert.equal(C.reimbursementClaim(h.state,expense.id).outstanding,8000);
+ renderEntry(h.root,h.ctx,{type:'refund',refundOf:expense.id,reimbursement:true});assert.match(h.root.innerHTML,/Record reimbursement/);assert.equal(h.root.controls.accountId.value,'');assert.equal(h.root.controls.payee.value,'');
+ h.root.set('accountId','bank');h.root.controls.accountId.onchange();h.root.set('amount','60');h.root.set('payee','QA insurance');h.root.submit();
+ const credit=h.state.transactions.at(-1);assert.equal(credit.reimbursement,true);assert.equal(credit.refundOf,expense.id);assert.equal(credit.categoryId,'health');assert.equal(credit.subcategory,'Doctor');
+ const after=Object.fromEntries(accountBalances(h.state).map(a=>[a.id,a.balance]));assert.equal(after.cash,before.cash-10000);assert.equal(after.bank,before.bank+6000);assert.equal(C.reimbursementClaim(h.state,expense.id).outstanding,2000);
+ renderEntry(h.root,h.ctx,{transactionId:expense.id});assert.match(h.root.innerHTML,/Linked reimbursements/);assert.match(h.root.innerHTML,/Record reimbursement/);
+ h.root.set('reimbursementExpected','60');h.root.submit();assert.equal(C.reimbursementClaim(h.state,expense.id).outstanding,0);
+});
