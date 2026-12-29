@@ -11,7 +11,7 @@ import {renderTags} from './tags.js';
 import {renderEntry,renderAccounts} from './entry.js';
 import {renderLegal} from './legal.js';
 import {createDraftGuard,isFinanceStorageEvent} from './drafts.js';
-const VERSION='1.0.29';
+const VERSION='1.0.30';
 const app=document.querySelector('#app'), nav=document.querySelector('#nav'), toastEl=document.querySelector('#toast');
 let store;
 try{store=createStore({storage:localStorage,makeEmpty:createState,makeDemo:demoState,validate:validateState});}
@@ -105,7 +105,7 @@ function openQuickAdd(){
   dialog.innerHTML='<div class="quick-add-grip" aria-hidden="true"></div><header class="quick-add-header"><h1 id="quick-add-title">'+(editing?'Edit favourites':'Add transaction')+'</h1><button type="button" class="quick-add-close" data-quick-close aria-label="Close">'+icon('close')+'</button></header>'
    +'<div class="quick-add-scroll">'+(editing?'<p class="quick-add-instruction">Choose '+max+' categories for the homepage and quick entry. <strong>'+selected.length+' / '+max+'</strong></p><div class="quick-add-grid">'+active.map(c=>tile(c,true)).join('')+'</div>':
    (source.favouriteTransactions?.length?'<button type="button" class="quick-add-favourite-link" data-quick-favourites>'+icon('star')+' Favourite transactions ›</button>':'')+'<div class="quick-add-section-title"><h2>Favourites</h2><button type="button" data-quick-edit>Edit favourites</button></div><div class="quick-add-grid">'+favorites.map(c=>tile(c)).join('')+'</div>'
-   +(others.length?'<h2 class="quick-add-other-title">Other expense categories</h2><div class="quick-add-grid">'+others.map(c=>tile(c,true)).join('')+'</div>':'')+(!active.length?'<p class="quick-add-instruction">No active expense categories. Manage your categories in More.</p>':''))+'<p class="quick-add-error" role="status"></p></div>'
+   +(others.length?'<h2 class="quick-add-other-title">Other expense categories</h2><div class="quick-add-grid">'+others.map(c=>tile(c,true)).join('')+'</div>':'')+(!active.length?'<p class="quick-add-instruction">No active expense categories. Open Category Manager in More.</p>':''))+'<p class="quick-add-error" role="status"></p></div>'
    +'<footer class="quick-add-footer">'+(editing?'<button type="button" class="secondary" data-quick-cancel>Cancel</button><button type="button" class="primary" data-quick-save'+(selected.length!==max?' disabled':'')+'>Save favourites</button>':'<button type="button" class="quick-add-income" data-quick-kind="income">'+icon('income')+'<span>Add income</span></button><button type="button" class="quick-add-transfer" data-quick-kind="transfer">'+icon('transfer')+'<span>Transfer</span></button>')+'</footer>';
   const sc=dialog.querySelector('.quick-add-scroll');if(sc)sc.scrollTop=prev;
  }
@@ -172,9 +172,9 @@ function renderMore(ctx){
    ['Recurring bills','Manage scheduled payments and subscriptions','bills','calendar'],
    ['Reimbursements','Track expected and received expense repayments','reimbursements','income']]],
   ['Organisation',[
-   ['Payees','Lifetime net spending and transaction history','payees','wallet'],
+   ['Payee Manager','Manage payees and see lifetime spending','payees','wallet'],
    ['Tags','Group spending across categories','tags','tag'],
-   ['Categories &amp; Payees','Manage categories, subcategories and payees','lists','settings']]]
+   ['Category Manager','Manage expense and income categories, with totals','lists','settings']]]
  ];
  app.innerHTML='<header class="page-heading"><button class="back" data-route="home" aria-label="Back">‹</button><h1>More</h1></header>'+sections.map(([heading,entries])=>'<section class="more-section"><h2>'+heading+'</h2><div class="card more-menu">'+entries.map(([n,desc,r,ico])=>'<button class="list-row more-row" data-route="'+r+'"><span class="more-icon">'+icon(ico)+'</span><span><strong>'+n+'</strong><small class="muted">'+desc+'</small></span><span class="more-chevron">›</span></button>').join('')+'</div></section>').join('');app.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.route)))
 }

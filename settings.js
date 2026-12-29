@@ -1,4 +1,5 @@
 import { mountExternalImport } from './external-import.js';
+import {SPENDING_TYPES,setCategorySpendingType} from './report-lookback.js';
 /** Local data and settings for Stamilevo: Finance. No third parties, no financial data in source. */
 import * as Core from './core.js';
 // Stable legacy storage and backup identifiers: renaming them would orphan existing records.
@@ -215,7 +216,7 @@ export function renameCategory(state,id,name){name=str(name,'Category');let c=st
 export function deleteCategory(state,id,presetIds=Core.createState().categories.map(x=>x.id)){
  if(presetIds.includes(id))throw Error('Preset categories cannot be deleted.');
  let c=state.categories.find(x=>x.id===id);if(!c)throw Error('Category not found.');
- if(state.transactions.some(t=>t.categoryId===id||t.occurrence?.categoryId===id||t.allocations?.some(a=>a.categoryId===id))||state.bills.some(t=>t.categoryId===id)||Object.values(state.occurrenceSnapshots??{}).some(o=>o.categoryId===id)||Object.hasOwn(state.budgets,id)||Object.values(state.budgetPeriods??{}).some(p=>Object.hasOwn(p.budgets??{},id)))c.archived=true;
+ if(state.transactions.some(t=>t.categoryId===id||t.occurrence?.categoryId===id||t.allocations?.some(a=>a.categoryId===id))||(state.favouriteTransactions||[]).some(f=>f.template.categoryId===id||f.template.allocations?.some(a=>a.categoryId===id)||f.template.transferFee?.categoryId===id)||state.bills.some(t=>t.categoryId===id)||Object.values(state.occurrenceSnapshots??{}).some(o=>o.categoryId===id)||Object.hasOwn(state.budgets,id)||Object.values(state.budgetPeriods??{}).some(p=>Object.hasOwn(p.budgets??{},id)))c.archived=true;
  else state.categories=state.categories.filter(x=>x.id!==id);
  return state;
 }
@@ -225,6 +226,28 @@ export function deleteSubcategory(state,id,name){let c=state.categories.find(x=>
 export function addPayee(state,name){name=str(name,'Payee');if(state.payees.some(x=>Core.payeeKey(x)===Core.payeeKey(name)))throw Error('Payee already exists.');state.payees.push(name);return state}
 export function renamePayee(state,old,name){name=str(name,'Payee');const key=Core.payeeKey(old);if(!state.payees.some(x=>Core.payeeKey(x)===key))throw Error('Payee not found.');if(state.payees.some(x=>Core.payeeKey(x)!==key&&Core.payeeKey(x)===Core.payeeKey(name)))throw Error('Payee already exists.');state.payees=Core.uniquePayees(state.payees.map(x=>Core.payeeKey(x)===key?name:x));for(let r of [...state.transactions,...(state.favouriteTransactions||[]).flatMap(f=>[f.template,f.template.transferFee].filter(Boolean)),...state.bills,...Object.values(state.occurrenceSnapshots??{}),...state.transactions.map(t=>t.occurrence).filter(Boolean)])if(Core.payeeKey(r.payee)===key)r.payee=name;for(let b of state.bills)if(Core.payeeKey(b.payee||b.name)===key)b.payee=name;return state}
 export function deletePayee(state,name){state.payees=state.payees.filter(x=>Core.payeeKey(x)!==Core.payeeKey(name));return state}
+
+// All-time posted category totals use original USD valuation and split allocations.
+// Linked refunds and reimbursements reduce spending once, while income remains separate.
+export function categoryManagerTotals(state,date=state.settings?.demoDate??Core.today()){
+ Core.shiftDate(date,0);
+ const build=c=>({id:c.id,total:0,subcategories:new Map(c.subcategories.map(name=>[name,0])),unclassified:0});
+ const spending=new Map(state.categories.map(c=>[c.id,build(c)]));
+ const income=new Map(Core.incomeCategories(state).map(c=>[c.id,build(c)]));income.set('',build({id:'',subcategories:[]}));
+ const add=(row,value,sub)=>{
+  if(!row)return;
+  const sum=(a,b)=>{const n=a+b;if(!Number.isSafeInteger(n))throw Error('Category total is too large.');return n};
+  row.total=sum(row.total,value);
+  if(sub&&row.subcategories.has(sub))row.subcategories.set(sub,sum(row.subcategories.get(sub),value));
+  else row.unclassified=sum(row.unclassified,value);
+ };
+ for(const tx of state.transactions){
+  if(tx.date>date)continue;
+  if(tx.type==='income')add(income.get(tx.incomeCategoryId||''),Core.usdMinor(tx),tx.incomeSubcategory);
+  else if(tx.type==='expense'||tx.type==='refund')for(const a of Core.transactionAllocations(tx))add(spending.get(a.categoryId),a.usdMinor*(tx.type==='refund'?-1:1),a.subcategory);
+ }
+ return {spending,income,date};
+}
 
 
 const el=(tag,cls,text)=>{let n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
@@ -309,7 +332,7 @@ export async function activateUpdate(registration, serviceWorker, timeoutMs=2000
 
 export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNavigate=()=>{},listsOnly=false,focusSection=null,beforeCommit=()=>true,onCommitted=()=>{},confirmDiscard=()=>true,effectivePrivacy=()=>store.getPreferences().privacy==='private',onPrivacyChange=()=>{}}={}){
  let host=el('div','pf-settings');root.replaceChildren(host);
- let heading=node(el('header','pf-settings-heading'),btn('‹ Back',()=>onNavigate(listsOnly?'more':'home')),el('h1',null,listsOnly?'Categories & Payees':'Settings'));
+ let heading=node(el('header','pf-settings-heading'),btn('‹ Back',()=>onNavigate(listsOnly?'more':'home')),el('h1',null,listsOnly?'Category Manager':'Settings'));
  host.append(heading);
  let notice=el('p','pf-setting-notice');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');notice.hidden=true;host.append(notice);
  function notify(message,error=false){notice.textContent=message?.message??String(message);notice.hidden=false;notice.classList.toggle('error',error)}
@@ -329,49 +352,73 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
  const isDemo=mode==='demo';
 
  if(listsOnly){
- let lists=card(host,'Transaction lists','Manage categories, subcategories and payees centrally. Renaming keeps existing records connected. Presets are retained. Removing a referenced category archives it rather than changing financial history.');
- if(state){
-  let catNew=field('New category');lists.append(catNew.wrap,btn('Add category',()=>edit(s=>addCategory(s,catNew.inp.value))));
-  let presets=Core.createState().categories;
-  for(let c of state.categories){
-   let details=el('details','pf-setting-details');details.dataset.detail='category:'+c.id;details.append(el('summary',null,c.name+(c.archived?' (Archived)':'')));let body=el('div','pf-setting-detail-body');details.append(body);lists.append(details);
-   let preset=presets.find(x=>x.id===c.id);
-   if(preset)body.append(para('Preset category'));
-   else{
-    let name=field('Category name','text',c.name);body.append(node(el('div','pf-draft-field-group'),name.wrap,btn('Rename category',()=>edit(s=>renameCategory(s,c.id,name.inp.value)))));
-    let confirm=el('div','pf-setting-confirm');body.append(btn(c.archived?'Restore category':'Remove category',()=>{if(c.archived)edit(s=>{s.categories.find(x=>x.id===c.id).archived=false;return s});else confirmAction(confirm,'Remove this custom category? Linked records are preserved and the category is archived when referenced.',()=>{store.update(s=>deleteCategory(s,c.id));refresh('Category removed or archived.')},notify)},'danger'),confirm);
+  const lists=card(host,'Spending categories','All-time net actual spending in USD equivalent at posted exchange rates, including fixed bills, less refunds and reimbursements. Select a category to edit it or see its history.');
+  if(state){
+   const totals=categoryManagerTotals(state),hidden=effectivePrivacy(),money=n=>hidden?'••••':Core.formatMoney(n,'USD');
+   const catNew=field('New category');lists.append(node(el('div','pf-draft-field-group'),catNew.wrap,btn('Add category',()=>edit(s=>addCategory(s,catNew.inp.value)))));
+   const presets=Core.createState().categories;
+   for(const c of state.categories){
+    const total=totals.spending.get(c.id),details=el('details','pf-setting-details');details.dataset.detail='category:'+c.id;
+    details.append(el('summary',null,c.name+(c.archived?' (Archived)':'')+' · '+money(total.total)));
+    const body=el('div','pf-setting-detail-body');details.append(body);lists.append(details);
+    const preset=presets.find(x=>x.id===c.id);
+    body.append(btn('View spending history',()=>onNavigate('categories',{categoryId:c.id})));
+    // The current spending type is explicit, never inferred from the category name.
+    const typeWrap=el('label','pf-setting-field','Spending type'),select=el('select');
+    select.setAttribute('aria-label','Spending type for '+c.name);
+    for(const [key,label] of SPENDING_TYPES){const option=el('option',null,label);option.value=key;select.append(option)}
+    select.value=c.spendingType||'unclassified';typeWrap.append(select);
+    body.append(node(el('div','pf-draft-field-group'),typeWrap,btn('Save spending type',()=>edit(s=>{setCategorySpendingType(s,c.id,select.value);return s},'Spending type saved.'))));
+    if(preset)body.append(para('Preset category · name retained.'));
+    else{
+     const name=field('Category name','text',c.name),confirm=el('div','pf-setting-confirm');
+     body.append(node(el('div','pf-draft-field-group'),name.wrap,btn('Rename category',()=>edit(s=>renameCategory(s,c.id,name.inp.value)))));
+     body.append(btn(c.archived?'Restore category':'Remove category',()=>{if(c.archived)edit(s=>{delete s.categories.find(x=>x.id===c.id).archived;return s});else confirmAction(confirm,'Remove this custom category? Linked records and favourites are preserved, and the category is archived when referenced.',()=>{store.update(s=>deleteCategory(s,c.id));refresh('Category removed or archived.')},notify)},'danger'),confirm);
+    }
+    body.append(el('h3',null,'Subcategories'));
+    const subNew=field('New subcategory');body.append(node(el('div','pf-draft-field-group'),subNew.wrap,btn('Add subcategory',()=>edit(s=>addSubcategory(s,c.id,subNew.inp.value)))));
+    if(!c.subcategories.length)body.append(para('No subcategories yet.'));
+    for(const sub of c.subcategories){
+     const row=el('div','pf-setting-list-row'),label=sub+' · '+money(total.subcategories.get(sub));
+     row.append(el('strong',null,label+(preset?.subcategories?.includes(sub)?' · Preset':'')));
+     if(!preset?.subcategories?.includes(sub)){
+      const name=field('Subcategory','text',sub),confirmation=el('div','pf-setting-confirm');
+      row.append(name.wrap,node(el('div','pf-setting-actions'),btn('Rename',()=>edit(s=>renameSubcategory(s,c.id,sub,name.inp.value))),btn('Remove',()=>confirmAction(confirmation,'Remove this custom subcategory? Existing records keep the parent category but will no longer have this subcategory. No transactions will be deleted.',()=>{store.update(s=>deleteSubcategory(s,c.id,sub));refresh('Subcategory removed.')},notify),'danger')),confirmation);
+     }
+     body.append(row);
+    }
+    body.append(para('Without subcategory · '+money(total.unclassified)));
    }
-   let subNew=field('New subcategory');body.append(node(el('div','pf-draft-field-group'),subNew.wrap,btn('Add subcategory',()=>edit(s=>addSubcategory(s,c.id,subNew.inp.value)))));
-   for(let sub of c.subcategories){
-    let row=el('div','pf-setting-list-row');if(preset?.subcategories?.includes(sub))row.append(el('span',null,sub+' · Preset'));else{
-     let name=field('Subcategory','text',sub);let confirmation=el('div','pf-setting-confirm');row.append(name.wrap,node(el('div','pf-setting-actions'),btn('Rename',()=>edit(s=>renameSubcategory(s,c.id,sub,name.inp.value))),btn('Remove',()=>confirmAction(confirmation,'Remove this custom subcategory? Existing records keep the parent category but will no longer have this subcategory. No transactions will be deleted.',()=>{store.update(s=>deleteSubcategory(s,c.id,sub));refresh('Subcategory removed.')},notify),'danger')),confirmation);
-    }body.append(row)
-   }
-  }
-  const income=el('details','pf-setting-details');income.dataset.detail='income-categories';income.append(el('summary',null,'Income categories'));const ibody=el('div','pf-setting-detail-body');income.append(ibody);lists.append(income);
-  ibody.append(para('Income categories are independent of spending categories. Linked reimbursements stay on their original expense. Unclassified older income stays unclassified.'));
-  const incomeNew=field('New income category');ibody.append(node(el('div','pf-draft-field-group'),incomeNew.wrap,btn('Add income category',()=>edit(s=>{Core.addIncomeCategory(s,incomeNew.inp.value);return s}))));
-  for(const c of Core.incomeCategories(state)){
-   const details=el('details','pf-setting-details');details.dataset.detail='income-category:'+c.id;details.append(el('summary',null,c.name+(c.archived?' (Archived)':'')));const body=el('div','pf-setting-detail-body');details.append(body);ibody.append(details);
-   {
-    const name=field('Income category name','text',c.name),confirm=el('div','pf-setting-confirm');body.append(node(el('div','pf-draft-field-group'),name.wrap,btn('Rename category',()=>edit(s=>Core.renameIncomeCategory(s,c.id,name.inp.value)))));
+   const income=card(host,'Income categories','All-time actual income received in USD equivalent, separate from spending and linked reimbursements.');
+   const incomeNew=field('New income category');income.append(node(el('div','pf-draft-field-group'),incomeNew.wrap,btn('Add income category',()=>edit(s=>{Core.addIncomeCategory(s,incomeNew.inp.value);return s}))));
+   if(!Core.incomeCategories(state).length)income.append(para('No custom income categories yet.'));
+   for(const c of Core.incomeCategories(state)){
+    const total=totals.income.get(c.id),details=el('details','pf-setting-details');details.dataset.detail='income-category:'+c.id;
+    details.append(el('summary',null,c.name+(c.archived?' (Archived)':'')+' · '+money(total.total)));
+    const body=el('div','pf-setting-detail-body');details.append(body);income.append(details);
+    body.append(btn('View income history',()=>onNavigate('income',{incomeCategoryId:c.id,incomePeriod:'all'})));
+    const name=field('Income category name','text',c.name),confirm=el('div','pf-setting-confirm');
+    body.append(node(el('div','pf-draft-field-group'),name.wrap,btn('Rename category',()=>edit(s=>Core.renameIncomeCategory(s,c.id,name.inp.value)))));
     body.append(btn(c.archived?'Restore category':'Remove category',()=>{if(c.archived)edit(s=>Core.restoreIncomeCategory(s,c.id));else confirmAction(confirm,'Remove this income category? Referenced income and favourites are preserved and the category is archived.',()=>{store.update(s=>Core.removeIncomeCategory(s,c.id));refresh('Income category removed or archived.')},notify)},'danger'),confirm);
+    body.append(el('h3',null,'Subcategories'));
+    const subNew=field('New income subcategory');body.append(node(el('div','pf-draft-field-group'),subNew.wrap,btn('Add subcategory',()=>edit(s=>Core.addIncomeSubcategory(s,c.id,subNew.inp.value)))));
+    if(!c.subcategories.length)body.append(para('No subcategories yet.'));
+    for(const sub of c.subcategories){
+     const row=el('div','pf-setting-list-row'),subName=field('Income subcategory','text',sub),confirmation=el('div','pf-setting-confirm');
+     row.append(el('strong',null,sub+' · '+money(total.subcategories.get(sub))),subName.wrap,node(el('div','pf-setting-actions'),btn('Rename',()=>edit(s=>Core.renameIncomeSubcategory(s,c.id,sub,subName.inp.value))),btn('Remove',()=>confirmAction(confirmation,'Remove this subcategory? Income keeps its parent category and amount. No transactions are deleted.',()=>{store.update(s=>Core.removeIncomeSubcategory(s,c.id,sub));refresh('Income subcategory removed.')},notify),'danger')),confirmation);body.append(row);
+    }
+    body.append(para('Without subcategory · '+money(total.unclassified)));
    }
-   const subNew=field('New income subcategory');body.append(node(el('div','pf-draft-field-group'),subNew.wrap,btn('Add subcategory',()=>edit(s=>Core.addIncomeSubcategory(s,c.id,subNew.inp.value)))));
-   for(const sub of c.subcategories){
-     const row=el('div','pf-setting-list-row'),name=field('Income subcategory','text',sub),confirm=el('div','pf-setting-confirm');row.append(name.wrap,node(el('div','pf-setting-actions'),btn('Rename',()=>edit(s=>Core.renameIncomeSubcategory(s,c.id,sub,name.inp.value))),btn('Remove',()=>confirmAction(confirm,'Remove this subcategory? Income keeps its parent category and amount. No transactions are deleted.',()=>{store.update(s=>Core.removeIncomeSubcategory(s,c.id,sub));refresh('Income subcategory removed.')},notify),'danger')),confirm);body.append(row);
-   }
+   income.append(node(el('div','pf-setting-detail-body'),el('strong',null,'Uncategorised · '+money(totals.income.get('').total)),btn('View unclassified income',()=>onNavigate('income',{incomeCategoryId:'',incomePeriod:'all'}))));
   }
-  let payees=el('details','pf-setting-details');payees.dataset.detail='payees';payees.append(el('summary',null,'Payees'));let body=el('div','pf-setting-detail-body');payees.append(body);lists.append(payees);
-  let pNew=field('New payee');body.append(pNew.wrap,btn('Add payee',()=>edit(s=>addPayee(s,pNew.inp.value))));
-  for(let payee of Core.uniquePayees(state.payees)){let p=field('Payee','text',payee),confirm=el('div','pf-setting-confirm');body.append(node(el('div','pf-setting-list-row'),p.wrap,node(el('div','pf-setting-actions'),btn('Rename',()=>edit(s=>renamePayee(s,payee,p.inp.value))),btn('Remove',()=>confirmAction(confirm,'Remove this payee from autocomplete and recent suggestions? Historical transactions and reports keep the original payee. Entering it again will add it back.',()=>{store.update(s=>deletePayee(s,payee));refresh('Payee removed from suggestions.')},notify),'danger')),confirm))}
- }
-
   return host;
  }
 
  let legal=card(host,'License & Legal','Review the End User License Agreement, privacy, intellectual property and third-party notices. Read the offline PDF and manage your acknowledgement.');
  legal.append(btn('Open License & Legal',()=>onNavigate('legal'),'primary'));
+
+ const managers=card(host,'Custom lists','Manage spending and income categories in Category Manager, and names in Payee Manager.');
+ managers.append(btn('Category Manager',()=>onNavigate('lists')),btn('Payee Manager',()=>onNavigate('payees')));
 
  let plan=card(host,'Pay cycle','Set your payday and monthly targets. Expected salary is a plan, not money received.');
  if(state){

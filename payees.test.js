@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from './core.js';
-import {payeeTotals,renderPayees} from './payees.js';
+import {payeeTotals,renderPayees,updateManagedPayee} from './payees.js';
 import {addPayee,deletePayee} from './settings.js';
 
 const make=()=>{
@@ -60,6 +60,27 @@ test('empty list renders safely and payee labels cannot inject markup',()=>{
  const r=new Fake();const s=C.createState();renderPayees(r,{state:s,date:'2026-12-28'});assert.match(r.innerHTML,/No matching payees/);
  addPayee(s,'<img src=x onerror=alert(1)>');renderPayees(r,{state:s,date:'2026-12-28'});assert.match(r.innerHTML,/&lt;img/);assert.doesNotMatch(r.innerHTML,/<img src=/);
 });
+test('manager add, restore, rename historical-only, remove and collision checks preserve ledger totals',()=>{
+ const s=make(),before=JSON.stringify(s),old=payeeTotals(s).find(r=>r.key==='qa doctor');
+ assert.equal(old.active,false);
+ let n=updateManagedPayee(s,'rename','QA Doctor','New Doctor');
+ assert.equal(JSON.stringify(s),before);
+ assert.equal(payeeTotals(n).find(r=>r.key==='new doctor').net,old.net);
+ assert.equal(payeeTotals(n).find(r=>r.key==='new doctor').active,false);
+ assert.equal(payeeTotals(n).some(r=>r.key==='qa doctor'),false);
+ assert.equal(n.transactions.filter(t=>t.payee==='New Doctor').length,s.transactions.filter(t=>C.payeeKey(t.payee)==='qa doctor').length);
+ assert.deepEqual(n.transactions.map(t=>[t.id,t.amount,t.accountId,t.date]),s.transactions.map(t=>[t.id,t.amount,t.accountId,t.date]));
+ n=updateManagedPayee(n,'add',null,'New Doctor');
+ assert.equal(payeeTotals(n).find(r=>r.key==='new doctor').active,true);
+ n=updateManagedPayee(n,'remove','New Doctor');
+ assert.equal(payeeTotals(n).find(r=>r.key==='new doctor').active,false);
+ assert.equal(payeeTotals(n).find(r=>r.key==='new doctor').net,old.net);
+ n=updateManagedPayee(n,'add',null,'Other');
+ assert.equal(payeeTotals(n).find(r=>r.key==='other').net,0);
+ assert.throws(()=>updateManagedPayee(n,'rename','Other','new doctor'),/historical/);
+ assert.throws(()=>updateManagedPayee(n,'add',null,'OTHER'),/already exists/);
+ assert.throws(()=>updateManagedPayee(n,'add',null,'   '),/required/);
+});
 test('actual application More navigation reaches the payee report and detail',async()=>{
  const {createStore}=await import('./settings.js');
  const map=new Map();const storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
@@ -73,8 +94,8 @@ test('actual application More navigation reaches the payee report and detail',as
  class Screen extends Element{
   set innerHTML(html){
    this.html=html;this.buttons={};
-   for(const m of html.matchAll(/<button\b([^>]*)>/g)){
-    const n=new Element();for(const [,key,val] of m[1].matchAll(/\bdata-([\w-]+)(?:="([^"]*)")?/g)){
+   for(const m of html.matchAll(/<(?:button|input|form|p)\b([^>]*)>/g)){
+    const n=new Element();n.value=unesc(m[1].match(/\bvalue="([^"]*)"/)?.[1]||'');for(const [,key,val] of m[1].matchAll(/\bdata-([\w-]+)(?:="([^"]*)")?/g)){
      n.dataset[key.replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=unesc(val||'');
      (this.buttons['[data-'+key+']']??=[]).push(n);
     }
@@ -89,8 +110,12 @@ test('actual application More navigation reaches the payee report and detail',as
  try{
   await import('./app.js');
   nav.querySelectorAll('[data-route]').find(b=>b.dataset.route==='more').click();assert.equal(route.name,'more');
-  app.querySelectorAll('[data-route]').find(b=>b.dataset.route==='payees').click();assert.equal(route.name,'payees');assert.match(app.innerHTML,/Lifetime net spending/);
+  app.querySelectorAll('[data-route]').find(b=>b.dataset.route==='payees').click();assert.equal(route.name,'payees');assert.match(app.innerHTML,/Lifetime net spending/);assert.match(app.innerHTML,/Payee Manager/);assert.doesNotMatch(app.innerHTML,/data-payees-manage/);
+  app.querySelector('[data-payee-name]').value='QA New';app.querySelector('[data-payee-form]').events.submit({preventDefault(){}});assert.ok(store.getState().payees.includes('QA New'));assert.match(app.innerHTML,/QA New/);
   app.querySelectorAll('[data-payee-key]').find(b=>b.dataset.payeeKey==='qa doctor').click();assert.equal(route.payeeKey,'qa doctor');assert.match(app.innerHTML,/Spending history/);
   assert.ok(app.querySelectorAll('[data-payee-transaction]').length>0);
+  app.querySelector('[data-payee-name]').value='QA Renamed';app.querySelector('[data-payee-form]').events.submit({preventDefault(){}});assert.equal(route.payeeKey,'qa renamed');assert.match(app.innerHTML,/QA Renamed/);assert.match(app.innerHTML,/Spending history/);
+  app.querySelector('[data-payee-restore]').click();assert.ok(store.getState().payees.includes('QA Renamed'));assert.match(app.innerHTML,/Remove from suggestions/);
+  app.querySelector('[data-payee-remove]').click();assert.ok(!store.getState().payees.includes('QA Renamed'));assert.match(app.innerHTML,/Spending history/);assert.match(app.innerHTML,/Restore to suggestions/);
  }finally{for(const k of ['localStorage','document','window','history','location','requestAnimationFrame'])delete globalThis[k];}
 });
