@@ -29,7 +29,7 @@ class Root {
  this.form=form;
  }
  this.err=new Node();this.err.hidden=true;
- const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','reconcile-preview','archive-account','restore-account','delete-account','account-fx'];
+ const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','reconcile-preview','change-preview','archive-account','restore-account','delete-account','account-fx'];
  for(const name of dnames){if(html.includes('data-'+name))this.buttons['[data-'+name+']']=new Node();}
  for(const m of html.matchAll(/data-(kind|recent|account|tx|calc-key|sub-chip|ledger-group)="([^"]+)"/g)){const n=new Node();n.dataset[m[1].replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=unesc(m[2]);(this.buttons['[data-'+m[1]+']']??=[]).push(n);}
  }
@@ -291,4 +291,46 @@ test('Cash LBP reconciliation uses native balance difference and saved rate, not
 test('digital wallet type and account notes persist, without changing balances',()=>{
  const h=harness(createState());renderAccounts(h.root,h.ctx);h.root.querySelector('[data-new-account]').click();h.root.set('name','Digital wallet');h.root.set('accountNote','Optional reference');h.root.set('kind','digital');h.root.set('opening','5.30');h.root.submit();
  assert.equal(h.state.accounts[0].kind,'digital');assert.equal(h.state.accounts[0].note,'Optional reference');renderAccounts(h.root,h.ctx,h.state.accounts[0].id);assert.match(h.root.innerHTML,/Digital wallet · USD/);assert.match(h.root.innerHTML,/Optional reference/);
+});
+
+test('USD tender with LBP change posts one expense and both actual balances; edits and deletes atomically',async()=>{
+ const C=await import('./core.js'),s=createState();s.accounts.push({id:'usd',name:'Cash USD',kind:'cash',currency:'USD',opening:10000},{id:'lbp',name:'Cash LBP',kind:'cash',currency:'LBP',opening:0,fx:'89500'});
+ const h=harness(s);renderEntry(h.root,h.ctx,{type:'expense',accountId:'usd',categoryId:'home'});h.root.set('amount','14');h.root.set('payee','Test shop');
+ h.root.controls.cashChange.checked=true;h.root.controls.cashChange.onchange();
+ assert.equal(h.root.controls.changeAccountId.value,'lbp');h.root.set('changeTender','20');h.root.set('changeReceived','537000');h.root.submit();
+ assert.equal(h.state.transactions.length,1);
+ let t=h.state.transactions[0];assert.equal(t.amount,1400);assert.equal(t.accountAmount,2000);assert.equal(t.cashChange.fx,'89500');
+ assert.equal(C.derive(h.state,h.ctx.date).expenses,1400);assert.equal(C.derive(h.state,h.ctx.date).income,0);
+ assert.deepEqual(C.accountBalances(h.state,h.ctx.date).map(a=>a.balance),[8000,537000]);
+ assert.deepEqual(C.accountLedger(h.state,'lbp',h.ctx.date).map(r=>r.delta),[537000]);
+ renderEntry(h.root,h.ctx,{transactionId:t.id});h.root.set('amount','16');h.root.set('changeTender','20');h.root.set('changeReceived','358000');h.root.submit();
+ t=h.state.transactions[0];assert.equal(t.amount,1600);assert.equal(t.cashChange.fx,'89500');assert.deepEqual(C.accountBalances(h.state,h.ctx.date).map(a=>a.balance),[8000,358000]);
+ renderEntry(h.root,h.ctx,{transactionId:t.id});h.root.controls.cashChange.checked=false;h.root.controls.cashChange.onchange();h.root.submit();assert.equal(h.state.transactions[0].cashChange,undefined);assert.deepEqual(C.accountBalances(h.state,h.ctx.date).map(a=>a.balance),[8400,0]);
+ C.deleteTransaction(h.state,t.id);assert.deepEqual(C.accountBalances(h.state,h.ctx.date).map(a=>a.balance),[10000,0]);
+});
+test('cash change rejects nonpositive change and invalid tender; historical receipt cannot orphan a target account',async()=>{
+ const C=await import('./core.js'),s=createState();s.accounts.push({id:'usd',name:'Cash USD',currency:'USD',opening:10000},{id:'lbp',name:'Cash LBP',currency:'LBP',opening:0,fx:'89500'});
+ assert.throws(()=>C.cashChangeDetails(1400,1200,537000));assert.throws(()=>C.cashChangeDetails(1400,2000,0));
+ const t=C.addTransaction(s,{type:'expense',date:'2026-12-28',accountId:'usd',amount:1400,currency:'USD',payee:'Test',categoryId:'home',cashChange:{accountId:'lbp',tenderedAmount:2000,receivedAmount:537000}});
+ assert.equal(C.validateState(s),true);
+ const bad=structuredClone(s);bad.accounts.pop();assert.throws(()=>C.validateState(bad));
+ const mod=structuredClone(s);mod.transactions[0].cashChange.fx='100';assert.throws(()=>C.validateState(mod));
+ const {exportTransactionsCSV,previewCSV}=await import('./settings.js');const empty=structuredClone(s);empty.transactions=[];
+ const result=previewCSV(exportTransactionsCSV(s),empty);assert.equal(result.state.transactions[0].cashChange.fx,'89500');assert.deepEqual(C.accountBalances(result.state,'2026-12-28').map(a=>a.balance),[8000,537000]);
+});
+test('included tip is optional, never increases total, and last payee tip is a non-prefilled reminder',async()=>{
+ const C=await import('./core.js'),s=createState();s.accounts.push({id:'cash',name:'Cash',kind:'cash',currency:'USD',opening:10000});
+ const h=harness(s);renderEntry(h.root,h.ctx,{type:'expense',accountId:'cash',categoryId:'personal'});h.root.set('payee','Test barber');h.root.set('amount','20');h.root.set('tipAmount','3');h.root.submit();
+ let t=h.state.transactions[0];assert.equal(t.tipAmount,300);assert.equal(t.amount,2000);assert.equal(C.accountBalances(h.state,h.ctx.date)[0].balance,8000);assert.equal(C.derive(h.state,h.ctx.date).expenses,2000);
+ renderEntry(h.root,h.ctx,{type:'expense',accountId:'cash',categoryId:'personal'});h.root.querySelectorAll('[data-recent]').find(b=>b.dataset.recent==='Test barber').click();
+ assert.match(h.root.innerHTML,/Last tip: \$3/);assert.equal(h.root.controls.tipAmount.value,'');
+ renderEntry(h.root,h.ctx,{transactionId:t.id});h.root.set('tipAmount','25');assert.throws(()=>h.root.submit(),/cannot exceed/);assert.equal(h.state.transactions[0].tipAmount,300);
+ renderEntry(h.root,h.ctx,{transactionId:t.id});h.root.set('tipAmount','');h.root.submit();assert.equal(h.state.transactions[0].tipAmount,undefined);
+});
+test('tip reporting and CSV retain native currency and do not increase payee spending',async()=>{
+ const C=await import('./core.js'),s=createState();s.accounts.push({id:'cash',name:'Cash',currency:'LBP',opening:5000000,fx:'89500'});
+ C.addTransaction(s,{type:'expense',date:'2026-12-28',accountId:'cash',amount:895000,tipAmount:89500,currency:'LBP',fx:'89500',categoryId:'personal',payee:'Barber'});
+ const {payeeTotals}=await import('./payees.js');const p=payeeTotals(s,'2026-12-28')[0];assert.equal(p.gross,1000);assert.equal(p.net,1000);assert.equal(p.tips,100);
+ const {exportTransactionsCSV,previewCSV}=await import('./settings.js');const empty=structuredClone(s);empty.transactions=[];
+ assert.equal(previewCSV(exportTransactionsCSV(s),empty).state.transactions[0].tipAmount,89500);
 });

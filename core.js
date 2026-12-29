@@ -116,6 +116,18 @@ function validateSplitReturns(original,returns){
   const n=int((used.get(k)||0)+a.usdMinor,'Returned allocation');ensure(n<=limits.get(k),'A return exceeds the remaining amount in an original split allocation.');used.set(k,n);
  }
 }
+// A USD expense with LBP change is a single atomic record: debit the tendered
+// USD, credit the actual LBP received, and classify only the cost as spending.
+export function cashChangeDetails(expenseAmount,tenderedAmount,receivedAmount){
+  int(expenseAmount,'Expense amount');int(tenderedAmount,'Cash tendered');int(receivedAmount,'LBP change');
+  ensure(expenseAmount>0&&tenderedAmount>expenseAmount&&receivedAmount>0,'Cash tendered must exceed the expense, and change must be positive.');
+  const difference=tenderedAmount-expenseAmount,den=BigInt(difference),scale=100000000n;
+  const ratio=(BigInt(receivedAmount)*100n*scale*2n+den)/(2n*den);
+  ensure(ratio>0n,'The implied exchange rate is too small.');
+  const rate=String(ratio/scale)+(ratio%scale?'.'+String(ratio%scale).padStart(8,'0').replace(/0+$/,''):'');
+  ensure(convertMoney(receivedAmount,'LBP','USD',rate)===difference,'The change and tendered cash cannot be reconciled at the supported exchange-rate precision.');
+  return {tenderedAmount,receivedAmount,fx:rate};
+}
 function normaliseEntry(s,input,existing={}){
   const e={...existing,...input};
   ensure(TYPES.includes(e.type),'Invalid transaction type.');
@@ -135,11 +147,24 @@ function normaliseEntry(s,input,existing={}){
     ensure(e.type==='expense'&&e.reimbursementExpectedUSD<=e.usdMinor,'Expected reimbursement cannot exceed the expense (USD equivalent).');
     if(e.reimbursementExpectedUSD===0)delete e.reimbursementExpectedUSD;
   }
+  if(e.tipAmount!==undefined&&e.tipAmount!==null){
+    int(e.tipAmount,'Included tip');ensure(e.type==='expense'&&e.tipAmount<=e.amount,'The included tip cannot exceed the expense.');
+    if(!e.tipAmount)delete e.tipAmount;
+  }else delete e.tipAmount;
   // Optional actual debit preserves bank/cash amount in the account currency.
   const converted=convertMoney(e.amount,e.currency,account.currency,e.fx);
-  const accountAmount=e.accountAmount??converted;
+  let accountAmount=e.accountAmount??converted;
+  if(e.cashChange!==undefined&&e.cashChange!==null){
+    ensure(e.type==='expense'&&e.currency==='USD'&&account.currency==='USD','Change received is available for USD expenses from a USD account.');
+    ensure(typeof e.cashChange==='object'&&!Array.isArray(e.cashChange),'Invalid cash change details.');
+    const target=findAcc(s,e.cashChange.accountId);ensure(target.currency==='LBP'&&target.id!==account.id,'Choose an LBP receiving account.');
+    const oldTarget=existing.cashChange?.accountId;
+    ensure((!target.archived&&target.active!==false)||target.id===oldTarget,'Choose an active account for change received.');
+    const detail=cashChangeDetails(e.amount,e.cashChange.tenderedAmount,e.cashChange.receivedAmount);
+    if(e.accountAmount!==undefined)ensure(e.accountAmount===detail.tenderedAmount,'Cash debit must equal the tendered amount.');
+    e.cashChange={accountId:target.id,...detail};accountAmount=detail.tenderedAmount;
+  }else {delete e.cashChange;if(account.currency===e.currency)ensure(accountAmount===e.amount,'Same-currency account amount must equal transaction amount.');}
   int(accountAmount,'Account amount');ensure(accountAmount>0,'Account amount must be greater than zero.');
-  if(account.currency===e.currency)ensure(accountAmount===e.amount,'Same-currency account amount must equal transaction amount.');
   e.accountAmount=accountAmount;
   normaliseAllocations(s,e);
   if(e.type==='transfer'){
@@ -335,7 +360,7 @@ export function accountBalances(s,date=stateDate(s)){
     const account=findAcc(s,t.accountId),a=t.accountAmount??convertMoney(t.amount,t.currency,account.currency,t.fx);
     if(t.type==='transfer'){move(t.accountId,-a);move(t.toAccountId,t.toAmount);}
     else if(t.type==='income'||t.type==='refund'||(t.type==='adjustment'&&t.direction==='increase'))move(t.accountId,a);
-    else move(t.accountId,-a);
+    else {move(t.accountId,-a);if(t.cashChange)move(t.cashChange.accountId,t.cashChange.receivedAmount);}
   }
   return s.accounts.map(a=>({...a,balance:b.get(a.id)}));
 }
@@ -344,9 +369,9 @@ export function accountLedger(s,accountId,asOf=stateDate(s)){
   const account=findAcc(s,accountId);dateObj(asOf);
   let balance=int(account.opening??0,'Opening balance',true);
   // Recorded date first and stable ledger insertion order for same-day entries.
-  return s.transactions.map((t,index)=>({t,index})).filter(({t})=>t.date<=asOf&&(t.accountId===accountId||t.toAccountId===accountId)).sort((a,b)=>a.t.date.localeCompare(b.t.date)||a.index-b.index).map(({t})=>{
-    const incoming=t.toAccountId===accountId||t.type==='income'||t.type==='refund'||(t.type==='adjustment'&&t.direction==='increase');
-    const amount=t.toAccountId===accountId?t.toAmount:t.accountAmount??convertMoney(t.amount,t.currency,account.currency,t.fx);
+  return s.transactions.map((t,index)=>({t,index})).filter(({t})=>t.date<=asOf&&(t.accountId===accountId||t.toAccountId===accountId||t.cashChange?.accountId===accountId)).sort((a,b)=>a.t.date.localeCompare(b.t.date)||a.index-b.index).map(({t})=>{
+    const incoming=t.toAccountId===accountId||t.cashChange?.accountId===accountId||t.type==='income'||t.type==='refund'||(t.type==='adjustment'&&t.direction==='increase');
+    const amount=t.cashChange?.accountId===accountId?t.cashChange.receivedAmount:t.toAccountId===accountId?t.toAmount:t.accountAmount??convertMoney(t.amount,t.currency,account.currency,t.fx);
     const delta=incoming?amount:-amount;balance=int(balance+delta,'Running balance',true);return {transaction:t,delta,balance};
   });
 }
@@ -657,6 +682,7 @@ export function validateState(s){
     const normal=normaliseEntry(s,t,t);
     if(t.allocations?.length)ensure(normal.categoryId===t.categoryId&&(normal.subcategory||'')===(t.subcategory||''),'Split primary category does not match allocations.');
     if(t.usdMinor!==undefined)ensure(t.usdMinor===normal.usdMinor,'Invalid historical currency conversion.');
+    if(t.cashChange)ensure(t.cashChange.fx===normal.cashChange.fx&&t.accountAmount===normal.accountAmount,'Invalid saved cash change details.');
     if(!t.occurrenceId)ensure(!t.occurrence,'Unexpected bill snapshot on unlinked entry.');
     if(t.occurrenceId){
       ensure(!linkedIds.has(t.occurrenceId),'Duplicate bill payment.');linkedIds.add(t.occurrenceId);

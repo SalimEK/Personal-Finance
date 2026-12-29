@@ -97,8 +97,8 @@ export function createStore({storage=globalThis.localStorage,makeEmpty=Core.crea
  };
 }
 
-const FIELDS=['id','type','date','amount','currency','fx','accountId','accountAmount','toAccountId','toAmount','usdMinor','categoryId','subcategory','payee','note','occurrenceId','refundOf','reimbursement','reimbursementExpectedUSD','direction','savingsContribution','fixed','createdAt','updatedAt'];
-const NUMBERS=new Set(['amount','accountAmount','toAmount','usdMinor','reimbursementExpectedUSD']);
+const FIELDS=['id','type','date','amount','currency','fx','accountId','accountAmount','toAccountId','toAmount','usdMinor','categoryId','subcategory','payee','note','occurrenceId','refundOf','reimbursement','reimbursementExpectedUSD','tipAmount','direction','savingsContribution','fixed','createdAt','updatedAt'];
+const NUMBERS=new Set(['amount','accountAmount','toAmount','usdMinor','reimbursementExpectedUSD','tipAmount']);
 const BOOLS=new Set(['savingsContribution','fixed','reimbursement']);
 const FORMULA=/^[\s]*[=+\-@]|^['\t\r\n]/;
 function excelSafe(value){let s=String(value??'');return FORMULA.test(s)?"'"+s:s}
@@ -108,10 +108,10 @@ const ordered=v=>Array.isArray(v)?v.map(ordered):isObject(v)?Object.fromEntries(
 const same=(a,b)=>JSON.stringify(ordered(a))===JSON.stringify(ordered(b));
 /** CSV includes readable columns and exact transaction JSON; JSON backup is still required for all state. */
 export function exportTransactionsCSV(state){
- let rows=[['dataset',...FIELDS,'accountName','categoryName','toAccountName','allocationsJSON','recordJSON']];
+ let rows=[['dataset',...FIELDS,'accountName','categoryName','toAccountName','allocationsJSON','cashChangeJSON','recordJSON']];
  for(let t of state.transactions){
   let account=state.accounts.find(a=>a.id===t.accountId)?.name??'',category=state.categories.find(c=>c.id===t.categoryId)?.name??'',dest=state.accounts.find(a=>a.id===t.toAccountId)?.name??'';
-  rows.push([state.demo?'demo':'real',...FIELDS.map(k=>NUMBERS.has(k)||BOOLS.has(k)?String(t[k]??''):excelSafe(t[k])),excelSafe(account),excelSafe(category),excelSafe(dest),t.allocations?.length?JSON.stringify(t.allocations):'',JSON.stringify(t)]);
+  rows.push([state.demo?'demo':'real',...FIELDS.map(k=>NUMBERS.has(k)||BOOLS.has(k)?String(t[k]??''):excelSafe(t[k])),excelSafe(account),excelSafe(category),excelSafe(dest),t.allocations?.length?JSON.stringify(t.allocations):'',t.cashChange?JSON.stringify(t.cashChange):'',JSON.stringify(t)]);
  }
  return '\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
 }
@@ -154,6 +154,11 @@ export function previewCSV(text,state,validate=Core.validateState){
    let list;try{list=JSON.parse(at('allocationsJSON'))}catch{throw Error('Invalid split allocations JSON on row '+(i+2)+'.')}
    if(record&&!same(t.allocations??[],list))throw Error('Split allocations and record JSON disagree on row '+(i+2)+'.');
    if(!record)t.allocations=list;
+  }
+  if(headers.includes('cashChangeJSON')&&at('cashChangeJSON')){
+   let value;try{value=JSON.parse(at('cashChangeJSON'))}catch{throw Error('Invalid cash change JSON on row '+(i+2)+'.')}
+   if(record&&!same(t.cashChange??null,value))throw Error('Cash change and record JSON disagree on row '+(i+2)+'.');
+   if(!record)t.cashChange=value;
   }
   if(!t.id)throw Error('Missing transaction ID on CSV row '+(i+2)+'.');
   if(ids.has(t.id)){let old=ids.get(t.id);if(record?same(old,t):FIELDS.every(k=>!headers.includes(k)||String(old[k]??'')===String(t[k]??''))){duplicates++;continue}throw Error('Transaction ID conflict on row '+(i+2)+'. No records were imported.')}

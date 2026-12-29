@@ -212,3 +212,8 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
 .pf-ledger-row>span:first-child{min-width:0;overflow-wrap:anywhere}.pf-ledger-money{text-align:right;flex:0 1 auto;min-width:0;overflow-wrap:anywhere}.pf-ledger-money small{font-size:10px}.pf-negative{color:#a74659}
 @media(max-width:380px){.pf-account-list .pf-account-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.pf-account-list .pf-account-orb{aspect-ratio:1.35}.pf-account-list .pf-account-orb strong{font-size:12px}}
 .pf-reconcile-current{display:grid;gap:6px;text-align:center;margin-bottom:15px;padding:12px;background:#eaf2fb;border-radius:13px;color:#426590}.pf-reconcile-current strong{font:700 28px "Playfair Display",Georgia,serif;color:#1d2d4a}.pf-reconcile-preview{font-size:13px;font-weight:700;color:#426590;margin:10px 0 14px}
+.pf-calculator-entry .pf-cash-change{background:transparent;box-shadow:none;padding:0 10px}
+.pf-calculator-entry .pf-cash-change .pf-check-field{margin:0;min-height:34px}
+.pf-calculator-entry .pf-cash-change.expanded{background:#fbfdff;box-shadow:0 1px 4px #40567d0c;padding:12px}
+.pf-cash-change .pf-account-date{margin:7px 0}.pf-cash-change .pf-reconcile-preview{margin-bottom:0;line-height:1.4}
+.pf-tip-card .pf-field{margin-bottom:0}.pf-last-tip{font-size:11px;color:#426590;line-height:1.35;margin:4px 0 0}
