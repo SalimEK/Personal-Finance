@@ -195,3 +195,20 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
 .pf-calculator-entry .pf-reimbursement-card .pf-check-field{margin:0}
 .pf-calculator-entry .pf-category-select{grid-column:1/-1}
 .pf-calculator-entry .pf-entry-more[open],.pf-calculator-entry .pf-entry-note-toggle[open]{grid-column:1/-1}
+
+/* Account overview and statement: keep the family palette, not competing app styling. */
+.pf-worth-card{padding:13px 16px;border:1px solid #a9c5e3;border-radius:18px;background:linear-gradient(154deg,#eef5fd,#d8e9fb);box-shadow:0 2px 8px #42659015;margin:8px 0;color:#294765;display:grid;text-align:center;gap:5px}
+.pf-worth-card>span{font-size:13px;font-weight:700}.pf-worth-card>strong{font-family:"Playfair Display",Georgia,serif;font-size:29px;line-height:1.1}
+.pf-worth-card>div{display:flex;justify-content:space-evenly;gap:12px;font-size:12px}.pf-worth-card>div span{display:grid;gap:3px}.pf-worth-card>small{font-size:11px;line-height:1.35;color:#526780}
+.pf-account-list .pf-account-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 5px}
+.pf-account-list .pf-account-orb{width:100%;max-width:120px;aspect-ratio:1.05;border-radius:17px;padding:5px 3px;gap:3px}
+.pf-account-list .pf-account-orb svg{width:18px;height:18px}.pf-account-list .pf-account-orb span{font-size:10px;line-height:1.2;max-width:100%}.pf-account-list .pf-account-orb strong{font-size:clamp(9px,2.8vw,16px);overflow-wrap:anywhere}
+.pf-account-list .pf-account-orb small{font-size:9px}.pf-account-note{max-width:100%;overflow-wrap:anywhere;white-space:pre-line}
+.pf-ledger-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 8px}.pf-ledger-title h2{font-size:1.1rem;margin:0}
+.pf-ledger-segment{display:flex;background:#dce9f7;border-radius:16px;padding:3px;gap:2px}.pf-ledger-segment button{padding:8px 11px;min-height:36px;border-radius:13px;font-size:12px;color:#426590}
+.pf-ledger-segment button[aria-pressed=true]{background:#fff;font-weight:700}
+.pf-ledger-group{margin-bottom:10px;padding:10px 13px}.pf-ledger-group header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;border-bottom:1px solid #dde8f4;padding-bottom:8px;font-size:12px}
+.pf-ledger-totals{display:flex;gap:7px;flex-wrap:wrap;font-size:11px}.pf-ledger-totals span:first-child{color:#267650}.pf-ledger-totals span:last-child{color:#a74659}
+.pf-ledger-row>span:first-child{min-width:0;overflow-wrap:anywhere}.pf-ledger-money{text-align:right;flex:0 1 auto;min-width:0;overflow-wrap:anywhere}.pf-ledger-money small{font-size:10px}.pf-negative{color:#a74659}
+@media(max-width:380px){.pf-account-list .pf-account-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.pf-account-list .pf-account-orb{aspect-ratio:1.35}.pf-account-list .pf-account-orb strong{font-size:12px}}
+.pf-reconcile-current{display:grid;gap:6px;text-align:center;margin-bottom:15px;padding:12px;background:#eaf2fb;border-radius:13px;color:#426590}.pf-reconcile-current strong{font:700 28px "Playfair Display",Georgia,serif;color:#1d2d4a}.pf-reconcile-preview{font-size:13px;font-weight:700;color:#426590;margin:10px 0 14px}

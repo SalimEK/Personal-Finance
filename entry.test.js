@@ -29,9 +29,9 @@ class Root {
  this.form=form;
  }
  this.err=new Node();this.err.hidden=true;
- const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','archive-account','restore-account','delete-account','account-fx'];
+ const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','reconcile-preview','archive-account','restore-account','delete-account','account-fx'];
  for(const name of dnames){if(html.includes('data-'+name))this.buttons['[data-'+name+']']=new Node();}
- for(const m of html.matchAll(/data-(kind|recent|account|tx|calc-key|sub-chip)="([^"]+)"/g)){const n=new Node();n.dataset[m[1].replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=unesc(m[2]);(this.buttons['[data-'+m[1]+']']??=[]).push(n);}
+ for(const m of html.matchAll(/data-(kind|recent|account|tx|calc-key|sub-chip|ledger-group)="([^"]+)"/g)){const n=new Node();n.dataset[m[1].replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=unesc(m[2]);(this.buttons['[data-'+m[1]+']']??=[]).push(n);}
  }
  append(d){this.dialog=d;}
  get innerHTML(){return this.html;}
@@ -253,4 +253,42 @@ test('exclude from available to spend uses unchecked by default and inverse dura
  h.root.set('name','Spare money');h.root.set('opening','100');h.root.controls.excludeFromSpendable.checked=true;h.root.submit();
  const a=h.state.accounts[0];assert.equal(a.includeInSpendable,false);assert.equal(accountBalances(h.state,h.ctx.date)[0].balance,10000);
  renderAccounts(h.root,h.ctx,a.id);h.root.querySelector('[data-edit-account]').click();assert.equal(h.root.controls.excludeFromSpendable.checked,true);h.root.controls.excludeFromSpendable.checked=false;h.root.submit();assert.equal(h.state.accounts[0].includeInSpendable,true);
+});
+
+test('net worth includes excluded balances and liabilities, flags missing FX',async()=>{
+ const C=await import('./core.js'),s=createState();s.accounts.push(
+  {id:'a',name:'Bank USD',currency:'USD',opening:10000},
+  {id:'b',name:'Saved USD',currency:'USD',opening:40000,kind:'savings',includeInSpendable:false},
+  {id:'c',name:'Credit',currency:'USD',opening:-5000},
+  {id:'d',name:'Cash LBP',currency:'LBP',opening:895000,fx:'89500'});
+ let n=C.accountNetWorth(s,'2026-12-28');assert.deepEqual(n,{assets:51000,liabilities:5000,netWorth:46000,unvalued:[],complete:true});
+ delete s.accounts[3].fx;n=C.accountNetWorth(s,'2026-12-28');assert.equal(n.complete,false);assert.deepEqual(n.unvalued,['d']);
+});
+test('running balance follows transaction dates, preserves transfer directions and same-day order',async()=>{
+ const C=await import('./core.js'),s=createState();s.accounts.push({id:'a',name:'Bank',currency:'USD',opening:10000},{id:'b',name:'Cash',currency:'USD',opening:0});
+ C.addTransaction(s,{type:'transfer',id:'t1',date:'2026-12-28',accountId:'a',toAccountId:'b',amount:2000,toAmount:2000,currency:'USD'});
+ C.addTransaction(s,{type:'income',id:'t2',date:'2026-12-27',accountId:'a',amount:5000,currency:'USD',payee:'Employer'});
+ C.addTransaction(s,{type:'expense',id:'t3',date:'2026-12-28',accountId:'a',amount:1000,currency:'USD',categoryId:'home',payee:'Test'});
+ assert.deepEqual(C.accountLedger(s,'a','2026-12-28').map(r=>[r.transaction.id,r.delta,r.balance]),[['t2',5000,15000],['t1',-2000,13000],['t3',-1000,12000]]);
+ assert.deepEqual(C.accountLedger(s,'b','2026-12-28').map(r=>r.delta),[2000]);
+ const h=harness(s);renderAccounts(h.root,h.ctx,'a');assert.match(h.root.innerHTML,/Balance \$120.00/);assert.match(h.root.innerHTML,/To Cash/);
+ h.root.querySelectorAll('[data-ledger-group]').find(b=>b.dataset.ledgerGroup==='month').click();assert.match(h.root.innerHTML,/December 2026/);
+});
+test('reconcile actual target posts difference only, allows negative balances, and is excluded from income and spending',async()=>{
+ const C=await import('./core.js'),s=createState();s.accounts.push({id:'a',name:'Bank',kind:'checking',currency:'USD',opening:10000,includeInSpendable:true});
+ const h=harness(s);renderAccounts(h.root,h.ctx,'a');h.root.querySelector('[data-account-adjustment]').click();assert.match(h.root.innerHTML,/Actual current balance/);h.root.set('actualBalance','85.50');h.root.set('adjustNote','Counted actual balance');h.root.submit();
+ assert.equal(h.state.transactions.length,1);assert.equal(h.state.transactions[0].amount,1450);assert.equal(h.state.transactions[0].direction,'decrease');assert.equal(C.accountBalances(h.state,h.ctx.date)[0].balance,8550);assert.equal(C.derive(h.state,h.ctx.date).expenses,0);assert.equal(C.derive(h.state,h.ctx.date).income,0);
+ renderAccounts(h.root,h.ctx,'a');h.root.querySelector('[data-account-adjustment]').click();h.root.set('actualBalance','85.50');h.root.submit();assert.equal(h.state.transactions.length,1);
+ renderAccounts(h.root,h.ctx,'a');h.root.querySelector('[data-account-adjustment]').click();h.root.set('actualBalance','-10');h.root.submit();assert.equal(C.accountBalances(h.state,h.ctx.date)[0].balance,-1000);
+});
+test('Cash LBP reconciliation uses native balance difference and saved rate, not income',async()=>{
+ const C=await import('./core.js'),s=createState();s.accounts.push({id:'lbp',name:'Cash LBP',kind:'cash',currency:'LBP',opening:4000000,fx:'89500'});
+ const h=harness(s);renderAccounts(h.root,h.ctx,'lbp');h.root.querySelector('[data-account-adjustment]').click();
+ assert.equal(h.root.controls.adjustFx.value,'89500');h.root.set('actualBalance','4,235,000');h.root.set('adjustNote','Change received in LBP');h.root.submit();
+ assert.equal(h.state.transactions[0].amount,235000);assert.equal(h.state.transactions[0].direction,'increase');assert.equal(C.accountBalances(h.state,h.ctx.date)[0].balance,4235000);
+ assert.equal(C.derive(h.state,h.ctx.date).income,0);assert.equal(C.derive(h.state,h.ctx.date).expenses,0);
+});
+test('digital wallet type and account notes persist, without changing balances',()=>{
+ const h=harness(createState());renderAccounts(h.root,h.ctx);h.root.querySelector('[data-new-account]').click();h.root.set('name','Digital wallet');h.root.set('accountNote','Optional reference');h.root.set('kind','digital');h.root.set('opening','5.30');h.root.submit();
+ assert.equal(h.state.accounts[0].kind,'digital');assert.equal(h.state.accounts[0].note,'Optional reference');renderAccounts(h.root,h.ctx,h.state.accounts[0].id);assert.match(h.root.innerHTML,/Digital wallet · USD/);assert.match(h.root.innerHTML,/Optional reference/);
 });

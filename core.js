@@ -339,6 +339,26 @@ export function accountBalances(s,date=stateDate(s)){
   }
   return s.accounts.map(a=>({...a,balance:b.get(a.id)}));
 }
+// Account history is in the account's own currency, including transfers and corrections.
+export function accountLedger(s,accountId,asOf=stateDate(s)){
+  const account=findAcc(s,accountId);dateObj(asOf);
+  let balance=int(account.opening??0,'Opening balance',true);
+  // Recorded date first and stable ledger insertion order for same-day entries.
+  return s.transactions.map((t,index)=>({t,index})).filter(({t})=>t.date<=asOf&&(t.accountId===accountId||t.toAccountId===accountId)).sort((a,b)=>a.t.date.localeCompare(b.t.date)||a.index-b.index).map(({t})=>{
+    const incoming=t.toAccountId===accountId||t.type==='income'||t.type==='refund'||(t.type==='adjustment'&&t.direction==='increase');
+    const amount=t.toAccountId===accountId?t.toAmount:t.accountAmount??convertMoney(t.amount,t.currency,account.currency,t.fx);
+    const delta=incoming?amount:-amount;balance=int(balance+delta,'Running balance',true);return {transaction:t,delta,balance};
+  });
+}
+export function accountNetWorth(s,asOf=stateDate(s)){
+  let assets=0,liabilities=0;const unvalued=[];
+  for(const a of accountBalances(s,asOf)){
+    if(!a.balance)continue;
+    let usd;try{usd=usdValue(a.balance,a.currency,a.fx||s.settings.fx);}catch{unvalued.push(a.id);continue;}
+    if(usd>=0)assets=int(assets+usd,'Recorded assets');else liabilities=int(liabilities-usd,'Recorded liabilities');
+  }
+  return {assets,liabilities,netWorth:int(assets-liabilities,'Recorded net worth',true),unvalued,complete:unvalued.length===0};
+}
 const postedUSD=t=>t.usdMinor??usdValue(t.amount,t.currency,t.fx);
 const spending=t=>t.type==='expense'?postedUSD(t):t.type==='refund'?-postedUSD(t):0;
 function claimForExpense(expense,returns){
@@ -598,6 +618,7 @@ export function validateState(s){
     nonempty(a.name,'Account name');curr(a.currency);int(a.opening??0,'Opening balance',true);
     if(a.fx!==undefined&&a.fx!=='')rateRatio(a.fx);
     if(a.includeInSpendable!==undefined)ensure(typeof a.includeInSpendable==='boolean','Invalid spendable account flag.');
+    if(a.note!==undefined)ensure(typeof a.note==='string'&&a.note.length<=1000,'Invalid account note.');
   }
   for(const c of s.categories){
     nonempty(c.name,'Category name');
