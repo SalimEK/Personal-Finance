@@ -219,3 +219,36 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
 .pf-tip-card .pf-field{margin-bottom:0}.pf-last-tip{font-size:11px;color:#426590;line-height:1.35;margin:4px 0 0}
 .pf-change-calc{min-height:36px!important;font-size:12px!important;margin-bottom:8px;padding:7px 10px!important}
 .pf-transfer-fee .pf-check-field{margin:0 0 6px}.pf-transfer-fee .pf-reconcile-preview{margin-bottom:0}
+
+/* Payment allocations stay within account details, above the keypad. */
+.pf-payment-card{margin-top:.7rem;padding-top:.65rem;border-top:1px solid var(--line,#dbe3ec)}
+.pf-payment-card .pf-split-row{margin:.5rem 0;padding:.65rem}
+.pf-payment-card .pf-split-row .pf-secondary{margin-top:.35rem;font-size:.85rem}
+.pf-entry-fav{display:flex;align-items:center;justify-content:flex-end;gap:7px;margin:-8px 0 8px;color:#667891;font-size:.8rem}
+.pf-favourite-draft{font-size:.78rem;color:#687b96;margin:4px 0 10px;line-height:1.4}
+/* Statement verification never changes the ledger itself. */
+.pf-verification-status{margin:8px 0 15px;padding:10px 13px;border:1px solid #bfdbd2;border-radius:13px;background:#edf7f1;color:#296448;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;font-size:13px}
+.pf-verification-status strong{text-align:right;overflow-wrap:anywhere;min-width:0}
+.pf-verification-status small{grid-column:1/-1;font-size:11px;color:#526780}
+.pf-verification-status.stale{border-color:#dfc5a1;background:#fff6ea;color:#865527}
+.pf-ledger-checked{color:#267650!important;font-weight:700}
+.pf-verification-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pf-verification-heading h2{font-size:15px;margin:0}.pf-verification-heading small{font-size:12px;color:#426590}
+.pf-verification-rows{max-height:48dvh;overflow-y:auto;overscroll-behavior:contain;margin-top:10px}
+.pf-verification-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:9px;min-height:54px;border-top:1px solid #dce8f4;padding:7px 3px;cursor:pointer}
+.pf-verification-row input{width:18px;height:18px;accent-color:#426590}
+.pf-verification-row span{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere;font-size:13px}.pf-verification-row small{font-size:11px;color:#526780}
+.pf-verification-row b{font-size:13px;text-align:right;overflow-wrap:anywhere;max-width:34vw}
+.pf-account-verification .pf-reconcile-preview.match{color:#267650}.pf-account-verification .pf-reconcile-preview.mismatch{color:#a74659}
+.pf-account-verification [data-verify-submit]:disabled{opacity:.5;cursor:not-allowed}
+/* Optional receipt attachments remain collapsed with More options. */
+.pf-receipt-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px}
+.pf-receipt-head small,.pf-receipt-row small{font-size:.75rem;color:#6a7890}
+.pf-receipt-picker{display:flex;position:relative;min-height:40px;align-items:center;justify-content:center;cursor:pointer;padding:8px;border:1px dashed #9eb6ce;border-radius:10px;color:#385c83;font-weight:700;font-size:.86rem;margin:6px 0}
+.pf-receipt-picker input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.pf-receipt-row{display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid #dce5ef}
+.pf-receipt-row span{min-width:0;flex:1;font-size:.83rem;overflow-wrap:anywhere}
+.pf-receipt-row small{display:block}.pf-receipt-row .pf-secondary{width:auto;min-height:36px;padding:7px 10px;font-size:.78rem}
+.pf-receipt-remove{border:0;background:none;color:#a42e33;font-size:1.35rem;min-width:35px;min-height:36px}
+.pf-receipt-preview{width:min(92vw,700px);max-height:90dvh;border:none;border-radius:16px;background:#f4f8fd;color:#233f5e;padding:14px}
+.pf-receipt-preview h2{font-size:.95rem;overflow-wrap:anywhere}.pf-receipt-preview img{display:block;max-width:100%;max-height:68dvh;object-fit:contain;margin:0 auto 12px}.pf-receipt-preview::backdrop{background:#13243a99}

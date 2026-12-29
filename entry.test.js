@@ -29,9 +29,9 @@ class Root {
  this.form=form;
  }
  this.err=new Node();this.err.hidden=true;
- const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','reconcile-preview','change-preview','change-calculate','fee-preview','archive-account','restore-account','delete-account','account-fx'];
+ const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','favourite-entry','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','account-verify','verification-preview','verification-count','verify-submit','save-checks','reconcile-preview','change-preview','change-calculate','fee-preview','payment-add','payment-total','archive-account','restore-account','delete-account','account-fx'];
  for(const name of dnames){if(html.includes('data-'+name))this.buttons['[data-'+name+']']=new Node();}
- for(const m of html.matchAll(/data-(kind|recent|account|tx|calc-key|sub-chip|ledger-group)="([^"]+)"/g)){const n=new Node();n.dataset[m[1].replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=unesc(m[2]);(this.buttons['[data-'+m[1]+']']??=[]).push(n);}
+ for(const m of html.matchAll(/data-(kind|recent|account|tx|calc-key|sub-chip|ledger-group|payment-fill|payment-remove)="([^"]+)"/g)){const n=new Node();n.dataset[m[1].replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=unesc(m[2]);(this.buttons['[data-'+m[1]+']']??=[]).push(n);}
  }
  append(d){this.dialog=d;}
  get innerHTML(){return this.html;}
@@ -371,4 +371,85 @@ test('transfer fee deletion, invalid fee rollback and CSV pairing are atomic',as
  const orphan=structuredClone(s);orphan.transactions.shift();assert.throws(()=>C.validateState(orphan));
  const {previewCSV,exportTransactionsCSV}=await import('./settings.js');let empty=structuredClone(s);empty.transactions=[];const imported=previewCSV(exportTransactionsCSV(s),empty).state;assert.equal(imported.transactions[1].transferFeeOf,t.id);assert.equal(C.validateState(imported),true);
  C.deleteTransaction(s,t.id);assert.equal(s.transactions.length,0);assert.deepEqual(C.accountBalances(s,'2026-12-28').map(a=>a.balance),[1000000,0]);
+});
+
+test('split payment entry and editing from the receiving account preserve one expense',async()=>{
+ const C=await import('./core.js'),s=C.demoState();s.accounts.push({id:'lbp',name:'Cash LBP',currency:'LBP',kind:'cash',opening:5000000});C.setDefaultExchangeRate(s,'89500');
+ const h=harness(s),n=s.transactions.length,before=Object.fromEntries(C.accountBalances(s).map(a=>[a.id,a.balance]));
+ renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries',accountId:'cash'});
+ h.root.set('amount','100');h.root.set('payee','Split shop');h.root.controls.splitPayment.checked=true;h.root.controls.splitPayment.onchange();
+ h.root.set('paymentAccount1','lbp');h.root.controls.paymentAccount1.onchange();
+ h.root.set('paymentAmount0','60');assert.equal(h.root.controls.paymentFx1.value,'89500');h.root.querySelector('[data-payment-fill]').click();assert.equal(h.root.controls.paymentAmount1.value,'3580000');h.root.submit();
+ const t=h.state.transactions.at(-1);assert.equal(t.payments.length,2);assert.equal(h.state.transactions.length,n+1);assert.equal(C.accountBalances(h.state).find(a=>a.id==='lbp').balance,before.lbp-3580000);
+ renderEntry(h.root,h.ctx,{transactionId:t.id});assert.match(h.root.innerHTML,/Split payment across accounts/);assert.equal(h.root.controls.paymentAmount0.value,'60');assert.equal(h.root.controls.paymentAmount1.value,'3580000');h.root.submit();assert.equal(h.state.transactions.length,n+1);
+});
+test('star saved expense, open favourite, change amount and save as a new entry',async()=>{
+ const C=await import('./core.js'),h=harness(demoState()),source=h.state.transactions.find(t=>t.type==='expense'&&!t.occurrenceId),before=structuredClone(source),count=h.state.transactions.length;
+ renderEntry(h.root,h.ctx,{transactionId:source.id});assert.match(h.root.innerHTML,/aria-label="Add to favourites"/);
+ h.root.querySelector('[data-favourite-entry]').click();
+ assert.equal(h.state.transactions.length,count);assert.match(h.root.innerHTML,/aria-label="Remove from favourites"/);
+ const favourite=h.state.favouriteTransactions[0];renderEntry(h.root,h.ctx,{favoriteId:favourite.id});
+ assert.match(h.root.innerHTML,/Favourite · New transaction/);
+ assert.equal(h.root.controls.date.value,h.ctx.date);assert.equal(h.root.controls.payee.value,source.payee);
+ assert.equal(h.root.controls.accountId.value,source.accountId);
+ h.root.set('amount','25.50');h.root.submit();
+ assert.equal(h.state.transactions.length,count+1);assert.deepEqual(h.state.transactions.find(t=>t.id===source.id),before);
+ assert.equal(h.state.transactions.at(-1).amount,2550);assert.notEqual(h.state.transactions.at(-1).id,source.id);
+ assert.equal(h.state.favouriteTransactions[0].template.amount,source.amount);
+});
+test('favourite template observes privacy and requires deliberate reveal',async()=>{
+ const C=await import('./core.js'),h=harness(demoState()),source=h.state.transactions.find(t=>t.type==='expense');
+ const f=C.toggleFavourite(h.state,source.id);h.ctx.privacy=true;
+ renderEntry(h.root,h.ctx,{favoriteId:f.id});
+ assert.match(h.root.innerHTML,/Private mode/);assert.doesNotMatch(h.root.innerHTML,/name="amount"/);
+});
+test('favourite with removed source account asks user to choose another',async()=>{
+ const C=await import('./core.js'),h=harness(demoState()),source=h.state.transactions.find(t=>t.type==='expense'&&!t.occurrenceId);
+ const f=C.toggleFavourite(h.state,source.id);h.state.accounts.find(a=>a.id===source.accountId).archived=true;
+ renderEntry(h.root,h.ctx,{favoriteId:f.id,revealPrivate:true});assert.equal(h.root.controls.accountId.value,'');
+});
+
+test('favourite split payment opens a new expense, never silently charges the full amount to one account',async()=>{
+ const C=await import('./core.js'),s=C.demoState();s.accounts.push({id:'lbp',name:'Cash LBP',currency:'LBP',kind:'cash',opening:5000000});C.setDefaultExchangeRate(s,'89500');
+ const t=C.addTransaction(s,{type:'expense',date:'2026-12-28',amount:10000,currency:'USD',accountId:'cash',categoryId:'groceries',payee:'QA split favourite',payments:[{accountId:'cash',amount:6000},{accountId:'lbp',amount:3580000,fx:'89500'}]});
+ const f=C.toggleFavourite(s,t.id),h=harness(s),n=s.transactions.length;renderEntry(h.root,h.ctx,{favoriteId:f.id,revealPrivate:true});
+ assert.equal(h.root.controls.paymentAmount0.value,'60');assert.equal(h.root.controls.paymentAmount1.value,'3580000');h.root.submit();
+ assert.equal(h.state.transactions.length,n+1);assert.notEqual(h.state.transactions.at(-1).id,t.id);assert.deepEqual(h.state.transactions.at(-1).payments,t.payments);
+});
+test('account verification screen compares statement date and saves independent checks, then confirms exact balance',async()=>{
+ const C=await import('./core.js'),h=harness(demoState()),id='bank',date='2026-12-28',v=C.accountVerificationReview(h.state,id,date);
+ renderAccounts(h.root,h.ctx,id);
+ assert.match(h.root.innerHTML,/Not yet verified/);
+ h.root.querySelector('[data-account-verify]').click();
+ assert.equal(h.root.controls.statementDate.value,date);
+ h.root.set('statementBalance',String(v.balance/100-2));h.root.controls.statementBalance.oninput();
+ assert.match(h.root.querySelector('[data-verification-preview]').textContent,/Discrepancy.*lower/);
+ assert.equal(h.root.querySelector('[data-verify-submit]').disabled,true);
+ h.root.controls.checkedMovement0.checked=true;h.root.controls.checkedMovement0.onchange();
+ assert.match(h.root.querySelector('[data-verification-count]').textContent,/1 of /);
+ h.root.querySelector('[data-save-checks]').click();
+ assert.equal(C.accountVerificationReview(h.state,id,date).rows.filter(x=>x.checked).length,1);
+ assert.equal(C.accountVerificationStatus(h.state,id),null);
+ renderAccounts(h.root,h.ctx,id);h.root.querySelector('[data-account-verify]').click();
+ assert.equal(h.root.controls.checkedMovement0.checked,true);
+ h.root.set('statementBalance',String(v.balance/100));h.root.controls.statementBalance.oninput();
+ assert.equal(h.root.querySelector('[data-verify-submit]').disabled,false);
+ assert.match(h.root.querySelector('[data-verification-preview]').textContent,/Balances match/);
+ const old=JSON.stringify(h.state.transactions);h.root.submit();
+ assert.equal(JSON.stringify(h.state.transactions),old);
+ assert.equal(C.accountVerificationStatus(h.state,id).stale,false);
+ renderAccounts(h.root,h.ctx,id);
+ assert.match(h.root.innerHTML,/Last verified 2026-12-28/);
+ assert.match(h.root.innerHTML,/✓ Checked/);
+ h.ctx.privacy=true;renderAccounts(h.root,h.ctx,id);
+ assert.match(h.root.innerHTML,/Reveal & verify balance/);
+ assert.ok(!h.root.innerHTML.includes(C.formatMoney(v.balance,'USD',{compact:false})));
+});
+test('verification screen accepts an earlier statement date and recalculates its recorded balance',async()=>{
+ const C=await import('./core.js'),h=harness(demoState()),id='bank',past='2026-12-20',v=C.accountVerificationReview(h.state,id,past);
+ renderAccounts(h.root,h.ctx,id);h.root.querySelector('[data-account-verify]').click();
+ h.root.set('statementDate',past);h.root.controls.statementDate.onchange();
+ assert.match(h.root.innerHTML,/Recorded balance on 2026-12-20/);
+ h.root.set('statementBalance',String(v.balance/100));h.root.controls.statementBalance.oninput();
+ h.root.submit();assert.equal(C.accountVerificationStatus(h.state,id).date,past);
 });

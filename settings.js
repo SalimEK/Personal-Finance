@@ -46,7 +46,7 @@ export function createStore({storage=globalThis.localStorage,makeEmpty=Core.crea
   if(state.demo!==(m==='demo'))throw Error('Demo and personal records cannot be mixed.');
   let next=copy(state);check(next);let replacement={schema:REV,revision:record.revision+1,mode:m,updatedAt:now(),state:next};
   // One write per financial operation. Quota/security errors propagate; existing record remains.
-  storage.setItem(modeKey(m),JSON.stringify(replacement));reads[m]=replacement.revision;
+  try{storage.setItem(modeKey(m),JSON.stringify(replacement))}catch(error){if(error?.name==='QuotaExceededError'||error?.code===22)throw Error('Device storage is full. Nothing was saved. Export a backup, remove unneeded receipts or free device storage, then try again.');throw error;}reads[m]=replacement.revision;
   revisions.set(state,{mode:m,revision:replacement.revision});return copy(next);
  };
  const update=mutator=>{let draft=getState(),result=mutator(draft);return save(isObject(result)&&Array.isArray(result.transactions)?result:draft)};
@@ -108,10 +108,10 @@ const ordered=v=>Array.isArray(v)?v.map(ordered):isObject(v)?Object.fromEntries(
 const same=(a,b)=>JSON.stringify(ordered(a))===JSON.stringify(ordered(b));
 /** CSV includes readable columns and exact transaction JSON; JSON backup is still required for all state. */
 export function exportTransactionsCSV(state){
- let rows=[['dataset',...FIELDS,'accountName','categoryName','toAccountName','allocationsJSON','cashChangeJSON','recordJSON']];
+ let rows=[['dataset',...FIELDS,'accountName','categoryName','toAccountName','allocationsJSON','cashChangeJSON','paymentsJSON','recordJSON']];
  for(let t of state.transactions){
   let account=state.accounts.find(a=>a.id===t.accountId)?.name??'',category=state.categories.find(c=>c.id===t.categoryId)?.name??'',dest=state.accounts.find(a=>a.id===t.toAccountId)?.name??'';
-  rows.push([state.demo?'demo':'real',...FIELDS.map(k=>NUMBERS.has(k)||BOOLS.has(k)?String(t[k]??''):excelSafe(t[k])),excelSafe(account),excelSafe(category),excelSafe(dest),t.allocations?.length?JSON.stringify(t.allocations):'',t.cashChange?JSON.stringify(t.cashChange):'',JSON.stringify(t)]);
+  rows.push([state.demo?'demo':'real',...FIELDS.map(k=>NUMBERS.has(k)||BOOLS.has(k)?String(t[k]??''):excelSafe(t[k])),excelSafe(account),excelSafe(category),excelSafe(dest),t.allocations?.length?JSON.stringify(t.allocations):'',t.cashChange?JSON.stringify(t.cashChange):'',t.payments?JSON.stringify(t.payments):'',JSON.stringify(t)]);
  }
  return '\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
 }
@@ -160,6 +160,11 @@ export function previewCSV(text,state,validate=Core.validateState){
    if(record&&!same(t.cashChange??null,value))throw Error('Cash change and record JSON disagree on row '+(i+2)+'.');
    if(!record)t.cashChange=value;
   }
+  if(headers.includes('paymentsJSON')&&at('paymentsJSON')){
+   let value;try{value=JSON.parse(at('paymentsJSON'))}catch{throw Error('Invalid payments JSON on row '+(i+2)+'.')}
+   if(record&&!same(t.payments??null,value))throw Error('Payments and record JSON disagree on row '+(i+2)+'.');
+   if(!record)t.payments=value;
+  }
   if(!t.id)throw Error('Missing transaction ID on CSV row '+(i+2)+'.');
   if(ids.has(t.id)){let old=ids.get(t.id);if(record?same(old,t):FIELDS.every(k=>!headers.includes(k)||String(old[k]??'')===String(t[k]??''))){duplicates++;continue}throw Error('Transaction ID conflict on row '+(i+2)+'. No records were imported.')}
   if(record){
@@ -189,10 +194,10 @@ export function deleteCategory(state,id,presetIds=Core.createState().categories.
  return state;
 }
 export function addSubcategory(state,id,name){name=str(name,'Subcategory');let c=state.categories.find(x=>x.id===id);if(!c)throw Error('Category not found.');if(c.subcategories.some(x=>caseSame(x,name)))throw Error('Subcategory already exists.');c.subcategories.push(name);return state}
-export function renameSubcategory(state,id,old,name){name=str(name,'Subcategory');let c=state.categories.find(x=>x.id===id);if(!c?.subcategories.includes(old))throw Error('Subcategory not found.');if(c.subcategories.some(x=>x!==old&&caseSame(x,name)))throw Error('Subcategory already exists.');c.subcategories=c.subcategories.map(x=>x===old?name:x);for(let r of [...state.transactions,...state.transactions.flatMap(t=>t.allocations||[]),...state.bills,...Object.values(state.occurrenceSnapshots??{}),...state.transactions.map(t=>t.occurrence).filter(Boolean)])if(r.categoryId===id&&r.subcategory===old)r.subcategory=name;return state}
-export function deleteSubcategory(state,id,name){let c=state.categories.find(x=>x.id===id);if(!c?.subcategories.includes(name))throw Error('Subcategory not found.');if(Core.createState().categories.find(x=>x.id===id)?.subcategories?.includes(name))throw Error('Preset subcategories cannot be deleted.');for(let r of [...state.transactions,...state.transactions.flatMap(t=>t.allocations||[]),...state.bills,...Object.values(state.occurrenceSnapshots??{}),...state.transactions.map(t=>t.occurrence).filter(Boolean)])if(r.categoryId===id&&r.subcategory===name)delete r.subcategory;c.subcategories=c.subcategories.filter(x=>x!==name);return state}
+export function renameSubcategory(state,id,old,name){name=str(name,'Subcategory');let c=state.categories.find(x=>x.id===id);if(!c?.subcategories.includes(old))throw Error('Subcategory not found.');if(c.subcategories.some(x=>x!==old&&caseSame(x,name)))throw Error('Subcategory already exists.');c.subcategories=c.subcategories.map(x=>x===old?name:x);for(let r of [...state.transactions,...state.transactions.flatMap(t=>t.allocations||[]),...(state.favouriteTransactions||[]).flatMap(f=>[f.template,...(f.template.allocations||[]),f.template.transferFee].filter(Boolean)),...state.bills,...Object.values(state.occurrenceSnapshots??{}),...state.transactions.map(t=>t.occurrence).filter(Boolean)])if(r.categoryId===id&&r.subcategory===old)r.subcategory=name;return state}
+export function deleteSubcategory(state,id,name){let c=state.categories.find(x=>x.id===id);if(!c?.subcategories.includes(name))throw Error('Subcategory not found.');if(Core.createState().categories.find(x=>x.id===id)?.subcategories?.includes(name))throw Error('Preset subcategories cannot be deleted.');for(let r of [...state.transactions,...state.transactions.flatMap(t=>t.allocations||[]),...(state.favouriteTransactions||[]).flatMap(f=>[f.template,...(f.template.allocations||[]),f.template.transferFee].filter(Boolean)),...state.bills,...Object.values(state.occurrenceSnapshots??{}),...state.transactions.map(t=>t.occurrence).filter(Boolean)])if(r.categoryId===id&&r.subcategory===name)delete r.subcategory;c.subcategories=c.subcategories.filter(x=>x!==name);return state}
 export function addPayee(state,name){name=str(name,'Payee');if(state.payees.some(x=>Core.payeeKey(x)===Core.payeeKey(name)))throw Error('Payee already exists.');state.payees.push(name);return state}
-export function renamePayee(state,old,name){name=str(name,'Payee');const key=Core.payeeKey(old);if(!state.payees.some(x=>Core.payeeKey(x)===key))throw Error('Payee not found.');if(state.payees.some(x=>Core.payeeKey(x)!==key&&Core.payeeKey(x)===Core.payeeKey(name)))throw Error('Payee already exists.');state.payees=Core.uniquePayees(state.payees.map(x=>Core.payeeKey(x)===key?name:x));for(let r of [...state.transactions,...state.bills,...Object.values(state.occurrenceSnapshots??{}),...state.transactions.map(t=>t.occurrence).filter(Boolean)])if(Core.payeeKey(r.payee)===key)r.payee=name;for(let b of state.bills)if(Core.payeeKey(b.payee||b.name)===key)b.payee=name;return state}
+export function renamePayee(state,old,name){name=str(name,'Payee');const key=Core.payeeKey(old);if(!state.payees.some(x=>Core.payeeKey(x)===key))throw Error('Payee not found.');if(state.payees.some(x=>Core.payeeKey(x)!==key&&Core.payeeKey(x)===Core.payeeKey(name)))throw Error('Payee already exists.');state.payees=Core.uniquePayees(state.payees.map(x=>Core.payeeKey(x)===key?name:x));for(let r of [...state.transactions,...(state.favouriteTransactions||[]).flatMap(f=>[f.template,f.template.transferFee].filter(Boolean)),...state.bills,...Object.values(state.occurrenceSnapshots??{}),...state.transactions.map(t=>t.occurrence).filter(Boolean)])if(Core.payeeKey(r.payee)===key)r.payee=name;for(let b of state.bills)if(Core.payeeKey(b.payee||b.name)===key)b.payee=name;return state}
 export function deletePayee(state,name){state.payees=state.payees.filter(x=>Core.payeeKey(x)!==Core.payeeKey(name));return state}
 
 

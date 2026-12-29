@@ -57,3 +57,15 @@
 .pf-view .v-payee-summary .v-number{white-space:normal;overflow-wrap:anywhere}
 .pf-view button.v-payee-transaction{grid-template-columns:minmax(0,1fr) minmax(0,auto) 10px}
 @media(max-width:360px){.pf-view button.v-payee-row{grid-template-columns:28px minmax(0,1fr) minmax(0,auto) 8px;gap:5px}.pf-view .v-payee-icon{width:28px;height:28px}.pf-view .v-payee-amount,.pf-view .v-payee-name strong{font-size:13px}}
+
+.pf-favourite-star{background:transparent;border:0;padding:4px 8px;min-width:40px;min-height:40px;display:inline-grid;place-items:center;color:#7588a1;border-radius:12px;font-size:1.45rem;line-height:1;cursor:pointer;flex-shrink:0}
+.pf-favourite-star.selected{color:#ac791f}.pf-favourite-star:focus-visible{outline:2px solid #6482ad}
+.v-transaction-actions{display:flex;align-items:center;gap:2px;flex-shrink:0}
+.pf-fav-row{padding:3px 0!important}
+.pf-fav-open{display:grid;grid-template-columns:35px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;width:100%;border:0;background:transparent;color:inherit;padding:12px 2px}
+.pf-fav-open strong,.pf-fav-open small{display:block;overflow-wrap:anywhere}
+.pf-fav-open small{font-size:.76rem;color:#60718b;line-height:1.4;margin-top:3px}
+.pf-fav-icon{display:grid;place-items:center;width:34px;height:34px;background:#f6edcf;color:#986a13;border-radius:10px;font-size:1.2rem}
+.pf-fav-actions{display:flex;justify-content:flex-end;gap:8px;padding:0 0 8px}
+.pf-fav-actions button{min-height:36px}
+.pf-favourites-page .v-empty p{margin:8px 0 16px}
