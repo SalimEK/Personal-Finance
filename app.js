@@ -2,7 +2,7 @@ import {createState,demoState,validateState,today,derive,occurrences,formatMoney
 import {createStore,renderSettings} from './settings.js';
 import {renderView} from './views.js';
 import {renderEntry,renderAccounts} from './entry.js';
-const VERSION='1.0.6';
+const VERSION='1.0.7';
 const app=document.querySelector('#app'), nav=document.querySelector('#nav'), toastEl=document.querySelector('#toast');
 let store;
 try{store=createStore({storage:localStorage,makeEmpty:createState,makeDemo:demoState,validate:validateState});}
