@@ -214,3 +214,29 @@ button.summary-pill{text-align:left;width:100%;font:inherit;color:inherit;cursor
 .backup-reminder{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #e5d5a4;border-radius:12px;background:#fff7df;color:#805f27;padding:7px 10px;margin:0 0 8px;font-size:12px;font-weight:600;min-height:34px;text-align:left}.backup-reminder span:last-child{white-space:nowrap;font-weight:700}.backup-reminder:focus-visible{outline:2px solid #805f27;outline-offset:2px}
 
 .more-section{margin-bottom:16px}.more-section h2{font-size:13px;font-weight:750;letter-spacing:.02em;margin:0 4px 7px;color:#345579}.more-section .more-menu{margin:0}
+
+/* Keep native date controls inside their assigned column, including iOS WebKit.
+   Removing the native outer appearance retains the native calendar/picker. */
+input[type="date"],input[type="month"],input[type="datetime-local"],input[type="time"]{
+  -webkit-appearance:none;
+  appearance:none;
+  display:block;
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  inline-size:100%;
+  min-inline-size:0;
+  max-inline-size:100%;
+  margin:0;
+}
+input[type="date"]::-webkit-date-and-time-value,
+input[type="month"]::-webkit-date-and-time-value,
+input[type="datetime-local"]::-webkit-date-and-time-value,
+input[type="time"]::-webkit-date-and-time-value{
+  min-width:0;
+  width:100%;
+  margin:0;
+  text-align:left;
+}
+.form-grid>.field,.form-grid>label,.field{min-width:0}

@@ -47,3 +47,6 @@ More groups financial tools under Where do I stand?, Where is my money going?, a
 
 ### Build 35 — Mobile layout correction
 The optional transaction Tags search field and Add button now fit within their card at all tested phone widths, with no collapsed input or overflowing action. No ledger or data changes.
+
+### Build 36 — Native date controls
+- Constrain native date inputs in all forms; retain native date pickers and align account/date fields.
