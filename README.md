@@ -44,3 +44,6 @@ Settings → Currency Manager lists USD (reporting base), LBP and EUR and lets y
 
 ### Build 34 — Financial insights by need
 More groups financial tools under Where do I stand?, Where is my money going?, and What’s coming?. Financial health covers book-value net worth, native account history and savings performance. Trends ranks spending changes and compares the corresponding prior-year period. Forecast includes recurring commitments across 30 days and 12 months, overdue items and installment balances. Detailed Reports chart the selected filtered breakdown, with signed credit rows handled separately. Budget remains the dedicated place to manage the plan.
+
+### Build 35 — Mobile layout correction
+The optional transaction Tags search field and Add button now fit within their card at all tested phone widths, with no collapsed input or overflowing action. No ledger or data changes.
