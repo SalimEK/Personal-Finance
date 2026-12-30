@@ -1,5 +1,6 @@
 // Read-only cash-flow scenarios. No projected movement is ever posted to the ledger.
 import * as C from './core.js';
+import {commitmentsMarkup} from './health-insights.js';
 const MONTHS=[1,3,6,12];
 const isClosed=a=>!!a&&(a.archived||a.active===false);
 const isSpendable=a=>!isClosed(a)&&a.includeInSpendable!==false&&!['savings','reserve'].includes(a.kind);
@@ -246,7 +247,7 @@ export function renderForecast(root,ctx,params={}){
   '<label>Estimated income receiving account<select data-forecast-income-account '+(!selection.includeIncome?'disabled':'')+'>'+options([['','Unassigned · combined only'],...validAccounts.map(a=>[a.id,a.name+' · '+a.currency])],selection.incomeAccountId||'')+'</select></label><p>Income starts only at the next future payday. Already-recorded income is in your opening balances. Income is estimated from the pay-cycle plan; leave unassigned unless you know where it lands.</p>'+
   '<label class="v-check"><input type="checkbox" data-forecast-flexible '+(selection.includeFlexible?'checked':'')+'> Include estimated flexible budget spending</label><p>Flexible estimates use the remaining current-cycle budget and configured future budgets. Transfers, savings targets and unscheduled purchases are not assumed. No changes are saved.</p>'+
   '<p class="v-error" data-forecast-error hidden role="alert"></p><button type="button" class="v-primary" data-forecast-apply>Recalculate forecast</button>')+
-  summaryMarkup(ctx,r)+monthlyMarkup(ctx,r)+accountMarkup(ctx,r)+scheduleMarkup(ctx,r);
+  summaryMarkup(ctx,r)+commitmentsMarkup(state,date,ctx)+monthlyMarkup(ctx,r)+accountMarkup(ctx,r)+scheduleMarkup(ctx,r);
   const q=selector=>root.querySelector(selector);
   q('[data-forecast-back]')?.addEventListener('click',()=>ctx.navigate('more'));
   q('[data-forecast-bills]')?.addEventListener('click',()=>ctx.navigate('bills'));

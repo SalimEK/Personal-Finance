@@ -86,7 +86,9 @@ export function financialTrendData(state,date,filters={}){
  const f={period:'cycle',count:12,basis:'elapsed',category:'',account:'',payee:'',subcategory:'',...filters};
  const windows=trendReportWindows(date,{...f,payday:state.settings.payday});
  const rows=windows.map(w=>summarize(state,w,f));
- const compare=comparableTrendWindows(windows[0],windows[1]);
+ // The comparison can also target the corresponding period one year ago.
+ const lastYear=f.compare==='year'?(()=>{const t=day(windows[0].start),month=t.getUTCMonth(),dateNum=t.getUTCDate(),year=t.getUTCFullYear()-1;const last=new Date(Date.UTC(year,month+1,0)).getUTCDate();const candidate=iso(new Date(Date.UTC(year,month,Math.min(dateNum,last),12)));const prior=periodFor(candidate,f.period,state.settings.payday);return {...prior,start:prior.start,end:prior.end,fullEnd:prior.end,open:false,days:countDays(prior.start,prior.end),fullDays:countDays(prior.start,prior.end)}})():null;
+ const compare=comparableTrendWindows(windows[0],lastYear||windows[1]);
  const comparison=compare?{...compare,newest:summarize(state,compare.newest,f),prior:summarize(state,compare.prior,f)}:null;
  return {rows,comparison,filters:f};
 }
@@ -101,14 +103,24 @@ function breakdown(r,group,state){
  }
  return map;
 }
-function comparisonHTML(c,ctx,group){
+function comparisonHTML(c,ctx,group,compareMode='previous'){
  if(!c)return '';
  const a=c.newest,b=c.prior;
  const delta=a.net!==null&&b.net!==null?a.net-b.net:null;
  const percent=delta!==null&&b.net!==0?(delta>=0?'+':'')+(100*delta/Math.abs(b.net)).toFixed(1)+'%':null;
  const modeText=c.days!==null?c.basis+' · '+c.days+' days per period':c.basis;
- let html=card('<h2>Previous-period comparison</h2><p>'+e(modeText)+'</p><p>'+e(range(a.start,a.end))+'<br>Prior: '+e(range(b.start,b.end))+'</p><div class="v-row"><strong class="v-value">'+e(money(a.net,ctx))+'</strong><span class="v-badge">'+e(ctx.privacy?'•••':percent??'N/A')+'</span></div><p>'+e(b.hasRecords?'Prior: '+money(b.net,ctx)+' · Change: '+money(delta,ctx):'No matching prior records')+'</p><div class="v-grid2"><div><p>Income received</p><strong>'+e(money(a.income,ctx))+'</strong><p>Prior '+e(money(b.income,ctx))+'</p></div><div><p>Surplus / deficit</p><strong>'+e(money(a.surplus,ctx))+'</strong><p>Prior '+e(money(b.surplus,ctx))+'</p></div></div>','v-glass');
+ let html=card('<h2>'+e(compareMode==='year'?'Year-over-year comparison':'Previous-period comparison')+'</h2><p>'+e(modeText)+'</p><p>'+e(range(a.start,a.end))+'<br>Prior: '+e(range(b.start,b.end))+'</p><div class="v-row"><strong class="v-value">'+e(money(a.net,ctx))+'</strong><span class="v-badge">'+e(ctx.privacy?'•••':percent??'N/A')+'</span></div><p>'+e(b.hasRecords?'Prior: '+money(b.net,ctx)+' · Change: '+money(delta,ctx):'No matching prior records')+'</p><div class="v-grid2"><div><p>Income received</p><strong>'+e(money(a.income,ctx))+'</strong><p>Prior '+e(money(b.income,ctx))+'</p></div><div><p>Surplus / deficit</p><strong>'+e(money(a.surplus,ctx))+'</strong><p>Prior '+e(money(b.surplus,ctx))+'</p></div></div>','v-glass');
  const ga=breakdown(a,group,ctx.state),gb=breakdown(b,group,ctx.state),keys=[...new Set([...ga.keys(),...gb.keys()])];
+ if(a.hasRecords&&b.hasRecords){
+  const drivers=keys.map(k=>({label:ga.get(k)?.label||gb.get(k)?.label,current:ga.get(k)?.amount??0,prior:gb.get(k)?.amount??0})).map(x=>({...x,delta:x.current-x.prior})).filter(x=>x.delta!==0);
+  if(ctx.privacy)html+=card('<h2>What changed?</h2><p>Spending changes hidden in Private mode.</p>');
+  else{
+   const signed=n=>(n>0?'+':'')+money(n,ctx);
+   const render=x=>'<div class="v-list-item"><div class="v-row"><strong>'+e(x.label)+'</strong><strong>'+e(signed(x.delta))+'</strong></div><p>'+e('Prior '+money(x.prior,ctx)+' · Now '+money(x.current,ctx)+(x.prior>0?' · '+(x.delta>0?'+':'')+(x.delta/x.prior*100).toFixed(1)+'%':''))+'</p></div>';
+   const up=drivers.filter(x=>x.delta>0).sort((a,b)=>b.delta-a.delta).slice(0,3),down=drivers.filter(x=>x.delta<0).sort((a,b)=>a.delta-b.delta).slice(0,3);
+   html+=card('<h2>What changed?</h2><p>Largest contributors to the spending change in the selected breakdown and matching periods.</p>'+(up.length?'<h3>Spent more</h3>'+up.map(render).join(''):'')+(down.length?'<h3>Spent less</h3>'+down.map(render).join(''):'')+(!drivers.length?'<p>No change in these spending groups.</p>':''));
+  }
+ }
  // Private mode must not leak monetary ranking.
  keys.sort((x,y)=>ctx.privacy?(ga.get(x)?.label||gb.get(x)?.label).localeCompare(ga.get(y)?.label||gb.get(y)?.label):Math.abs(ga.get(y)?.amount||0)-Math.abs(ga.get(x)?.amount||0));
  html+=card('<h2>Breakdown: '+e({category:'category',subcategory:'subcategory',payee:'payee',account:'account'}[group]||'category')+'</h2><p>Matching dates in the latest two periods. Linked returns reduce original spending.</p><div class="v-list">'+(keys.map(k=>{const x=ga.get(k),y=gb.get(k),av=a.hasRecords?(x?.amount??0):null,bv=b.hasRecords?(y?.amount??0):null;return '<div class="v-list-item"><div class="v-row"><strong>'+e(x?.label||y?.label)+'</strong><strong>'+e(money(av,ctx))+'</strong></div><p>'+e(b.hasRecords?'Prior '+money(bv,ctx)+' · Change '+money(av===null?null:av-bv,ctx):'No matching prior records')+'</p></div>'}).join('')||'<div class="v-empty">No matching expenses.</div>')+'</div>');
@@ -176,13 +188,13 @@ function detailHTML(row,ctx){
 export function renderFinancialTrends(container,ctx,date,f={}){
  // Accept the existing Trends model so category-specific navigation, history,
  // and real/demo resets continue to work. No financial state is modified.
- Object.assign(f,{period:f.period||'cycle',count:validCount(f.count),basis:f.basis||'elapsed',group:f.group||'category',chart:f.chart||'cash'});
+ Object.assign(f,{period:f.period||'cycle',count:validCount(f.count),basis:f.basis||'elapsed',group:f.group||'category',chart:f.chart||'cash',compare:f.compare==='year'?'year':'previous'});
  const state=ctx.state,{rows,comparison}=financialTrendData(state,date,f);
  const selected=rows.find(r=>r.start===f.selected);
  const payees=C.uniquePayees([...state.payees,...state.transactions.map(t=>t.payee)]).sort((a,b)=>a.localeCompare(b));
  const subs=[...new Set(state.categories.filter(c=>!f.category||c.id===f.category).flatMap(c=>c.subcategories))].sort();
- const controls='<h2>Compare periods</h2><div class="v-filter">'+[['cycle','Payday cycles'],['month','Calendar months']].map(([v,l])=>choice(l,'period',v,f.period===v)).join('')+'</div><div class="v-filter">'+[3,6,12].map(n=>choice(n+' periods','count',n,f.count===n)).join('')+'</div><div class="v-filter">'+[['elapsed','Include current'],['closed','Completed only']].map(([v,l])=>choice(l,'basis',v,f.basis===v)).join('')+'</div><div class="v-grid2">'+field('Category',[['','All categories'],...state.categories.map(c=>[c.id,c.name])],f.category||'','category')+field('Account',[['','All accounts'],...state.accounts.map(a=>[a.id,a.name])],f.account||'','account')+field('Payee',[['','All payees'],...payees.map(p=>[C.payeeKey(p),p])],f.payee||'','payee')+field('Subcategory',[['','All subcategories'],...subs.map(s=>[s,s])],f.subcategory||'','subcategory')+field('Breakdown by',[['category','Category'],['subcategory','Subcategory'],['payee','Payee'],['account','Account']],f.group,'group')+'</div>';
- container.innerHTML='<header><h1>Financial trends</h1><p>Track income, gross and net spending, budget limits and surplus using posted transactions in USD equivalent.</p></header>'+card(controls)+chartHTML(rows,ctx,f)+detailHTML(selected,ctx)+comparisonHTML(comparison,ctx,f.group);
+ const controls='<h2>Compare periods</h2><div class="v-filter">'+[['cycle','Payday cycles'],['month','Calendar months']].map(([v,l])=>choice(l,'period',v,f.period===v)).join('')+'</div><div class="v-filter">'+[3,6,12].map(n=>choice(n+' periods','count',n,f.count===n)).join('')+'</div><div class="v-filter">'+[['elapsed','Include current'],['closed','Completed only']].map(([v,l])=>choice(l,'basis',v,f.basis===v)).join('')+'</div><div class="v-grid2">'+field('Category',[['','All categories'],...state.categories.map(c=>[c.id,c.name])],f.category||'','category')+field('Account',[['','All accounts'],...state.accounts.map(a=>[a.id,a.name])],f.account||'','account')+field('Payee',[['','All payees'],...payees.map(p=>[C.payeeKey(p),p])],f.payee||'','payee')+field('Subcategory',[['','All subcategories'],...subs.map(s=>[s,s])],f.subcategory||'','subcategory')+field('Breakdown by',[['category','Category'],['subcategory','Subcategory'],['payee','Payee'],['account','Account']],f.group,'group')+field('Compare against',[['previous','Previous period'],['year','Same period last year']],f.compare,'compare')+'</div>';
+ container.innerHTML='<header><h1>Financial trends</h1><p>Track income, gross and net spending, budget limits and surplus using posted transactions in USD equivalent.</p></header>'+card(controls)+chartHTML(rows,ctx,f)+detailHTML(selected,ctx)+comparisonHTML(comparison,ctx,f.group,f.compare);
  const bind=(selector,event,callback)=>container.querySelectorAll(selector).forEach(el=>el.addEventListener(event,()=>callback(el)));
  const refresh=()=>renderFinancialTrends(container,ctx,date,f);
  for(const key of ['period','count','basis','chart'])bind('[data-trend-'+key+']','click',el=>{const next=el.dataset['trend'+key[0].toUpperCase()+key.slice(1)];f[key]=key==='count'?Number(next):next;if(key!=='chart')delete f.selected;refresh()});

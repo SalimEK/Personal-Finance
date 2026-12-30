@@ -469,13 +469,36 @@ function renderDashboard(container,ctx,date){
  html+=dashboardChart('Income by category','Posted income only; reimbursements are shown separately above.','Total income',breakdown.income,r.income,ctx,'No income in this period.');
  const bars=[['Income',r.income,'#60a681'],['Net expenses',r.expenses,'#c97192'],['Net cash flow',r.net,'#5d8dbd']],max=Math.max(1,...bars.map(x=>Math.abs(x[1])));
  html+=card('<h2>Income and spending</h2>'+bars.map(([name,n,color])=>'<div><div class="v-row"><span>'+e(name)+'</span><strong>'+e(baseAmount(n,ctx))+'</strong></div><div class="v-track"><span style="background:'+color+';width:'+(ctx.privacy?0:Math.abs(n)/max*100)+'%"></span></div></div>').join(''));
- html+=card('<h2>Current payday cycle</h2><div class="v-grid2"><div><p>Available to spend</p><strong>'+e(baseAmount(d.available,ctx))+'</strong></div><div><p>Fixed bills remaining</p><strong>'+e(baseAmount(d.remainingBills,ctx))+'</strong></div></div><p>Flexible budget used</p><div class="v-track"><span style="width:'+(ctx.privacy||!d.flexibleBudget?0:Math.min(100,Math.max(0,d.flexibleSpent/d.flexibleBudget*100)))+'%"></span></div><p>'+e(baseAmount(d.flexibleSpent,ctx))+' / '+e(d.budgetConfigured?baseAmount(d.flexibleBudget,ctx):'Not set')+'</p>');
+ html+=card('<h2>Current payday cycle</h2><div class="v-grid2"><div><p>Available to spend</p><strong>'+e(baseAmount(d.available,ctx))+'</strong></div><div><p>Fixed bills remaining</p><strong>'+e(baseAmount(d.remainingBills,ctx))+'</strong></div></div><p>Flexible budget used</p><div class="v-track"><span style="width:'+(ctx.privacy||!d.flexibleBudget?0:Math.min(100,Math.max(0,d.flexibleSpent/d.flexibleBudget*100)))+'%"></span></div><p>'+e(baseAmount(d.flexibleSpent,ctx))+' / '+e(d.budgetConfigured?baseAmount(d.flexibleBudget,ctx):'Not set')+'</p>'+btn('Open Budget','data-dashboard-budget','v-quiet'));
  if(!d.cashKnown)html+=card('<p class="v-alert">Available spending is unknown: enter valuation rates for nonzero spendable foreign-currency balances in Accounts.</p>');
  html+=card(btn('Detailed reports','data-dashboard-reports','v-primary')+btn('Spending trends','data-dashboard-trends','v-quiet'));
  container.innerHTML=html;
  bind(container,'[data-dashboard-period]','change',(_,el)=>{visualPeriod=el.value;renderDashboard(container,ctx,date)});
  bind(container,'[data-dashboard-reports]','click',()=>ctx.navigate('reports'));
  bind(container,'[data-dashboard-trends]','click',()=>ctx.navigate('trends'));
+ bind(container,'[data-dashboard-budget]','click',()=>ctx.navigate('budget'));
+}
+// A pie cannot represent a negative slice. Keep exact signed report rows,
+// draw the positive net-expense groups, and explain any net credit groups.
+// Both the chart and list come from the same filtered allocation rows.
+function reportBreakdownChart(group,groups,ctx){
+ const title='Breakdown by '+group;
+ const entries=Object.entries(groups).filter(([,n])=>Number.isFinite(n)&&n!==0);
+ const positives=entries.filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+ const total=sum(positives,r=>r[1]);
+ const hasCredits=entries.some(([,n])=>n<0);
+ const rows=ctx.privacy?[...entries].sort((a,b)=>a[0].localeCompare(b[0],undefined,{sensitivity:'base'})):[...positives,...entries.filter(([,n])=>n<0).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))];
+ const colors=new Map(positives.map(([name],i)=>[name,dashboardColor(i)]));
+ let chart='';
+ if(entries.length&&ctx.privacy)chart='<p class="v-dashboard-hidden">Chart hidden in Private mode.</p>';
+ else if(total>0){
+  let running=0;
+  const slices=positives.map(([name,n],i)=>{const from=running/total*100;running+=n;const to=i===positives.length-1?100:running/total*100;return colors.get(name)+' '+from+'% '+to+'%'});
+  chart='<div class="finance-donut" data-report-pie="'+e(group)+'" style="background:conic-gradient('+slices.join(',')+')" role="img" aria-label="'+e(title+' chart; exact values in list below')+'"><div><small>'+e(hasCredits?'Positive net spending':'Net spending')+'</small><strong>'+e(baseAmount(total,ctx))+'</strong></div></div>';
+ }else if(entries.length)chart='<p class="v-empty">No positive net spending to chart for this selection.</p>';
+ const explanation=!ctx.privacy&&hasCredits?'<p class="v-dashboard-hidden">The pie shows positive net spending only. Negative amounts from refunds or reimbursements are listed separately below.</p>':'';
+ const list=rows.map(([name,n])=>'<div class="v-list-item"><div class="v-row v-dashboard-breakdown-row"><span class="report-name">'+(ctx.privacy?'':n>0?'<i style="background:'+colors.get(name)+'"></i>':'<span class="v-badge">Net credit</span>')+e(name)+'</span><strong class="v-number">'+e(baseAmount(n,ctx))+'</strong></div></div>').join('');
+ return card('<h2>'+e(title)+'</h2><p>Net spending in the selected period and filters.</p>'+chart+explanation+(list||'<div class="v-empty">No matching spending.</div>'));
 }
 function renderReports(container,ctx,date){
  if(!reportFilter){const current=dateRange(ctx.state,date,'cycle');reportFilter={mode:'cycle',...current,category:'',account:'',payee:'',subcategory:'',group:'category'}}
@@ -485,7 +508,7 @@ function renderReports(container,ctx,date){
  const r=C.spendingReport(ctx.state,{start:f.start,end:f.end,categoryId:f.category||undefined,accountId:f.account||undefined,payee:f.payee||undefined,subcategory:f.subcategory||undefined});
  const groups=groupValues(r,f.group,ctx,f);
  html+=card('<p>'+e(titleDate(f.start)+' – '+titleDate(f.end))+'</p><strong class="v-value">'+e(baseAmount(r.expenses,ctx))+'</strong><p>Net spending (expenses less refunds and reimbursements)</p><div class="v-grid2"><div><p>Income received</p><strong>'+e(baseAmount(r.income,ctx))+'</strong></div><div><p>Net cash flow</p><strong>'+e(baseAmount(r.net,ctx))+'</strong></div><div><p>Reimbursements received</p><strong>'+e(baseAmount(r.reimbursements,ctx))+'</strong></div></div>','v-glass');
- html+=card('<h2>Breakdown by '+e(f.group)+'</h2>'+spendRows(Object.entries(groups).sort((a,b)=>b[1]-a[1]),ctx));
+ html+=reportBreakdownChart(f.group,groups,ctx);
  html+=card('<h2>Matching transactions</h2>'+(r.transactions.map(t=>'<div class="v-report-transaction"><p>'+e(titleDate(t.date))+'</p>'+displayTransaction(t,{...ctx,reportAllocations:r.allocationRows})+'</div>').join('')||'<div class="v-empty">No matching transactions.</div>'));
  container.innerHTML=html;
  bind(container,'[data-report-period]','change',(_,el)=>{if(ctx.confirmDiscard?.()===false){el.value=f.mode;return}f.mode=el.value;if(f.mode!=='custom')Object.assign(f,dateRange(ctx.state,date,f.mode));reportError='';renderReports(container,ctx,date)});

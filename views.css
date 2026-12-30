@@ -114,3 +114,9 @@
 .pf-view .v-dashboard-breakdown-row>span{flex:1 1 auto;min-width:0}
 .pf-view .v-dashboard-breakdown-row>.v-number{flex:0 1 auto;min-width:0;text-align:right;white-space:normal;overflow-wrap:anywhere}
 .pf-view .v-dashboard-hidden{text-align:center;padding:8px}
+
+/* Financial health: one concise overview with expandable detailed sections. */
+.pf-view .v-health-details{display:block;min-width:0}
+.pf-view .v-health-details>summary{cursor:pointer;color:#365679;font-size:16px;padding:9px 0;min-height:36px}
+.pf-view .v-health-details .v-health-details>summary{font-size:13px}
+.pf-view .v-health-plot{display:block;width:100%;height:auto;margin:9px 0}
