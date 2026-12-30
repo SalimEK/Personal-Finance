@@ -50,3 +50,6 @@ The optional transaction Tags search field and Add button now fit within their c
 
 ### Build 36 — Native date controls
 - Constrain native date inputs in all forms; retain native date pickers and align account/date fields.
+
+### Build 37 — Home label readability
+Approved typography option 6: larger bold navy account names with up to two lines, larger spending-category and bill names, responsive sizing on smaller phones. Existing cards, colours and financial logic unchanged.
