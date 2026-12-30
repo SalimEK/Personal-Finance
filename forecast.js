@@ -15,8 +15,12 @@ function monthFrom(d,n){
  if(!/^\d{4}-\d\d-\d\d$/.test(result))throw Error('Forecast date is outside the supported calendar.');
  return result;
 }
-const fxAmount=(n,from,to,fx)=>from===to||n===0?n:fx?C.convertMoney(n,from,to,fx):null;
-const scenarioRate=input=>{const draft={settings:{}};C.setDefaultExchangeRate(draft,input);return draft.settings.fx||'';};
+const fxAmount=(n,from,to,rates)=>from===to||n===0?n:C.foreignCurrencies(from,to).every(code=>Object.hasOwn(rates,code))?C.convertMoney(n,from,to,rates):null;
+const scenarioRates=(s,options)=>Object.fromEntries(C.availableCurrencies(s).filter(code=>code!=='USD').flatMap(code=>{
+ const input=options.rates&&Object.hasOwn(options.rates,code)?options.rates[code]:code==='LBP'&&options.fx!==undefined?options.fx:C.currencyRate(s,code);
+ const rate=C.normalizeRate(input,code);
+ return rate?[[code,rate]]:[];
+}));
 function eventTotals(events,fx){
  let knownUSD=0,unknownCount=0;
  for(const ev of events){const amount=fxAmount(ev.amount,ev.currency,'USD',fx);if(amount===null)unknownCount++;else knownUSD=safe(knownUSD+amount);}
@@ -82,7 +86,7 @@ function snapshot(accounts,unassignedUSD,unassignedUnknown,fx,date){
 }
 /**
  * Build an immutable hypothetical forecast from today's posted account balances.
- * An optional rate is common to all projected LBP amounts, independent of past
+ * Optional scenario rates apply to projected foreign-currency amounts, independent of past
  * transaction rates. No fallback silently guesses a rate or salary destination.
  */
 export function cashFlowForecast(s,options={}){
@@ -91,7 +95,7 @@ export function cashFlowForecast(s,options={}){
  const months=Number(options.months??3);
  if(!MONTHS.includes(months))throw Error('Choose a 1, 3, 6 or 12 month horizon.');
  const end=monthFrom(date,months);
- const fx=scenarioRate(options.fx??s.settings.fx??'');
+ const rates=scenarioRates(s,options),fx=rates.LBP||'';
  const includeIncome=options.includeIncome!==false,includeFlexible=!!options.includeFlexible;
  let incomeAccountId=options.incomeAccountId||null;
  if(!includeIncome)incomeAccountId=null;
@@ -102,7 +106,7 @@ export function cashFlowForecast(s,options={}){
  const events=[...commitments,...income,...flexible].sort((a,b)=>a.date.localeCompare(b.date)||a.type.localeCompare(b.type)||a.id.localeCompare(b.id));
  const byDate=new Map();
  for(const ev of events){if(!byDate.has(ev.date))byDate.set(ev.date,[]);byDate.get(ev.date).push(ev);}
- const starting=snapshot(accounts,0,false,fx,date);
+ const starting=snapshot(accounts,0,false,rates,date);
  const checkpoints=new Map(Array.from({length:months},(_,i)=>[monthFrom(date,i+1),i+1]));
  const days=[...new Set([date,end,...byDate.keys(),...checkpoints.keys()])].sort();
  const points=[],monthly=[];
@@ -112,10 +116,10 @@ export function cashFlowForecast(s,options={}){
   for(const ev of byDate.get(day)||[]){
    const sign=ev.type==='income'?1:-1;
    const account=ev.accountId&&accounts.get(ev.accountId);
-   const usd=fxAmount(ev.amount,ev.currency,'USD',fx);
+   const usd=fxAmount(ev.amount,ev.currency,'USD',rates);
    ev.usdMinor=usd;
    if(account){
-    const native=fxAmount(ev.amount,ev.currency,account.currency,fx);
+    const native=fxAmount(ev.amount,ev.currency,account.currency,rates);
     ev.nativeAmount=native;ev.nativeCurrency=account.currency;
     if(ev.type==='commitment')account.commitments++;
     if(ev.type==='income')account.estimatedIncome++;
@@ -133,7 +137,7 @@ export function cashFlowForecast(s,options={}){
    a.lowest=Math.min(a.lowest,a.projected);
    if(a.projected<0&&!a.firstNegative)a.firstNegative=day;
   }
-  const point=snapshot(accounts,unassignedUSD,unassignedUnknown,fx,day);points.push(point);
+  const point=snapshot(accounts,unassignedUSD,unassignedUnknown,rates,day);points.push(point);
   const spendable=point.spendable.usd,total=point.total.usd;
   if(spendable!==null){
    lowestSpendable=lowestSpendable===null?spendable:Math.min(lowestSpendable,spendable);
@@ -151,18 +155,18 @@ export function cashFlowForecast(s,options={}){
   const m=monthly[i];
   m.periodStart=i===0?date:C.shiftDate(monthly[i-1].date,1);
   const interval=events.filter(ev=>ev.date>=m.periodStart&&ev.date<=m.date);
-  const commitments=eventTotals(interval.filter(ev=>ev.type==='commitment'),fx);
-  const income=eventTotals(interval.filter(ev=>ev.type==='income'),fx);
-  const flexible=eventTotals(interval.filter(ev=>ev.type==='flexible'),fx);
+  const commitments=eventTotals(interval.filter(ev=>ev.type==='commitment'),rates);
+  const income=eventTotals(interval.filter(ev=>ev.type==='income'),rates);
+  const flexible=eventTotals(interval.filter(ev=>ev.type==='flexible'),rates);
   const expenses=commitments.usd===null||flexible.usd===null?null:safe(commitments.usd+flexible.usd);
   const net=expenses===null||income.usd===null?null:safe(income.usd-expenses);
   m.totals={commitments,income,flexible,expenses,net};
   m.events=interval.filter(ev=>ev.type!=='flexible');
  }
  const ending=points.at(-1);
- return {date,end,months,fx,includeIncome,includeFlexible,incomeAccountId,startCycle,
+ return {date,end,months,fx,rates,includeIncome,includeFlexible,incomeAccountId,startCycle,
   starting,ending,points,monthly,accounts:[...accounts.values()].map(a=>({...a,spendable:isSpendable(a)})),events,commitments,income,flexible,
-  totals:{commitments:eventTotals(commitments,fx),overdue:eventTotals(commitments.filter(ev=>ev.overdue),fx),income:eventTotals(income,fx),flexible:eventTotals(flexible,fx)},
+  totals:{commitments:eventTotals(commitments,rates),overdue:eventTotals(commitments.filter(ev=>ev.overdue),rates),income:eventTotals(income,rates),flexible:eventTotals(flexible,rates)},
   firstSpendableShortfall,lowestSpendable,firstCombinedShortfall,lowestCombined};
 }
 
@@ -184,8 +188,7 @@ function summaryMarkup(ctx,r){
  (r.includeFlexible?row('Estimated flexible spending',number(ctx,t.flexible.usd)):'')+
  row('Unassigned scenario net',number(ctx,b.unassignedUSD))+
  '<p>Spendable excludes savings, reserve, closed and any account excluded from Available to spend. Combined includes all active account balances plus unassigned scenario amounts.</p>'+
- (!r.fx?'<p class="v-alert">No forecast exchange rate is set. Native balances remain visible; USD totals are unknown wherever LBP conversion is needed.</p>':'')+
- ((!r.starting.spendable.complete||!r.ending.spendable.complete)&&r.fx?'<p class="v-alert">Some projected balances cannot be converted. Totals are not shown as if complete.</p>':'')+
+ ((!r.starting.total.complete||!r.ending.total.complete||r.totals.commitments.unknownCount)?'<p class="v-alert">Some foreign-currency amounts need a scenario exchange rate. Native balances remain visible where known; USD totals are not shown as if complete.</p>':'')+
  (!ctx.privacy&&r.firstSpendableShortfall?'<p class="v-alert">Projected spendable shortfall on '+esc(titleDate(r.firstSpendableShortfall))+'. Check assigned accounts and commitments.</p>':'')+
  (!ctx.privacy&&r.lowestSpendable!==null?row('Lowest known daily spendable',number(ctx,r.lowestSpendable)):'')+
  (!ctx.privacy&&r.firstCombinedShortfall?'<p class="v-alert">Combined projected balance first falls below zero on '+esc(titleDate(r.firstCombinedShortfall))+'.</p>':''),'v-glass');
@@ -231,12 +234,14 @@ export function renderForecast(root,ctx,params={}){
  const date=ctx.date||ctx.state.settings.demoDate||C.today(),state=ctx.state;
  let selection={date,months:MONTHS.includes(Number(params.forecastMonths))?Number(params.forecastMonths):6,fx:params.forecastFx??state.settings.fx??'',includeIncome:params.forecastIncome!==false,includeFlexible:!!params.forecastFlexible,incomeAccountId:params.forecastIncomeAccount||null};
  const validAccounts=state.accounts.filter(a=>!isClosed(a));
+ const extraCodes=C.availableCurrencies(state).filter(c=>c!=='USD'&&c!=='LBP');
+ selection.rates=Object.fromEntries(extraCodes.map(c=>[c,params.forecastRates?.[c]??C.currencyRate(state,c)]));
  if(selection.incomeAccountId&&!validAccounts.some(a=>a.id===selection.incomeAccountId))selection.incomeAccountId=null;
  root.classList?.add('pf-view','v-forecast');
  function draw(){
   const r=cashFlowForecast(state,selection);
   root.innerHTML='<header><button type="button" class="v-quiet" data-forecast-back>‹ More</button><h1>Cash-flow forecast</h1><p>See how bills and your expected income might affect balances. This is a scenario, never a posted payment.</p></header>'+
-  card('<h2>Scenario assumptions</h2><div class="v-grid2"><label>Horizon<select data-forecast-months>'+options(MONTHS.map(n=>[n,n+' month'+(n===1?'':'s')]),selection.months)+'</select></label><label>LBP per USD<input data-forecast-fx inputmode="decimal" autocomplete="off" placeholder="Optional rate" value="'+esc(selection.fx)+'"></label></div>'+
+  card('<h2>Scenario assumptions</h2><div class="v-grid2"><label>Horizon<select data-forecast-months>'+options(MONTHS.map(n=>[n,n+' month'+(n===1?'':'s')]),selection.months)+'</select></label><label>LBP per USD<input data-forecast-fx inputmode="decimal" autocomplete="off" placeholder="Optional rate" value="'+esc(selection.fx)+'"></label></div>'+extraCodes.map(c=>'<label>'+esc(c)+' per USD<input data-forecast-rate-'+c+' inputmode="decimal" autocomplete="off" placeholder="Optional rate" value="'+esc(selection.rates[c]||'')+'"></label>').join('')+
   '<label class="v-check"><input type="checkbox" data-forecast-income '+(selection.includeIncome?'checked':'')+'> Include expected income on future paydays</label>'+
   '<label>Estimated income receiving account<select data-forecast-income-account '+(!selection.includeIncome?'disabled':'')+'>'+options([['','Unassigned · combined only'],...validAccounts.map(a=>[a.id,a.name+' · '+a.currency])],selection.incomeAccountId||'')+'</select></label><p>Income starts only at the next future payday. Already-recorded income is in your opening balances. Income is estimated from the pay-cycle plan; leave unassigned unless you know where it lands.</p>'+
   '<label class="v-check"><input type="checkbox" data-forecast-flexible '+(selection.includeFlexible?'checked':'')+'> Include estimated flexible budget spending</label><p>Flexible estimates use the remaining current-cycle budget and configured future budgets. Transfers, savings targets and unscheduled purchases are not assumed. No changes are saved.</p>'+
@@ -247,7 +252,7 @@ export function renderForecast(root,ctx,params={}){
   q('[data-forecast-bills]')?.addEventListener('click',()=>ctx.navigate('bills'));
   q('[data-forecast-income]')?.addEventListener('change',event=>{const account=q('[data-forecast-income-account]');if(account)account.disabled=!event.target.checked;});
   q('[data-forecast-apply]')?.addEventListener('click',()=>{
-   const draft={date,months:Number(q('[data-forecast-months]').value),fx:q('[data-forecast-fx]').value,includeIncome:q('[data-forecast-income]').checked,includeFlexible:q('[data-forecast-flexible]').checked,incomeAccountId:q('[data-forecast-income-account]').value||null};
+   const draft={date,months:Number(q('[data-forecast-months]').value),fx:q('[data-forecast-fx]').value,rates:Object.fromEntries(extraCodes.map(c=>[c,q('[data-forecast-rate-'+c+']')?.value??''])),includeIncome:q('[data-forecast-income]').checked,includeFlexible:q('[data-forecast-flexible]').checked,incomeAccountId:q('[data-forecast-income-account]').value||null};
    try{cashFlowForecast(state,draft);selection=draft;draw();}
    catch(error){const el=q('[data-forecast-error]');if(el){el.hidden=false;el.textContent=error.message;}else ctx.announce?.(error.message);}
   });

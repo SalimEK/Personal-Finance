@@ -1,8 +1,8 @@
 // Shared recurrence editor: independent of transaction entry and route rendering.
-import {parseMoney,formatMoney,shiftDate} from './core.js';
+import {parseMoney,formatMoney,shiftDate,currencyInput} from './core.js';
 const e = value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const opt=(values,selected)=>values.map(([value,label])=>'<option value="'+e(value)+'"'+(value===selected?' selected':'')+'>'+e(label)+'</option>').join('');
-const money=(amount,currency)=>amount===undefined||amount===null?'':currency==='USD'?(amount/100).toFixed(2):String(amount);
+const money=(amount,currency)=>amount===undefined||amount===null?'':currencyInput(amount,currency,{fixed:true});
 const limits={days:366,weeks:52,months:120,years:10};
 const field=(title,html)=>'<label class="pf-field"><span>'+e(title)+'</span>'+html+'</label>';
 export const recurrenceLabel=kind=>({repeat:'Repeat',subscription:'Subscription',installment:'Installments'}[kind||'repeat']||'Repeat');

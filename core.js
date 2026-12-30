@@ -1,9 +1,10 @@
 import {normaliseTags,registerTags,validateTags} from './tags-data.js';
+import {isCurrencyCode,currencyDecimals,currencyScale,rateRatio,fxRate,requireFx,validateFxData,normalizeFx,foreignCurrencies,currencyRate,defaultFxFor,setCurrencyRate,validateCurrencySettings} from './currency-data.js';
+export {isCurrencyCode,currencyDecimals,currencyScale,currencyInput,allCurrencyCodes,currencyName,availableCurrencies,foreignCurrencies,fxRate,isFxMap,normalizeFx,normalizeRate,currencyRate,setCurrencyRate,addCurrency,defaultFxFor} from './currency-data.js';
 // Local financial domain. Dates are civil ISO dates; money is stored in minor units.
-// USD has two decimals, LBP zero. FX means actual LBP per USD recorded at posting.
+// USD reporting base; historical FX stores foreign units per USD, never a guessed rate.
 const VERSION = 1;
 const DAY = 86400000;
-const CURRENCIES = ['USD','LBP'];
 const TYPES = ['expense','income','transfer','refund','adjustment'];
 const PALETTE = [
  ['Groceries','food','#3274b3',['Supermarket','Market']],
@@ -19,7 +20,7 @@ const fail = message => { throw new Error(message); };
 const ensure = (condition,message) => condition || fail(message);
 const int = (n,label='Amount',signed=false) => { ensure(Number.isSafeInteger(n) && (signed || n>=0),label+' must be a whole number of minor units.'); return n; };
 const nonempty = (s,label) => { ensure(typeof s==='string' && s.trim().length>0,label+' is required.');return s.trim();};
-const curr = c => { ensure(CURRENCIES.includes(c),'Unsupported currency.');return c; };
+const curr = c => { ensure(isCurrencyCode(c),'Unsupported currency.');return c; };
 const copy = value => JSON.parse(JSON.stringify(value));
 const sum = array => array.reduce((a,b)=>int(a+b,'Total',true),0);
 const text = (v='') => typeof v==='string' ? v.trim() : '';
@@ -42,42 +43,34 @@ export function parseMoney(value,currency='USD'){
   curr(currency);const raw=String(value).trim();
   ensure(/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(raw),'Enter an amount using a decimal point (e.g. 12.50) and only three-digit comma groups (e.g. 1,250).');
   const v=raw.replace(/,/g,'');
-  const [whole,frac='']=v.split('.'),scale=currency==='USD'?2:0;
+  const [whole,frac='']=v.split('.'),scale=currencyDecimals(currency);
   ensure(frac.length<=scale,'Too many decimal places for '+currency+'.');
   const n=BigInt(whole)*10n**BigInt(scale)+BigInt(frac.padEnd(scale,'0')||'0');
   ensure(n<=BigInt(Number.MAX_SAFE_INTEGER),'Amount is too large.');return Number(n);
 }
 export function formatMoney(minor,currency='USD',options={}){
   curr(currency);int(minor,'Amount',true);
-  const scale=currency==='USD'?100:1;
-  const digits=currency==='USD'?(options.compact===false?2:minor%100?2:0):0;
-  return new Intl.NumberFormat('en-US',{style:'currency',currency,currencyDisplay:currency==='USD'?'narrowSymbol':'code',minimumFractionDigits:digits,maximumFractionDigits:digits}).format(minor/scale);
-}
-function rateRatio(v){
-  const str=String(v??'').trim();
-  ensure(/^\d+(?:\.\d{1,8})?$/.test(str) && Number(str)>0 && Number.isFinite(Number(str)), 'Enter the actual LBP per USD exchange rate (up to 8 decimal places).');
-  const [a,b='']=str.split('.');
-  return [BigInt(a+b),10n**BigInt(b.length)];
+  const scale=currencyScale(currency),precision=currencyDecimals(currency);
+  const digits=options.compact===false||minor%scale?precision:0;
+  const formatter=new Intl.NumberFormat('en-US',{style:'currency',currency,currencyDisplay:currency==='USD'?'narrowSymbol':'code',minimumFractionDigits:digits,maximumFractionDigits:digits});
+  // Format the integer and exact native minor fraction independently. Division
+  // through Number can lose a cent/pound at the safe-integer boundary.
+  const abs=BigInt(Math.abs(minor)),base=BigInt(scale),major=abs/base,fraction=String(abs%base).padStart(precision,'0');
+  const signed=minor<0?(major===0n?-0:-major):major;
+  return formatter.formatToParts(signed).map(part=>part.type==='fraction'?fraction:part.value).join('');
 }
 const roundRatio=(n,d)=>{ensure(d>0n,'Invalid currency rate.');const sign=n<0n?-1n:1n;const value=sign*((2n*(n*sign)+d)/(2n*d));ensure(value<=BigInt(Number.MAX_SAFE_INTEGER)&&value>=BigInt(Number.MIN_SAFE_INTEGER),'Currency conversion is too large.');return Number(value);};
 export function convertMoney(amount,from,to,fx){
   curr(from);curr(to);int(amount,'Amount',true);
   if(from===to)return amount;
-  const [num,den]=rateRatio(fx);
-  return from==='LBP'?roundRatio(BigInt(amount)*100n*den,num):roundRatio(BigInt(amount)*num,100n*den);
+  requireFx(fx,[from,to]);
+  const [fn,fd]=from==='USD'?[1n,1n]:rateRatio(fxRate(fx,from),from);
+  const [tn,td]=to==='USD'?[1n,1n]:rateRatio(fxRate(fx,to),to);
+  return roundRatio(BigInt(amount)*BigInt(currencyScale(to))*tn*fd,BigInt(currencyScale(from))*td*fn);
 }
-// Central current/default rate is never applied to already-posted records.
-export function setDefaultExchangeRate(s,input){
-  const raw=String(input??'').trim();
-  if(!raw){delete s.settings.fx;return s;}
-  ensure(/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,8})?$/.test(raw),'Enter a positive LBP per USD exchange rate (up to eight decimal places).');
-  const normalized=raw.replace(/,/g,'');rateRatio(normalized);s.settings.fx=normalized;return s;
-}
-export function defaultExchangeRate(s,...accountIds){
-  if(s.settings?.fx)return String(s.settings.fx);
-  for(const id of accountIds){const a=s.accounts.find(x=>x.id===id&&x.currency==='LBP');if(a?.fx)return String(a.fx);}
-  return '';
-}
+// Legacy convenience methods retain exact USD/LBP behavior.
+export function setDefaultExchangeRate(s,input){return setCurrencyRate(s,'LBP',input);}
+export function defaultExchangeRate(s,...accountIds){return currencyRate(s,'LBP',...accountIds);}
 export const usdValue = (amount,currency,fx)=>convertMoney(amount,currency,'USD',fx);
 export function cycleFor(date,payday=27){
   dateObj(date);ensure(Number.isInteger(payday)&&payday>=1&&payday<=31,'Payday must be between 1 and 31.');
@@ -120,7 +113,7 @@ function validateFavourites(list){
   const t=f.template;ensure(t&&typeof t==='object'&&!Array.isArray(t)&&canFavourite(t)&&Object.keys(t).every(k=>favouriteFields.includes(k)||k==='transferFee'),'Invalid favourite template.');
   curr(t.currency);positive(t.amount);nonempty(t.accountId,'Favourite account');
   for(const k of ['categoryId','subcategory','incomeCategoryId','incomeSubcategory','payee','note','toAccountId'])if(t[k]!==undefined)string(t[k],k);
-  if(t.fx!==undefined&&t.fx!=='')rateRatio(t.fx);
+  if(t.fx!==undefined&&t.fx!=='')validateFxData(t.fx);
   if(t.accountAmount!==undefined)positive(t.accountAmount);
   if(t.toAmount!==undefined)positive(t.toAmount);
   if(t.tipAmount!==undefined){int(t.tipAmount,'Favourite tip');ensure(t.tipAmount<=t.amount,'Invalid favourite tip.')}
@@ -134,7 +127,7 @@ function validateFavourites(list){
   if(t.payments!==undefined){
     ensure(t.type==='expense'&&!t.cashChange&&Array.isArray(t.payments)&&t.payments.length>=2&&t.payments.length<=100,'Invalid favourite payments.');
     const seen=new Set();
-    for(const row of t.payments){ensure(row&&typeof row==='object','Invalid favourite payment.');nonempty(row.accountId,'Favourite payment account');ensure(!seen.has(row.accountId),'Duplicate favourite payment.');seen.add(row.accountId);positive(row.amount);positive(row.value);rateRatio(row.fx);}
+    for(const row of t.payments){ensure(row&&typeof row==='object','Invalid favourite payment.');nonempty(row.accountId,'Favourite payment account');ensure(!seen.has(row.accountId),'Duplicate favourite payment.');seen.add(row.accountId);positive(row.amount);positive(row.value);validateFxData(row.fx);}
     ensure(t.payments[0].accountId===t.accountId&&t.payments[0].amount===t.accountAmount&&sum(t.payments.map(p=>p.value))===t.amount,'Favourite payments do not match total.');
   }
   if(t.transferFee!==undefined){const fee=t.transferFee;ensure(t.type==='transfer'&&fee&&typeof fee==='object','Invalid favourite transfer fee.');curr(fee.currency);positive(fee.amount);nonempty(fee.categoryId,'Favourite fee category');for(const k of ['subcategory','payee'])if(fee[k]!==undefined)string(fee[k],k);}
@@ -277,7 +270,7 @@ function normalisePayments(s,e,existing){
     ensure(!seen.has(a.id),'Use each payment account only once.');seen.add(a.id);
     ensure((!a.archived&&a.active!==false)||existing.payments?.some(p=>p.accountId===a.id),'Choose an active payment account.');
     const amount=int(row.amount,'Payment amount');ensure(amount>0,'Each payment must be greater than zero.');
-    const fx=a.currency===e.currency?1:String(row.fx??'').trim();
+    const fx=a.currency===e.currency?1:normalizeFx(row.fx,[a.currency,e.currency]);
     const value=paymentValue(s,{accountId:a.id,amount,fx},e.currency);
     ensure(value>0,'Each payment must have a positive expense-currency value.');
     return {accountId:a.id,amount,fx,value};
@@ -352,7 +345,10 @@ function normaliseEntry(s,input,existing={}){
   e.id=e.id||uid();nonempty(e.id,'Transaction ID');
   const account=findAcc(s,e.accountId);e.currency=curr(e.currency??account.currency);
   int(e.amount);ensure(e.amount>0,'Amount must be greater than zero.');
-  if(e.currency==='LBP'||(!e.payments&&account.currency!==e.currency))rateRatio(e.fx);
+  const targetCurrency=e.type==='transfer'?findAcc(s,e.toAccountId).currency:null;
+  const rateCodes=[e.currency,...(!e.payments?[account.currency]:[]),targetCurrency];
+  requireFx(e.fx,rateCodes);
+  if(e.fx!==undefined&&e.fx!=='')validateFxData(e.fx);
   e.usdMinor=usdValue(e.amount,e.currency,e.fx);
   // A reimbursement is a linked credit, not earned income. Keep the existing
   // refund posting primitive so every account and report uses the same ledger.
@@ -582,7 +578,7 @@ export function saveTransferWithFee(s,input,fee=null,existingId=null){
   if(fee){
     const source=findAcc(work,transfer.accountId);
     ensure(fee.amount>0,'Enter a positive transfer fee.');
-    const postedFee=addTransactionInternal(work,{id:oldFee?.id||uid(),createdAt:oldFee?.createdAt,type:'expense',date:transfer.date,accountId:transfer.accountId,currency:source.currency,amount:fee.amount,fx:source.currency==='LBP'?transfer.fx:1,categoryId:fee.categoryId,subcategory:fee.subcategory||'',payee:fee.payee||source.name,note:'Transfer fee',transferFeeOf:transfer.id},false);
+    const postedFee=addTransactionInternal(work,{id:oldFee?.id||uid(),createdAt:oldFee?.createdAt,type:'expense',date:transfer.date,accountId:transfer.accountId,currency:source.currency,amount:fee.amount,fx:source.currency==='USD'?1:fxRate(transfer.fx,source.currency),categoryId:fee.categoryId,subcategory:fee.subcategory||'',payee:fee.payee||source.name,note:'Transfer fee',transferFeeOf:transfer.id},false);
     const index=work.transactions.findIndex(t=>t.id===transfer.id);work.transactions.pop();work.transactions.splice(index+1,0,postedFee);
   }
   validateState(work);assertAccountChangesAllowed(s,work);Object.assign(s,work);return transfer;
@@ -713,7 +709,7 @@ export function accountNetWorth(s,asOf=stateDate(s)){
   let assets=0,liabilities=0;const unvalued=[];
   for(const a of accountBalances(s,asOf)){
     if(!a.balance)continue;
-    let usd;try{usd=usdValue(a.balance,a.currency,a.fx||s.settings.fx);}catch{unvalued.push(a.id);continue;}
+    let usd;try{usd=usdValue(a.balance,a.currency,a.fx||currencyRate(s,a.currency));}catch{unvalued.push(a.id);continue;}
     if(usd>=0)assets=int(assets+usd,'Recorded assets');else liabilities=int(liabilities-usd,'Recorded liabilities');
   }
   return {assets,liabilities,netWorth:int(assets-liabilities,'Recorded net worth',true),unvalued,complete:unvalued.length===0};
@@ -844,7 +840,7 @@ export function derive(s,date=stateDate(s)){
   let spendableCash=0;const unknownFXAccounts=[];
   for(const a of accounts){
     if(a.includeInSpendable===false||a.archived||a.active===false||a.kind==='savings'||a.kind==='reserve'||a.balance===0)continue;
-    let converted;try{converted=usdValue(a.balance,a.currency,a.fx||s.settings.fx);}catch{unknownFXAccounts.push(a.id);continue;}
+    let converted;try{converted=usdValue(a.balance,a.currency,a.fx||currencyRate(s,a.currency));}catch{unknownFXAccounts.push(a.id);continue;}
     spendableCash=int(spendableCash+converted,'Spendable account balance',true);
   }
   const cashKnown=unknownFXAccounts.length===0;
@@ -858,7 +854,7 @@ export function derive(s,date=stateDate(s)){
 function validateBill(s,b){
   nonempty(b.id,'Bill ID');ensure(!b.id.includes('@'),'Bill ID cannot contain @.');
   nonempty(b.name,'Bill name');curr(b.currency);int(b.amount);ensure(b.amount>0,'Bill amount must be greater than zero.');
-  const acc=findAcc(s,b.accountId);if(b.currency==='LBP'||acc.currency!==b.currency)rateRatio(b.fx);
+  const acc=findAcc(s,b.accountId);requireFx(b.fx,[b.currency,acc.currency]);if(b.fx!==undefined&&b.fx!=='')validateFxData(b.fx);
   const cat=findCat(s,b.categoryId);if(b.subcategory)ensure(cat.subcategories.includes(b.subcategory),'Invalid bill subcategory.');
   dateObj(b.start);if(b.end)dateObj(b.end);if(b.effectiveStart)dateObj(b.effectiveStart);
   cadenceOf(b);
@@ -1034,7 +1030,7 @@ export function recordDueBills(s,asOf=stateDate(s)){
       if(a.archived||a.active===false||c.archived||c.active===false||s.transactions.some(t=>eligibleExpense(t,asOf)&&(closeMatch(t,o)||possibleAutoMatch(t,o)))){
         setOccurrenceStatus(s,id,'failed');review++;continue;
       }
-      try{const fx=o.currency==='LBP'||a.currency==='LBP'?(defaultExchangeRate(s,a.id)||o.fx):o.fx;payOccurrence(s,id,{date:d,autoRecorded:true,fx});recorded++;}
+      try{const fx=defaultFxFor(s,[o.currency,a.currency],[a.id],o.fx,[o.currency,a.currency]);payOccurrence(s,id,{date:d,autoRecorded:true,fx});recorded++;}
       catch(error){setOccurrenceStatus(s,id,'failed');review++;}
     }
   }
@@ -1068,7 +1064,7 @@ export function installmentProgress(s,b,asOf=stateDate(s)){
   const schedule=installmentSchedule(b), dates=[...schedule.map(x=>x.date),...Object.values(s.occurrenceSnapshots??{}).filter(o=>o.billId===b.id).map(o=>o.dueDate),...s.transactions.filter(t=>t.occurrence?.billId===b.id).map(t=>t.occurrence.dueDate)].sort();
   const rows=occurrences(s,dates[0],dates.at(-1),asOf).filter(x=>x.billId===b.id);
   const paid=rows.filter(x=>x.status==='paid');
-  const actual=sum(paid.map(x=>{const t=s.transactions.find(t=>t.id===x.transactionId);return t.currency===b.currency?t.amount:convertMoney(t.amount,t.currency,b.currency,t.fx)}));
+  const actual=sum(paid.map(x=>{const t=s.transactions.find(t=>t.id===x.transactionId);if(t.currency===b.currency)return t.amount;if(b.currency==='USD')return postedUSD(t);const codes=foreignCurrencies(t.currency,findAcc(s,t.accountId).currency);const saved=b.currency===t.currency||codes.length===1&&codes[0]===b.currency||t.fx&&typeof t.fx==='object'&&Object.hasOwn(t.fx,b.currency)?fxRate(t.fx,b.currency):fxRate(x.fx,b.currency);return convertMoney(postedUSD(t),'USD',b.currency,saved)}));
   return {paidCount:paid.length,count:b.installmentPlan.remainingCount+1,total:b.installmentPlan.total,paid:actual,outstanding:Math.max(0,b.installmentPlan.total-actual),remainingScheduled:rows.filter(x=>!['paid','skipped'].includes(x.status)).length};
 }
 export const usdMinor = entry=>postedUSD(entry);
@@ -1153,7 +1149,7 @@ export function validateState(s){
   if(s.favouriteTransactions!==undefined)validateFavourites(s.favouriteTransactions);
   ensure(Number.isInteger(settings.payday)&&settings.payday>=1&&settings.payday<=31,'Invalid payday.');
   for(const key of ['expectedIncome','savingsTarget','carryover','buffer'])if(settings[key]!==undefined)int(settings[key],key);
-  if(settings.fx!==undefined&&settings.fx!=='')rateRatio(settings.fx);
+  validateCurrencySettings(s);
   if(settings.privacy!==undefined)ensure(['standard','private'].includes(settings.privacy),'Invalid privacy option.');
   if(settings.defaultAccountId!==undefined)ensure(typeof settings.defaultAccountId==='string','Invalid default account.');
   if(settings.favoriteCategoryIds!==undefined)ensure(Array.isArray(settings.favoriteCategoryIds)&&settings.favoriteCategoryIds.length<=6&&settings.favoriteCategoryIds.every(id=>typeof id==='string'&&id.trim())&&new Set(settings.favoriteCategoryIds).size===settings.favoriteCategoryIds.length,'Invalid favourite categories.');
@@ -1162,7 +1158,7 @@ export function validateState(s){
   const accountIds=ids(s.accounts,'account'),catIds=ids(s.categories,'category'),billIds=ids(s.bills,'bill'),txIds=ids(s.transactions,'transaction');
   for(const a of s.accounts){
     nonempty(a.name,'Account name');curr(a.currency);int(a.opening??0,'Opening balance',true);
-    if(a.fx!==undefined&&a.fx!=='')rateRatio(a.fx);
+    if(a.fx!==undefined&&a.fx!=='')rateRatio(a.fx,a.currency);
     if(a.includeInSpendable!==undefined)ensure(typeof a.includeInSpendable==='boolean','Invalid spendable account flag.');
     if(a.note!==undefined)ensure(typeof a.note==='string'&&a.note.length<=1000,'Invalid account note.');
     validateAccountVerification(a);
@@ -1195,7 +1191,7 @@ export function validateState(s){
   function validateOccurrence(o,id){
     ensure(o&&typeof o==='object'&&o.id===id&&typeof o.billId==='string'&&o.id===occurrenceId(o.billId,o.dueDate),'Invalid occurrence snapshot.');
     dateObj(o.dueDate);nonempty(o.name,'Bill name');curr(o.currency);int(o.amount);ensure(o.amount>0,'Invalid planned amount.');
-    ensure(o.usdMinor===usdValue(o.amount,o.currency,o.fx),'Invalid recorded bill conversion.');
+    requireFx(o.fx,[o.currency,findAcc(s,o.accountId).currency]);ensure(o.usdMinor===usdValue(o.amount,o.currency,o.fx),'Invalid recorded bill conversion.');
     ensure(accountIds.has(o.accountId)&&catIds.has(o.categoryId),'Bill refers to missing account/category.');
     if(o.subcategory)ensure(findCat(s,o.categoryId).subcategories.includes(o.subcategory),'Invalid occurrence subcategory.');
     ensure(['auto','manual'].includes(o.mode),'Invalid planned payment mode.');

@@ -27,7 +27,7 @@ function dateOf(v,fmt){
  a=v.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/);if(!a)err('Expected '+(fmt==='DMY'?'day/month/year':'month/day/year')+' date.');
  return a[3]+'-'+a[fmt==='DMY'?2:1].padStart(2,'0')+'-'+a[fmt==='DMY'?1:2].padStart(2,'0');
 }
-function cur(v){const s=v.trim().toUpperCase();if(['USD','US$','$'].includes(s))return 'USD';if(['LBP','LL','L.L.','LEBANESE POUND'].includes(s))return 'LBP';err('Unsupported currency: '+v)}
+function cur(v){const s=v.trim().toUpperCase();if(['USD','US$','$'].includes(s))return 'USD';if(['LBP','LL','L.L.','LEBANESE POUND'].includes(s))return 'LBP';if(['EUR','EURO','€'].includes(s))return 'EUR';if(Core.isCurrencyCode(s))return s;err('Unsupported currency: '+v)}
 const sourceAccount=(r,c)=>val(r,c.account)||'(account not in file)';
 const categoryKey=(r,c,t)=>key(t==='refund'?'expense':t,val(r,c.category),val(r,c.subcategory));
 export function externalSources(table,c){
@@ -60,7 +60,7 @@ function readAmount(r,c,t,currency){
  }
  return Core.parseMoney(raw.replace(/^[+-]/,''),currency);
 }
-function rate(r,c,settings){const v=val(r,c.rate)||settings.fallbackRate||'';if(v&&!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,8})?$/.test(v))err('Invalid exchange rate format.');return v.replace(/,/g,'')}
+function rate(r,c,settings){const v=val(r,c.rate)||settings.fallbackRate||'';if(v.trim().startsWith('{')){try{return JSON.parse(v)}catch{err('Invalid exchange rate mapping. Use explicit currency-rate pairs.')}}if(v&&!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,8})?$/.test(v))err('Invalid exchange rate format.');return v.replace(/,/g,'')}
 export function previewExternal(table,c,mapping,state,options={}){
  externalSources(table,c);
  const draft=structuredClone(state),counts=new Map(),existing=new Map(state.transactions.map(t=>[t.id,t])),added=[],duplicates=[],possible=[];
@@ -68,7 +68,7 @@ export function previewExternal(table,c,mapping,state,options={}){
  for(const [i,r] of table.rows.entries()){
   try{
    const t=typeOf(r,c),a=lookupAccount(sourceAccount(r,c)),currency=val(r,c.currency)?cur(val(r,c.currency)):a.currency,fx=rate(r,c,options);
-   if(fx&&(!/^\d+(?:\.\d{1,8})?$/.test(fx)||!Number.isFinite(Number(fx))||Number(fx)<=0))err('Invalid exchange rate; use LBP per USD.');
+   if(fx&&!Core.isFxMap(fx)&&(!/^\d+(?:\.\d{1,8})?$/.test(fx)||!Number.isFinite(Number(fx))||Number(fx)<=0))err('Invalid exchange rate; enter foreign units per USD.');
    const date=dateOf(val(r,c.date),options.dateFormat||'YMD'),amount=readAmount(r,c,t,currency);
    const entry={type:t,date,accountId:a.id,amount,currency,payee:val(r,c.payee),note:val(r,c.note)};
    if(fx)entry.fx=fx;
@@ -88,6 +88,8 @@ export function previewExternal(table,c,mapping,state,options={}){
     else if(a.currency!==dest.currency)err('Cross-currency transfer requires an actual received amount.');
     if(a.currency!==dest.currency&&!fx)err('Cross-currency transfer requires the exchange rate actually used.');
    }else if(val(r,c.destination)||val(r,c.received))err('Destination/received amount on a non-transfer row is ambiguous.');
+   const required=Core.foreignCurrencies(currency,a.currency,state.accounts.find(x=>x.id===entry.toAccountId)?.currency);
+   if(required.length){if(!fx)err('Enter the historical exchange rate for '+required.join(' and ')+' per USD.');entry.fx=Core.normalizeFx(fx,required);}
    const signature=key(t,date,...fields.filter(f=>f!=='date'&&f!=='type').map(f=>val(r,c[f])));
    const n=(counts.get(signature)||0)+1;counts.set(signature,n);entry.id='external-'+hash(signature)+'-'+n;
    const old=existing.get(entry.id);
@@ -121,7 +123,7 @@ export function mountExternalImport(host,{store,parse,notify,beforeCommit,onComp
    const labels={date:'Date',type:'Type (optional)',amount:'Signed amount (or unsigned with type)',inflow:'Incoming amount',outflow:'Outgoing amount',account:'Source account',currency:'Currency (otherwise mapped account currency)',category:'Category',subcategory:'Subcategory',payee:'Payee',note:'Note',rate:'Exchange rate (LBP/USD)',destination:'Transfer destination',received:'Transfer received amount'};
    for(const k of fields){selects[k]=labeled(panel,labels[k],selector(options));const match=table.headers.findIndex(h=>h.trim().toLowerCase()===k);if(match>=0)selects[k].value=String(match)}
    const dateFormat=labeled(panel,'Date order',selector([['YMD','YYYY-MM-DD'],['DMY','DD/MM/YYYY'],['MDY','MM/DD/YYYY']]));
-   const fallback=labeled(panel,'Fallback historical LBP per USD (optional; applies only if no row rate)',el('input'));fallback.inputMode='decimal';
+   const fallback=labeled(panel,'Fallback historical foreign units per USD (one non-USD currency only; optional)',el('input'));fallback.inputMode='text';
    const maps=el('div');const control=button('Map accounts and categories',()=>{
     try{
      maps.replaceChildren();const cols=Object.fromEntries(fields.map(k=>[k,selects[k].value])),sources=externalSources(table,cols),state=store.getState(),mapping={accounts:new Map(),categories:new Map()},accountSelects=new Map(),catSelects=new Map();

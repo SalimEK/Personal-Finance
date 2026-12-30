@@ -22,7 +22,7 @@ const statusLabel=(s,mode)=>s==='upcoming'&&mode==='auto'?'Auto scheduled':({pai
 const statusClass=s=>['paid','overdue','failed','scheduled','skipped'].includes(s)?s:'upcoming';
 const badge=(s,mode)=>'<span class="v-badge v-'+statusClass(s)+'">'+e(statusLabel(s,mode))+'</span>';
 const baseAmount=(n,ctx,currency='USD')=>ctx.privacy?'•••':n===null?'—':C.formatMoney(Number(n)||0,currency);
-const fmtInput=(minor,currency='USD')=>String((Number(minor)||0)/(currency==='LBP'?1:100));
+const fmtInput=(minor,currency='USD')=>C.currencyInput(Number(minor)||0,currency);
 const fmtCurrency=(minor,currency,ctx)=>baseAmount(minor,ctx,currency);
 const opts=(rows,value)=>rows.map(([key,label])=>'<option value="'+e(key)+'"'+(String(key)===String(value)?' selected':'')+'>'+e(label)+'</option>').join('');
 const field=(label,html)=>'<label>'+e(label)+html+'</label>';
@@ -98,7 +98,7 @@ const searchTypes=[['all','All types'],['expense','Expenses'],['income','Income'
 function indexedAmounts(s,t){
  const currency=id=>s.accounts.find(a=>a.id===id)?.currency;
  const amounts=[];
- const add=(minor,code)=>{if(Number.isSafeInteger(minor)&&['USD','LBP'].includes(code))amounts.push({minor,code})};
+ const add=(minor,code)=>{if(Number.isSafeInteger(minor)&&C.isCurrencyCode(code))amounts.push({minor,code})};
  add(t.amount,t.currency);add(t.accountAmount,currency(t.accountId));add(t.toAmount,currency(t.toAccountId));
  for(const p of t.payments||[])add(p.amount,currency(p.accountId));
  for(const a of t.allocations||[])add(a.amount,t.currency);
@@ -108,13 +108,13 @@ function indexedAmounts(s,t){
  return amounts;
 }
 function queryWords(query){
- const normalized=searchText(query).replace(/\b(?:usd|lbp)\s+(?=\d)/g,m=>m.trim()+':').replace(/\$\s+(?=\d)/g,'$');
+ const normalized=searchText(query).replace(/\b([a-z]{3})\s+(?=\d)/g,(m,c)=>C.isCurrencyCode(c.toUpperCase())?c+':':m).replace(/\$\s+(?=\d)/g,'$');
  return (normalized.match(/#"[^"]+"|"[^"]+"|\S+/g)||[]).map(word=>word.startsWith('#"')&&word.endsWith('"')?'#'+word.slice(2,-1):word.startsWith('"')&&word.endsWith('"')?word.slice(1,-1):word);
 }
 function currencyAmountMatches(word,amounts){
- const match=word.match(/^(?:(usd|lbp):?|\$)?(-?\d[\d,]*(?:\.\d+)?)$/);
+ const match=word.match(/^(?:([a-z]{3}):?|\$)?(-?\d[\d,]*(?:\.\d+)?)$/);
  if(!match)return false;
- const code=word.startsWith('$')?'USD':match[1]?.toUpperCase();
+ const code=word.startsWith('$')?'USD':match[1]?.toUpperCase();if(code&&!C.isCurrencyCode(code))return false;
  const raw=match[2].replace(/^-/, '');
  return amounts.some(a=>{
   if(code&&a.code!==code)return false;
@@ -222,7 +222,7 @@ function groupValues(report,group,ctx,filters){
 function transactionUSD(t){
  if(typeof C.usdMinor==='function')return C.usdMinor(t);
  if(Number.isInteger(t.usdMinor))return t.usdMinor;
- if(t.currency==='LBP')return Math.round(t.amount/(Number(t.fx)||1)*100);
+ if(t.currency!=='USD')return C.usdValue(t.amount,t.currency,t.fx);
  return t.amount;
 }
 function renderTrends(container,ctx,date){
@@ -256,7 +256,7 @@ function renderBudget(container,ctx,date){
  const scope='<label>Apply changes to<select name="scope"><option value="ongoing">This and future cycles</option><option value="once">This cycle only</option></select></label>';
  html+=card('<div class="v-row"><h2>Monthly plan</h2>'+btn('Manage bills →','data-action="bills"','v-quiet')+'</div><p>Expected income is planning only. Actual available money uses received income, not your forecast. Carryover means money explicitly brought from last cycle.</p><form class="v-form" data-plan-form><div class="v-grid2">'+field('Payday (day of month)','<input name="payday" type="number" min="1" max="31" step="1" required value="'+e(s.payday)+'">')+field('Expected income (USD)','<input name="expectedIncome" inputmode="decimal" required value="'+e(fmtInput(values.expectedIncome))+'">')+field('Savings target (USD)','<input name="savingsTarget" inputmode="decimal" required value="'+e(fmtInput(values.savingsTarget))+'">')+field('Uncommitted carryover (USD)','<input name="carryover" inputmode="decimal" required value="'+e(fmtInput(values.carryover))+'">')+field('Reserved buffer (USD)','<input name="buffer" inputmode="decimal" required value="'+e(fmtInput(values.buffer))+'">')+'</div>'+scope+'<p>Changing payday sets the cycle boundaries for all cycles; shorter months use the last available day. Check your existing cycle dates before saving.</p><button class="v-primary" type="submit">Save monthly plan</button></form>');
  html+=card('<h2>Flexible category limits</h2><p>Set limits for categories you wish to control. Fixed recurring bills are reserved separately. Leave blank to omit a category from the flexible allocation. An explicit zero allocates nothing.</p><form class="v-form" data-limits-form>'+d.categories.filter(x=>(!x.archived&&x.active!==false)||x.limit||x.spent).map(x=>{const percent=x.limit?Math.max(0,Math.min(100,x.spent/x.limit*100)):0;return '<div class="v-list-item"><div class="v-row"><strong>'+e(x.name)+'</strong><span class="v-muted">'+e(baseAmount(x.spent,ctx)+' spent')+'</span></div><div class="v-track '+(x.limitConfigured&&x.spent>x.limit?'v-over':'')+'"><span style="width:'+(ctx.privacy?0:percent)+'%"></span></div><div class="v-grid2"><p>'+e(x.priorKnown?'Prior '+baseAmount(x.prior,ctx)+' · same day':'No prior records')+'</p><label>Limit (USD)<input data-category-limit="'+e(x.id)+'" inputmode="decimal" value="'+e(x.limitConfigured?fmtInput(x.limit):'')+'" aria-label="'+e(x.name+' limit')+'"></label></div></div>'}).join('')+scope+'<button class="v-primary" type="submit">Save category limits</button></form>');
- if(!d.cashKnown)html+='<aside class="v-alert">Available spending is unknown until every nonzero spendable LBP account has a valuation rate. Open All accounts to enter the rate.</aside>';
+ if(!d.cashKnown)html+='<aside class="v-alert">Available spending is unknown until every nonzero spendable foreign-currency account has a valuation rate. Open All accounts to enter the rate.</aside>';
  if(d.available===0)html+= '<aside class="v-alert">No flexible spending is currently available. Record received income or review your obligations and targets.</aside>';
  container.innerHTML=html;
  bind(container,'[data-action="bills"]','click',()=>ctx.navigate('bills'));
@@ -299,6 +299,10 @@ function downloadCalendar(o,ctx){
 }
 let editingBill=null;
 export function resetPrivateReveals(){revealBudget=false;editingBill=null;model.search.query='';model.search.privacy=null;}
+function billRateFields(fx,codes){
+ const required=C.foreignCurrencies(codes);
+ return required.map(code=>field('Exchange rate ('+code+' per USD)','<input name="fx'+(required.length>1?code:'')+'" inputmode="decimal" required value="'+e(C.fxRate(fx,code)??'')+'" placeholder="Actual rate for '+e(code)+'">')).join('');
+}
 function renderBills(container,ctx,date){
  const state=ctx.state,cycle=C.cycleFor(date,state.settings.payday),derived=C.derive(state,date);
  const occurrences=derived.bills.filter(o=>o.dueDate>=cycle.start);const older=derived.bills.filter(o=>o.dueDate<cycle.start);
@@ -322,8 +326,8 @@ function renderBills(container,ctx,date){
  html+=card('<div class="v-row"><h2>Recurring bills</h2>'+btn('＋ New bill','data-new-bill','v-primary')+'</div>'+[['repeat','Repeating bills'],['subscription','Subscriptions'],['installment','Installment plans']].map(([kind,label])=>{const rows=state.bills.filter(x=>(x.kind||'repeat')===kind&&(x.active!==false||x.paused));return '<h3>'+e(label)+'</h3><div class="v-list">'+(rows.map(ruleHtml).join('')||'<div class="v-empty">No '+label.toLowerCase()+'.</div>')+'</div>'}).join(''));
  const ended=state.bills.filter(x=>x.active===false&&!x.paused);if(ended.length)html+=card('<details><summary>Ended schedules · history retained</summary>'+ended.map(ruleHtml).join('')+'</details>');
  if(editingBill!==null){
- const selected=b||{name:'',amount:0,currency:'USD',fx:C.defaultExchangeRate(state,accounts[0]?.id)||1,accountId:accounts[0]?.id||'',categoryId:categories[0]?.id||'',day:parseInt(date.slice(8),10),frequency:'monthly',mode:'manual',start:date};
- html+=card('<h2>'+e(b?'Change future schedule':'New recurring bill')+'</h2><form class="v-form" data-bill-form>'+field('Name / payee','<input name="name" required maxlength="120" value="'+e(selected.name)+'">')+'<div class="v-grid2"><div data-regular-bill-amount>'+field('Expected amount','<input name="amount" inputmode="decimal" required value="'+e(fmtInput(selected.amount,selected.currency))+'">')+'</div>'+field('Currency','<select name="currency">'+opts([['USD','USD'],['LBP','LBP']],selected.currency)+'</select>')+field('Exchange rate (LBP per USD)','<input name="fx" inputmode="decimal" value="'+e(selected.fx&&selected.fx!==1?selected.fx:'')+'" placeholder="Only for LBP">')+field('Pay from account','<select name="accountId" required>'+opts(accounts.map(a=>[a.id,a.name+' ('+a.currency+')']),selected.accountId)+'</select>')+field('Category','<select name="categoryId" required>'+opts(categories.map(c=>[c.id,c.name]),selected.categoryId)+'</select>')+field('Subcategory','<select name="subcategory">'+opts([['','None'],...(categories.find(c=>c.id===selected.categoryId)?.subcategories||[]).map(x=>[x,x])],selected.subcategory||'')+'</select>')+field('First scheduled date','<input name="start" type="date" required value="'+e(selected.start)+'">')+(b?field('Change takes effect','<input name="effectiveDate" type="date" min="'+e(date)+'" required value="'+e(date)+'">'):'')+field('Monthly / yearly due day','<input name="day" type="number" min="1" max="31" step="1" value="'+e(selected.day??Number(selected.start.slice(8)))+'" required>')+'</div>'+recurrenceFields(selected,{currency:selected.currency,amount:selected.amount,legacy:b?.mode==='auto'&&!b?.autoRecordFrom})+'<p>Day/week intervals use the first date. Month/year intervals use its month and the chosen due day (or the last day of shorter months). Edits change future schedules without altering posted payments. Installments use the first scheduled date for the first payment.</p><div class="v-actions"><button type="submit" class="v-primary">Save recurring bill</button>'+btn('Cancel','data-cancel-bill')+'</div></form>');
+ const selected=b||{name:'',amount:0,currency:'USD',fx:C.defaultFxFor(state,['USD',accounts[0]?.currency],[accounts[0]?.id]),accountId:accounts[0]?.id||'',categoryId:categories[0]?.id||'',day:parseInt(date.slice(8),10),frequency:'monthly',mode:'manual',start:date};
+ html+=card('<h2>'+e(b?'Change future schedule':'New recurring bill')+'</h2><form class="v-form" data-bill-form>'+field('Name / payee','<input name="name" required maxlength="120" value="'+e(selected.name)+'">')+'<div class="v-grid2"><div data-regular-bill-amount>'+field('Expected amount','<input name="amount" inputmode="decimal" required value="'+e(fmtInput(selected.amount,selected.currency))+'">')+'</div>'+field('Currency','<select name="currency">'+opts(C.availableCurrencies(state).map(c=>[c,c]),selected.currency)+'</select>')+'<div data-bill-rates>'+billRateFields(selected.fx,[selected.currency,accounts.find(a=>a.id===selected.accountId)?.currency])+'</div>'+field('Pay from account','<select name="accountId" required>'+opts(accounts.map(a=>[a.id,a.name+' ('+a.currency+')']),selected.accountId)+'</select>')+field('Category','<select name="categoryId" required>'+opts(categories.map(c=>[c.id,c.name]),selected.categoryId)+'</select>')+field('Subcategory','<select name="subcategory">'+opts([['','None'],...(categories.find(c=>c.id===selected.categoryId)?.subcategories||[]).map(x=>[x,x])],selected.subcategory||'')+'</select>')+field('First scheduled date','<input name="start" type="date" required value="'+e(selected.start)+'">')+(b?field('Change takes effect','<input name="effectiveDate" type="date" min="'+e(date)+'" required value="'+e(date)+'">'):'')+field('Monthly / yearly due day','<input name="day" type="number" min="1" max="31" step="1" value="'+e(selected.day??Number(selected.start.slice(8)))+'" required>')+'</div>'+recurrenceFields(selected,{currency:selected.currency,amount:selected.amount,legacy:b?.mode==='auto'&&!b?.autoRecordFrom})+'<p>Day/week intervals use the first date. Month/year intervals use its month and the chosen due day (or the last day of shorter months). Edits change future schedules without altering posted payments. Installments use the first scheduled date for the first payment.</p><div class="v-actions"><button type="submit" class="v-primary">Save recurring bill</button>'+btn('Cancel','data-cancel-bill')+'</div></form>');
  }
  html+=card('<h2>Reminders</h2><p>Overdue and upcoming bills appear here and in your Activity calendar while the app is open. Calendar reminder exports can be added to your device calendar; notifications depend on your calendar settings. No live bank connection or background charge detection.</p>');
  container.innerHTML=html;
@@ -338,14 +342,21 @@ function renderBills(container,ctx,date){
  const form=container.querySelector('[data-bill-form]');if(form){
   wireRecurrenceFields(form,()=>form.elements.namedItem('currency').value);
   form.elements.namedItem('start').addEventListener('change',e=>form.elements.namedItem('day').value=Number(e.target.value.slice(8)));
-  for(const fieldName of ['currency','accountId'])form.elements.namedItem(fieldName)?.addEventListener('change',()=>{const fx=form.elements.namedItem('fx');if(fx&&!fx.value.trim())fx.value=C.defaultExchangeRate(state,form.elements.namedItem('accountId').value);});
+  let priorRateCodes=C.foreignCurrencies(form.elements.namedItem('currency').value,accounts.find(a=>a.id===form.elements.namedItem('accountId').value)?.currency);
+  for(const fieldName of ['currency','accountId'])form.elements.namedItem(fieldName)?.addEventListener('change',()=>{
+   const holder=form.querySelector('[data-bill-rates]');if(!holder)return;
+   const previous=Object.fromEntries(priorRateCodes.map(code=>[code,form.elements.namedItem('fx'+(priorRateCodes.length>1?code:''))?.value||'']));
+   const accountId=form.elements.namedItem('accountId').value,codes=C.foreignCurrencies(form.elements.namedItem('currency').value,accounts.find(a=>a.id===accountId)?.currency);
+   const rates=Object.fromEntries(codes.map(code=>[code,previous[code]||C.currencyRate(state,code,accountId)]));
+   holder.innerHTML=billRateFields(rates,codes);priorRateCodes=codes;
+  });
  }
  bind(container,'[data-bill-form]','submit',(ev,form)=>{
   ev.preventDefault();const f=Object.fromEntries(new FormData(form)),name=f.name.trim(),currency=f.currency,
-  recurrence=readRecurrence(form,currency),amount=recurrence.kind==='installment'?recurrence.installmentPlan.regularAmount:nonnegative(f.amount,currency),fx=String(f.fx||'').trim()||'1',day=Number(f.day);
-  if(!name||amount<=0)throw new Error('Enter a name and positive amount.');if(currency==='LBP'&&(!Number(f.fx)||Number(f.fx)<=0))throw new Error('Enter a valid transaction exchange rate.');
+  recurrence=readRecurrence(form,currency),amount=recurrence.kind==='installment'?recurrence.installmentPlan.regularAmount:nonnegative(f.amount,currency),day=Number(f.day);
+  if(!name||amount<=0)throw new Error('Enter a name and positive amount.');
   if(!Number.isInteger(day)||day<1||day>31)throw new Error('Due day must be 1–31.');const a=accounts.find(a=>a.id===f.accountId);if(!a)throw new Error('Choose a valid account.');
-  if(a.currency!==currency&&(!Number(f.fx)||Number(f.fx)<=0))throw new Error('Enter the exchange rate for this cross-currency bill.');
+  const codes=C.foreignCurrencies(currency,a.currency),fx=C.normalizeFx(codes.length>1?Object.fromEntries(codes.map(code=>[code,f['fx'+code]])):f.fx,codes);
   const effectiveDate=b?f.effectiveDate:date;if(b&&effectiveDate<date)throw new Error('Future schedule changes cannot take effect before today.');
   const autoRecordFrom=recurrence.mode==='auto'?(b?.autoRecordFrom??effectiveDate):null;
   const mode=recurrence.mode==='legacy'?'auto':recurrence.mode;
@@ -459,7 +470,7 @@ function renderDashboard(container,ctx,date){
  const bars=[['Income',r.income,'#60a681'],['Net expenses',r.expenses,'#c97192'],['Net cash flow',r.net,'#5d8dbd']],max=Math.max(1,...bars.map(x=>Math.abs(x[1])));
  html+=card('<h2>Income and spending</h2>'+bars.map(([name,n,color])=>'<div><div class="v-row"><span>'+e(name)+'</span><strong>'+e(baseAmount(n,ctx))+'</strong></div><div class="v-track"><span style="background:'+color+';width:'+(ctx.privacy?0:Math.abs(n)/max*100)+'%"></span></div></div>').join(''));
  html+=card('<h2>Current payday cycle</h2><div class="v-grid2"><div><p>Available to spend</p><strong>'+e(baseAmount(d.available,ctx))+'</strong></div><div><p>Fixed bills remaining</p><strong>'+e(baseAmount(d.remainingBills,ctx))+'</strong></div></div><p>Flexible budget used</p><div class="v-track"><span style="width:'+(ctx.privacy||!d.flexibleBudget?0:Math.min(100,Math.max(0,d.flexibleSpent/d.flexibleBudget*100)))+'%"></span></div><p>'+e(baseAmount(d.flexibleSpent,ctx))+' / '+e(d.budgetConfigured?baseAmount(d.flexibleBudget,ctx):'Not set')+'</p>');
- if(!d.cashKnown)html+=card('<p class="v-alert">Available spending is unknown: enter valuation rates for nonzero spendable LBP balances in Accounts.</p>');
+ if(!d.cashKnown)html+=card('<p class="v-alert">Available spending is unknown: enter valuation rates for nonzero spendable foreign-currency balances in Accounts.</p>');
  html+=card(btn('Detailed reports','data-dashboard-reports','v-primary')+btn('Spending trends','data-dashboard-trends','v-quiet'));
  container.innerHTML=html;
  bind(container,'[data-dashboard-period]','change',(_,el)=>{visualPeriod=el.value;renderDashboard(container,ctx,date)});

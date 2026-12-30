@@ -132,12 +132,14 @@ function excelDecode(s){return s.startsWith("'")&&FORMULA.test(s.slice(1))?s.sli
 const csvCell=s=>'"'+String(s).replaceAll('"','""')+'"';
 const ordered=v=>Array.isArray(v)?v.map(ordered):isObject(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,ordered(v[k])])):v;
 const same=(a,b)=>JSON.stringify(ordered(a))===JSON.stringify(ordered(b));
+const scalarField=(t,k)=>k==='fx'&&Core.isFxMap(t[k])?JSON.stringify(ordered(t[k])):String(t[k]??'');
+function readFxField(raw){if(!raw.trim().startsWith('{'))return raw;try{return JSON.parse(raw)}catch{throw Error('Invalid exchange-rate mapping in CSV.')}}
 /** CSV includes readable columns and exact transaction JSON; JSON backup is still required for all state. */
 export function exportTransactionsCSV(state){
  let rows=[['dataset',...FIELDS,'accountName','categoryName','toAccountName','allocationsJSON','cashChangeJSON','paymentsJSON','tagsJSON','recordJSON']];
  for(let t of state.transactions){
   let account=state.accounts.find(a=>a.id===t.accountId)?.name??'',category=t.type==='income'?Core.incomeCategoryName(state,t.incomeCategoryId):state.categories.find(c=>c.id===t.categoryId)?.name??'',dest=state.accounts.find(a=>a.id===t.toAccountId)?.name??'';
-  rows.push([state.demo?'demo':'real',...FIELDS.map(k=>NUMBERS.has(k)||BOOLS.has(k)?String(t[k]??''):excelSafe(t[k])),excelSafe(account),excelSafe(category),excelSafe(dest),t.allocations?.length?JSON.stringify(t.allocations):'',t.cashChange?JSON.stringify(t.cashChange):'',t.payments?JSON.stringify(t.payments):'',t.tags?.length?JSON.stringify(t.tags):'',JSON.stringify(t)]);
+  rows.push([state.demo?'demo':'real',...FIELDS.map(k=>NUMBERS.has(k)||BOOLS.has(k)?scalarField(t,k):excelSafe(scalarField(t,k))),excelSafe(account),excelSafe(category),excelSafe(dest),t.allocations?.length?JSON.stringify(t.allocations):'',t.cashChange?JSON.stringify(t.cashChange):'',t.payments?JSON.stringify(t.payments):'',t.tags?.length?JSON.stringify(t.tags):'',JSON.stringify(t)]);
  }
  return '\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
 }
@@ -172,9 +174,9 @@ export function previewCSV(text,state,validate=Core.validateState){
   if(record){
    try{t=JSON.parse(record)}catch{throw Error('Invalid transaction record JSON on row '+(i+2)+'.')}
    if(!isObject(t))throw Error('Invalid transaction record on row '+(i+2)+'.');
-   for(let k of FIELDS)if(headers.includes(k)&&String(t[k]??'')!==(NUMBERS.has(k)||BOOLS.has(k)?at(k):excelDecode(at(k))))throw Error('Transaction columns and record JSON disagree on row '+(i+2)+'. Remove the recordJSON cell only for a deliberately edited new row.');
+   for(let k of FIELDS)if(headers.includes(k)&&scalarField(t,k)!==(NUMBERS.has(k)||BOOLS.has(k)?at(k):k==='fx'?scalarField({fx:readFxField(excelDecode(at(k)))},k):excelDecode(at(k))))throw Error('Transaction columns and record JSON disagree on row '+(i+2)+'. Remove the recordJSON cell only for a deliberately edited new row.');
   }else{
-   for(let k of FIELDS){let v=at(k);if(v==='')continue;if(NUMBERS.has(k)){if(!/^\d+$/.test(v)||!Number.isSafeInteger(Number(v)))throw Error('Invalid '+k+' on CSV row '+(i+2)+'.');t[k]=Number(v)}else if(BOOLS.has(k)){if(v!=='true'&&v!=='false')throw Error('Invalid '+k+' on CSV row '+(i+2)+'.');t[k]=v==='true'}else t[k]=excelDecode(v)}
+   for(let k of FIELDS){let v=at(k);if(v==='')continue;if(NUMBERS.has(k)){if(!/^\d+$/.test(v)||!Number.isSafeInteger(Number(v)))throw Error('Invalid '+k+' on CSV row '+(i+2)+'.');t[k]=Number(v)}else if(BOOLS.has(k)){if(v!=='true'&&v!=='false')throw Error('Invalid '+k+' on CSV row '+(i+2)+'.');t[k]=v==='true'}else t[k]=k==='fx'?readFxField(excelDecode(v)):excelDecode(v)}
   }
   const jsonFields=[['allocationsJSON','allocations',[]],['cashChangeJSON','cashChange',null],['paymentsJSON','payments',null],['tagsJSON','tags',[]]];
   const canonical=(value,fallback)=>value==null?fallback:value;
@@ -188,7 +190,7 @@ export function previewCSV(text,state,validate=Core.validateState){
   if(!t.id)throw Error('Missing transaction ID on CSV row '+(i+2)+'.');
   if(ids.has(t.id)){
    let old=ids.get(t.id);
-   const sameScalar=FIELDS.every(k=>!headers.includes(k)||String(old[k]??'')===String(t[k]??''));
+   const sameScalar=FIELDS.every(k=>!headers.includes(k)||scalarField(old,k)===scalarField(t,k));
    const sameJSON=jsonFields.every(([column,key,fallback])=>!headers.includes(column)||same(canonical(old[key],fallback),canonical(t[key],fallback)));
    if(record?same(old,t):sameScalar&&sameJSON){duplicates++;continue}
    throw Error('Transaction ID conflict on row '+(i+2)+'. No records were imported.');
@@ -439,12 +441,24 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
   group.addEventListener('submit',e=>{e.preventDefault();edit(s=>{if(select.value&&!s.accounts.some(a=>a.id===select.value&&!a.archived&&a.active!==false))throw Error('Choose an active account.');s.settings.defaultAccountId=select.value;return s},'Default account saved.')});entry.append(group);
  }
  if(state){
-  const rates=card(host,'Exchange rate','Default rate for new USD/LBP transactions and LBP account valuation. Individual transactions can use the actual rate; posted history is never recalculated. Account-specific valuation overrides still take precedence.');
-  const form=el('form','pf-setting-form'),rate=field('LBP per 1 USD','text',state.settings.fx||'');
-  rate.inp.inputMode='decimal';rate.inp.placeholder='e.g. 89500';rate.inp.autocomplete='off';
-  const save=btn('Save exchange rate',()=>{},'primary');save.type='submit';
-  form.append(rate.wrap,para('Leave blank to remove the default. Rates are entered manually; the app does not retrieve live bank rates.'),save);
-  form.addEventListener('submit',e=>{e.preventDefault();edit(s=>Core.setDefaultExchangeRate(s,rate.inp.value),'Default exchange rate saved.');});rates.append(form);
+  const rates=card(host,'Currency Manager','USD is the reporting base. Available currencies can be used in accounts and transactions; you do not have to open an account for each one.');
+  const list=Core.availableCurrencies(state),form=el('form','pf-setting-form');
+  form.append(para('USD · '+Core.currencyName('USD')+' (base currency, fixed at 1 USD)'));
+  const rateFields=[];
+  for(const code of list.filter(c=>c!=='USD')){
+    const name=Core.currencyName(code),rate=field(code+' · '+name+' per 1 USD','text',Core.currencyRate(state,code));
+    rate.inp.inputMode='decimal';rate.inp.placeholder=code==='LBP'?'e.g. 89500':'Not set';rate.inp.autocomplete='off';
+    rateFields.push({code,input:rate.inp});form.append(rate.wrap,para(Core.currencyDecimals(code)+' decimal places · '+(Core.currencyRate(state,code)?'Rate configured':'Rate not set')));
+  }
+  const save=btn('Save exchange rates',()=>{},'primary');save.type='submit';
+  form.append(para('Enter units of each currency per 1 USD. Blank means no default. Rates are manual; transaction-specific rates and posted history never change. Account valuation overrides still take precedence.'),save);
+  form.addEventListener('submit',e=>{e.preventDefault();edit(s=>{for(const {code,input} of rateFields)Core.setCurrencyRate(s,code,input.value);return s},'Exchange rates saved.');});rates.append(form);
+  const addForm=el('form','pf-setting-form'),choose=el('select');choose.setAttribute('aria-label','Add a currency');
+  const placeholder=el('option',null,'Choose another ISO currency…');placeholder.value='';choose.append(placeholder);
+  for(const code of Core.allCurrencyCodes().filter(c=>!list.includes(c))){const o=el('option',null,code+' · '+Core.currencyName(code));o.value=code;choose.append(o)}
+  const add=btn('＋ Add currency',()=>{},'secondary');add.type='submit';addForm.append(choose,add);
+  addForm.addEventListener('submit',e=>{e.preventDefault();edit(s=>Core.addCurrency(s,choose.value),'Currency added. Set its rate when you need it.');});rates.append(addForm);
+
  }
  let privacy=card(host,'Privacy','Choose the launch view. The eye on Home temporarily hides or reveals financial amounts without changing this preference. Private mode is display privacy only; it does not encrypt data or lock the device.');
  let choice=el('div','pf-setting-segments');for(let [value,label] of [['standard','Standard'],['private','Private']]){let b=btn(label,()=>run(()=>{store.setPreferences({privacy:value});onPrivacyChange();refresh('Privacy preference saved.')}),prefs.privacy===value?'primary':'secondary');b.setAttribute('aria-pressed',String(prefs.privacy===value));choice.append(b)}privacy.append(choice);
