@@ -531,6 +531,15 @@ export function renderEntry(root,ctx,opts={}){
     if(occurrenceId)entry.occurrenceId=occurrenceId;
     if(model.recurrence&&!recurrenceEligible())throw Error('Recurring setup is not available for split or linked expenses. Remove the split or recurring setup.');
     if(model.recurrence?.installmentPlan&&amount!==model.recurrence.installmentPlan.firstAmount)throw Error('The amount changed after setting up installments. Open Recurring and review the first payment.');
+    // Advisory only: check the final calculated amount, in the actual selected
+    // transaction currency, before making any changes to the ledger.
+    // Transfers and balance adjustments are intentionally not expense entries.
+    const currencyChanged=!original||original.currency!==entry.currency||original.amount!==entry.amount;
+    if(currencyChanged&&['expense','income','refund'].includes(entry.type)&&core.usdValue(entry.amount,entry.currency,entry.fx)>=1000000){
+      const formatted=core.formatMoney(entry.amount,entry.currency,{compact:false});
+      const otherCurrency=entry.currency==='USD'||entry.currency==='EUR'?' Did you mean LBP?':' Check that the selected currency is correct.';
+      if(!window.confirm('Currency check: '+(entry.currency==='USD'?'USD '+formatted.replace(/^\$/,''):formatted)+' is an unusually large amount.'+otherCurrency+'\n\nOK: Save in '+entry.currency+'. Cancel: Return to edit the currency or amount.'))return;
+    }
     const next=copy(s);let savedMessage='';
     const duplicateApproved=transaction=>{
       const matches=core.possibleDuplicateTransactions(s,transaction);

@@ -531,3 +531,50 @@ test('never offer Delete empty account for a positive or negative opening balanc
  renderAccounts(h.root,h.ctx,'zero');h.root.querySelector('[data-edit-account]').click();assert.ok(h.root.querySelector('[data-delete-account]'));
  C.verifyAccountBalance(h.state,'zero',h.ctx.date,0,[]);renderAccounts(h.root,h.ctx,'zero');h.root.querySelector('[data-edit-account]').click();assert.equal(h.root.querySelector('[data-delete-account]'),null);
 });
+
+test('currency warning prevents a mistaken USD amount from changing any records and allows explicit confirmation',()=>{
+ const h=harness(demoState()),before=structuredClone(h.state),prompts=[];let allow=false;
+ globalThis.window={confirm:message=>{prompts.push(message);return allow}};
+ try{
+  renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries',accountId:'cash'});
+  h.root.set('amount','100000');h.root.set('payee','Currency QA vendor');
+  h.root.submit();
+  assert.deepEqual(h.state,before);
+  assert.equal(h.root.controls.amount.value,'100000');
+  assert.equal(h.root.controls.currency.value,'USD');
+  assert.match(prompts[0],/USD 100,000\.00.*Did you mean LBP\?/);
+  allow=true;h.root.submit();
+  const tx=h.state.transactions.at(-1);
+  assert.equal(tx.amount,10000000);assert.equal(tx.currency,'USD');
+  assert.equal(h.state.transactions.length,before.transactions.length+1);
+  assert.equal(prompts.length,2);
+ }finally{delete globalThis.window}
+});
+test('ordinary USD and actual LBP amounts do not trigger currency confirmation',()=>{
+ const h=harness(demoState());let prompts=0;
+ globalThis.window={confirm:()=>{prompts++;return true}};
+ try{
+  renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries',accountId:'cash'});
+  h.root.set('amount','9999.99');h.root.set('payee','USD QA vendor');h.root.submit();
+  assert.equal(h.state.transactions.at(-1).amount,999999);
+  renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries',accountId:'cash'});
+  h.root.set('currency','LBP');h.root.controls.currency.onchange();
+  h.root.set('amount','100000');h.root.set('accountAmount','1.12');h.root.set('fx','89500');h.root.set('payee','LBP QA vendor');h.root.submit();
+  assert.equal(h.state.transactions.at(-1).currency,'LBP');
+  assert.equal(h.state.transactions.at(-1).amount,100000);assert.equal(prompts,0);
+ }finally{delete globalThis.window}
+});
+test('currency confirmation checks calculator result and edited amount, not unchanged large transactions',()=>{
+ const h=harness(demoState());let prompts=0,allow=false;
+ globalThis.window={confirm:message=>{assert.match(message,/Currency check/);prompts++;return allow}};
+ try{
+  renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries',accountId:'cash'});
+  h.root.set('amount','5000+5000');h.root.set('payee','Calculator QA vendor');h.root.submit();
+  assert.equal(prompts,1);allow=true;h.root.submit();const tx=h.state.transactions.at(-1);
+  assert.equal(tx.amount,1000000);
+  renderEntry(h.root,h.ctx,{transactionId:tx.id});h.root.set('note','Updated note');h.root.submit();
+  assert.equal(prompts,2);
+  renderEntry(h.root,h.ctx,{transactionId:tx.id});h.root.set('amount','20000');allow=false;h.root.submit();
+  assert.equal(prompts,3);assert.equal(h.state.transactions.at(-1).amount,1000000);
+ }finally{delete globalThis.window}
+});
