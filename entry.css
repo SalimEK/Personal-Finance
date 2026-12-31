@@ -723,3 +723,8 @@ button.pf-verification-row:active{background:#eaf2fb}
 .pf-redesigned-entry .pf-account-date>.pf-field>input[type=date],
 .pf-redesigned-entry .pf-inline-amount>input{font-size:16px}
 .pf-redesigned-entry .pf-inline-amount>input::placeholder{font-size:16px}
+
+/* One-tap full reimbursement, amount remains independently editable. */
+.pf-redesigned-entry button.pf-inline-reimb{padding:0;text-align:left;justify-content:flex-start;font-size:13px;font-weight:700;line-height:1.12;color:inherit}
+.pf-redesigned-entry button.pf-inline-reimb small{display:block;font-size:10px;color:#5c6f8b;font-weight:400;margin-top:3px}
+.pf-recurrence-dialog .pf-field :is(input,select){font-size:16px}

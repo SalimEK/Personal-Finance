@@ -29,7 +29,7 @@ class Root {
  this.form=form;
  }
  this.err=new Node();this.err.hidden=true;
- const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','favourite-entry','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','account-verify','verification-preview','verification-count','verify-submit','save-checks','review-add','reconcile-preview','change-preview','change-calculate','fee-preview','income-category-new','income-subcategory-new','payment-add','payment-total','tag-add','archive-account','restore-account','delete-account','account-fx'];
+ const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','favourite-entry','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','account-verify','verification-preview','verification-count','verify-submit','save-checks','review-add','reimburse-full','reconcile-preview','change-preview','change-calculate','fee-preview','income-category-new','income-subcategory-new','payment-add','payment-total','tag-add','archive-account','restore-account','delete-account','account-fx'];
  for(const name of dnames){if(html.includes('data-'+name))this.buttons['[data-'+name+']']=new Node();}
  for(const m of html.matchAll(/data-(kind|recent|account|tx|calc-key|sub-chip|ledger-group|payment-fill|payment-remove|tag-pick|tag-remove)="([^"]+)"/g)){const n=new Node();n.dataset[m[1].replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=unesc(m[2]);(this.buttons['[data-'+m[1]+']']??=[]).push(n);}
  }
@@ -127,9 +127,9 @@ test('private entry hides recorded amounts until explicit reveal, without changi
 test('first expense entry can mark reimbursable and later credit different account once',async()=>{
  const C=await import('./core.js'),h=harness(demoState()),before=Object.fromEntries(accountBalances(h.state).map(a=>[a.id,a.balance]));
  renderEntry(h.root,h.ctx,{type:'expense',categoryId:'health',accountId:'cash'});
- assert.equal(h.root.controls.categoryId.value,'health');assert.ok(h.root.controls.reimbursable);assert.equal(h.root.controls.reimbursementExpected,undefined);
+ assert.equal(h.root.controls.categoryId.value,'health');assert.equal(h.root.controls.reimbursementExpected.value,'');
  h.root.set('amount','100');h.root.set('date','2026-11-28');h.root.set('payee','QA doctor');h.root.set('subcategory','Doctor');
- h.root.controls.reimbursable.checked=true;h.root.controls.reimbursable.onchange();assert.equal(h.root.controls.amount.value,'100');h.root.set('reimbursementExpected','80');
+ h.root.querySelector('[data-reimburse-full]').click();assert.equal(h.root.controls.reimbursementExpected.value,'100');assert.equal(h.root.controls.amount.value,'100');h.root.set('reimbursementExpected','80');
  h.root.submit();const expense=h.state.transactions.at(-1);assert.equal(expense.reimbursementExpectedUSD,8000);assert.equal(C.reimbursementClaim(h.state,expense.id).outstanding,8000);
  renderEntry(h.root,h.ctx,{type:'refund',refundOf:expense.id,reimbursement:true});assert.match(h.root.innerHTML,/Record reimbursement/);assert.equal(h.root.controls.accountId.value,'');assert.equal(h.root.controls.payee.value,'');
  h.root.set('accountId','bank');h.root.controls.accountId.onchange();h.root.set('amount','60');h.root.set('payee','QA insurance');h.root.submit();
@@ -160,7 +160,7 @@ test('continuous entry and use as new transaction never duplicate linked status 
  h.state.settings.defaultAccountId='cash';renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries'});h.root.set('amount','25');h.root.set('payee','QA shop');h.root.submit({dataset:{saveAnother:''}});assert.deepEqual(opened,{type:'expense',categoryId:'groceries'});
  const t=h.state.transactions.at(-1);renderEntry(h.root,h.ctx,{transactionId:t.id});h.root.querySelector('[data-duplicate]').click();assert.equal(opened.duplicateFrom,t.id);
  C.updateTransaction(h.state,t.id,{reimbursementExpectedUSD:1000});renderEntry(h.root,h.ctx,{duplicateFrom:t.id,revealPrivate:true});
- assert.equal(h.root.controls.amount.value,'25');assert.equal(h.root.controls.payee.value,'QA shop');assert.equal(h.root.controls.date.value,'2026-12-28');assert.equal(h.root.controls.reimbursable.checked,false);
+ assert.equal(h.root.controls.amount.value,'25');assert.equal(h.root.controls.payee.value,'QA shop');assert.equal(h.root.controls.date.value,'2026-12-28');assert.equal(h.root.controls.reimbursementExpected.value,'');
  h.root.set('amount','30');h.root.submit();const r=h.state.transactions.at(-1);assert.notEqual(r.id,t.id);assert.equal(r.amount,3000);assert.equal(r.reimbursementExpectedUSD,undefined);assert.equal(r.accountId,'cash');
 });
 test('smart payee prioritizes selected category and does not change default account or chosen subcategory',async()=>{
@@ -709,4 +709,13 @@ test('refund context counts previous linked merchant returns and reimbursements,
  assert.deepEqual(refundEntryContext(s,expense,r.id),{original:10000,prior:1000,remaining:9000});
  const h=harness(s);renderEntry(h.root,h.ctx,{type:'refund',accountId:'bank'});assert.match(h.root.innerHTML,/Link original expense/);
  renderEntry(h.root,h.ctx,{type:'refund',refundOf:expense.id});assert.match(h.root.innerHTML,/Refundable · USD/);assert.match(h.root.innerHTML,/\$70/);
+});
+
+test('reimbursement autofill calculates the complete USD expense and blank cancels reimbursement',async()=>{
+ const C=await import('./core.js'),s=demoState();s.accounts.push({id:'cash-lbp',name:'Cash LBP',currency:'LBP',opening:10000000,kind:'cash',fx:'89500'});
+ const h=harness(s);renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries',accountId:'cash-lbp'});
+ h.root.querySelector('[data-reimburse-full]').click();assert.match(h.root.err.textContent,/Enter transaction amount first/);
+ h.root.set('amount','895000');h.root.set('fx','89500');h.root.set('payee','QA shop');
+ h.root.querySelector('[data-reimburse-full]').click();assert.equal(h.root.controls.reimbursementExpected.value,'10');
+ h.root.set('reimbursementExpected','');h.root.submit();assert.equal(h.state.transactions.at(-1).reimbursementExpectedUSD,undefined);
 });

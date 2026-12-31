@@ -26,6 +26,17 @@ with sync_playwright() as p:
  viewport(932,59,34)
  pg.locator('select[name=categoryId]').select_option('groceries')
  first=report('expense')
+ warnings=[]
+ pg.on('dialog',lambda d:warnings.append(d.message))
+ pg.locator('[data-reimburse-full]').click()
+ assert any('Enter transaction amount first' in msg for msg in warnings)
+ pg.locator('[data-entry-recurrence]').click()
+ pg.get_by_role('button',name='Use recurring setup').click()
+ assert 'filled' in pg.locator('[data-entry-recurrence]').get_attribute('class')
+ pg.locator('[data-entry-recurrence]').click()
+ pg.get_by_role('button',name='Do not repeat').click()
+ assert 'filled' not in pg.locator('[data-entry-recurrence]').get_attribute('class')
+
  split=pg.locator('.pf-highlight-toggle').filter(has=pg.locator('[name=splitPayment]'))
  assert split.locator('input').evaluate('(e)=>getComputedStyle(e).opacity')=='0'
  split.click()
@@ -71,12 +82,13 @@ with sync_playwright() as p:
  pg.locator('[name=tipAmount]').fill('')
  assert 'filled' not in pg.locator('[data-tip-row]').get_attribute('class')
  pg.locator('[name=tipAmount]').fill('2')
- assert pg.locator('[name=reimbursable]').evaluate('(e)=>getComputedStyle(e).opacity')=='0'
- pg.locator('.pf-inline-reimb').click()
+ assert pg.locator('[name=reimbursementExpected]').is_enabled()
+ pg.locator('[data-reimburse-full]').click()
+ assert pg.locator('[name=reimbursementExpected]').input_value()=='20'
  assert 'filled' in pg.locator('[data-reimburse-row]').get_attribute('class')
- pg.locator('.pf-inline-reimb').click()
+ pg.locator('[name=reimbursementExpected]').fill('')
  assert 'filled' not in pg.locator('[data-reimburse-row]').get_attribute('class')
- pg.locator('.pf-inline-reimb').click()
+ pg.locator('[data-reimburse-full]').click()
  pg.locator('[name=reimbursementExpected]').fill('10')
  report('expense-filled')
  pg.locator('[data-entry-recurrence]').click()

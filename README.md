@@ -107,3 +107,6 @@ All yellow action/selection fills share a lighter palette. Split payment, LBP ch
 
 ### Build 54 — restore gold and avoid iPhone input magnification
 Restored Build 52 gold selection colours and buttercream Transfer. Native transaction inputs, including tip, expected reimbursement, date and account/category selections, use at least 16 CSS pixels to avoid Safari focus magnification without disabling user zoom.
+
+### Build 55 — simpler reimbursement and recurring setup
+The optional reimbursement amount can always be entered or cleared directly. Tapping Reimbursable fills the full entered expense in USD using its actual exchange rate; blank or zero means no expected reimbursement. The Recurring picker opens before completing the expense, and Save still validates every required transaction field. An installment first payment can be entered in the picker if no transaction amount is available.
