@@ -10,6 +10,11 @@ with sync_playwright() as p:
  pg.get_by_role('button',name='Settings',exact=True).click()
  pg.get_by_role('button',name='Explore demo',exact=True).click()
  pg.locator('.account-coin[data-account="bank"]').click()
+ transfer_fill=pg.locator('[data-account-transfer]').evaluate('(e)=>getComputedStyle(e).backgroundColor')
+ assert transfer_fill=='rgb(255, 228, 154)'
+ pg.locator('#nav [data-route="entry"]').click()
+ assert pg.locator('.quick-add-transfer').evaluate('(e)=>getComputedStyle(e).backgroundColor')==transfer_fill
+ pg.locator('[data-quick-close]').click()
  pg.locator('[data-account-expense]').click()
  pg.evaluate('document.fonts.ready')
  def viewport(h,t,bot):
@@ -80,6 +85,7 @@ with sync_playwright() as p:
  pg.locator('[name=tipAmount]').blur()
  assert pg.evaluate('visualViewport.scale')==1
  assert 'filled' in pg.locator('[data-tip-row]').get_attribute('class')
+ assert pg.locator('[data-tip-row]').evaluate('(e)=>getComputedStyle(e).backgroundColor')==transfer_fill
  pg.locator('[name=tipAmount]').fill('')
  assert 'filled' not in pg.locator('[data-tip-row]').get_attribute('class')
  pg.locator('[name=tipAmount]').fill('2')

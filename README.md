@@ -113,3 +113,6 @@ The optional reimbursement amount can always be entered or cleared directly. Tap
 
 ### Build 56 — clear Recurring availability
 Recurring is visibly greyed out until a positive valid amount, account, category and payee are present. Keypad changes update its enabled state immediately; selecting a category or payee redraws its state. Once active, the existing recurring setup behaves normally. Reimbursement autofill from Build 55 remains unchanged.
+
+### Build 57 — unified transfer yellow
+Transfer actions and selected yellow controls now share the exact same gold fill and border token.
