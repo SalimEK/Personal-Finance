@@ -114,7 +114,7 @@
 .pf-payee-dialog footer{flex:none}
 
 /* Calculator-first entries retain the full ledger form in the same screen. */
-body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-bottom));}
+body[data-page=entry] #app {padding-bottom:var(--app-form-bottom);}
 .pf-calculator-entry{padding:0 0 10px;position:relative}
 .pf-calculator-entry .pf-entry-form{gap:8px}
 .pf-calculator-entry .pf-form-card{padding:10px 12px}
@@ -176,7 +176,7 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
 .pf-payee-chips{display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px}
 .pf-payee-chips .pf-payee-row{width:auto;gap:5px;margin:0}
 @media(max-width:450px){
- body[data-page=entry] #app{padding-inline:15px;padding-top:calc(max(8px,env(safe-area-inset-top)) + 10px)}
+ body[data-page=entry] #app{padding-inline:15px}
  .pf-compact-entry .pf-entry-form{gap:6px}
  .pf-compact-entry .pf-form-card{padding:7px 9px}
  .pf-compact-entry .pf-reimbursement-card{padding:0 9px}
@@ -355,7 +355,7 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
    calculator digits, consolidate rows rather than scale the entire screen. */
 @media(max-width:600px){
  body:has(.pf-calculator-entry) #app,body:has(.pf-account-editor) #app,body:has(.pf-account-reconcile) #app{
-  padding:calc(max(8px,var(--finance-form-top,env(safe-area-inset-top))) + 7px) 14px calc(max(8px,var(--finance-form-bottom,env(safe-area-inset-bottom))) + 6px)
+  padding:var(--app-page-top) 14px var(--app-form-bottom)
  }
  body:has(.pf-account-editor) #nav,body:has(.pf-account-reconcile) #nav{display:none}
  .pf-account-editor,.pf-account-reconcile,.pf-calculator-entry{padding:0}
@@ -466,16 +466,11 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
    grows with content, so expanded data and long lists never get clipped. */
 @media(max-width:600px){
  body:has(:is(.pf-calculator-entry,.pf-account-editor,.pf-account-reconcile)) #app{
-  --finance-page-top:max(86px,calc(max(8px,var(--finance-form-top,env(safe-area-inset-top))) + 30px));
-  --finance-page-bottom:max(16px,var(--finance-form-bottom,env(safe-area-inset-bottom)));
-  padding:var(--finance-page-top) 14px var(--finance-page-bottom);
- }
- body:has(.pf-account-ledger) #app{
-  padding-top:max(86px,calc(max(8px,var(--finance-form-top,env(safe-area-inset-top))) + 30px));
+  padding:var(--app-page-top) 14px var(--app-form-bottom);
  }
  .pf-calculator-entry,.pf-account-editor,.pf-account-reconcile{
   display:flex;flex-direction:column;
-  min-height:calc(100dvh - var(--finance-page-top) - var(--finance-page-bottom));
+  min-height:calc(100dvh - var(--app-page-top) - var(--app-form-bottom));
  }
  .pf-calculator-entry>.pf-entry-form,.pf-account-editor>.pf-entry-form,.pf-account-reconcile>.pf-entry-form{flex:1 0 auto}
  .pf-calculator-entry>.pf-entry-form{align-content:space-between}
@@ -497,7 +492,7 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
  .pf-account-verification>.pf-entry-form{align-content:space-between;gap:10px}
  .pf-account-verification .pf-form-card:first-child{
   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
-  align-items:start;gap:9px; padding:12px
+  align-items:start;gap:7px; padding:12px
  }
  .pf-account-verification .pf-form-card:first-child>*{grid-column:1/-1;margin:0}
  .pf-account-verification .pf-form-card:first-child>.pf-field:has([name=statementDate]),
@@ -505,7 +500,7 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
  .pf-account-verification .pf-reconcile-current{padding:9px;gap:3px}
  .pf-account-verification .pf-reconcile-current strong{font-size:clamp(18px,5.5vw,28px);overflow-wrap:anywhere}
  .pf-account-verification .pf-reconcile-current span{font-size:12px}
- .pf-account-verification .pf-verification-rows{max-height:clamp(125px,20dvh,215px)}
+
 }
 @media(max-width:600px) and (min-height:876px){
  .pf-calculator-entry .pf-entry-form{gap:8px}
@@ -519,9 +514,6 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
  .pf-account-editor .pf-primary,.pf-account-editor .pf-secondary,.pf-account-editor .pf-danger{min-height:46px}
 }
 @media(max-width:600px) and (max-height:875px){
- body:has(:is(.pf-calculator-entry,.pf-account-editor,.pf-account-reconcile)) #app{
-  --finance-page-top:max(74px,calc(max(8px,var(--finance-form-top,env(safe-area-inset-top))) + 22px));
- }
  .pf-account-editor>.pf-entry-form{align-content:space-between}
  .pf-account-editor .pf-form-card{align-content:space-between;gap:8px 10px}
 }
@@ -539,7 +531,14 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
  .pf-account-reconcile:not(.pf-account-verification) .pf-adjust-reason{flex-grow:2;justify-content:center}
  .pf-account-reconcile:not(.pf-account-verification) .pf-reconcile-preview{border:1px solid #d4e3f4;background:#eef5fc;padding:9px 10px;border-radius:10px}
  .pf-account-reconcile:not(.pf-account-verification) .pf-field textarea{min-height:72px}
- .pf-account-verification .pf-verification-rows{max-height:clamp(118px,16dvh,215px)}
+ /* The list gets the height saved by the shared top inset. Keep a minimum
+    scrollable region, then grow it instead of introducing arbitrary gaps. */
+ .pf-account-verification>.pf-entry-form{display:flex;flex-direction:column;gap:10px;justify-content:flex-start}
+ .pf-account-verification .pf-form-card:has(.pf-verification-rows){display:flex;flex-direction:column;flex:1 0 auto;min-height:0}
+ .pf-account-verification .pf-verification-row{min-height:48px;padding:5px 3px}
+ .pf-account-verification .pf-verification-rows{height:0;min-height:118px;max-height:none;flex:1 0 118px;overflow-y:auto;margin-top:9px}
+ .pf-account-verification>.pf-entry-form>p.pf-entry-note{margin:0}
+ .pf-account-verification>.pf-entry-form>.pf-primary,.pf-account-verification>.pf-entry-form>.pf-secondary{min-height:44px}
 }
 @media(max-width:600px) and (min-height:876px){
  .pf-account-editor>.pf-entry-form:has([data-account-fx]:not([hidden])):has(.pf-entry-actions):not(:has([data-delete-account])){
@@ -562,7 +561,4 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
  .pf-calculator-entry:has(.pf-entry-recurring):has(.pf-reimbursement-card):has(.pf-cash-change:not(.expanded)):not(:has(.pf-entry-note-toggle[open],.pf-entry-more[open],[name=reimbursable]:checked)) .pf-entry-note-toggle summary,
  .pf-calculator-entry:has(.pf-entry-recurring):has(.pf-reimbursement-card):has(.pf-cash-change:not(.expanded)):not(:has(.pf-entry-note-toggle[open],.pf-entry-more[open],[name=reimbursable]:checked)) .pf-entry-more summary,
  .pf-calculator-entry:has(.pf-entry-recurring):has(.pf-reimbursement-card):has(.pf-cash-change:not(.expanded)):not(:has(.pf-entry-note-toggle[open],.pf-entry-more[open],[name=reimbursable]:checked)) .pf-entry-recurring{font-size:13px;padding-inline:8px}
-}
-@media(max-width:600px){
- html:has(.pf-calculator-entry,.pf-account-editor,.pf-account-reconcile,.pf-account-ledger){scroll-padding-top:max(76px,calc(env(safe-area-inset-top) + 18px))}
 }

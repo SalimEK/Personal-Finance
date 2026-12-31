@@ -2,8 +2,12 @@
 @font-face{font-family:DM Sans;src:url("fonts/DMSans_700Bold.ttf") format("truetype");font-weight:700;font-display:swap}
 @font-face{font-family:Playfair Display;src:url("fonts/PlayfairDisplay_700Bold.ttf") format("truetype");font-weight:700;font-display:swap}
 :root{--ink:#1d2d4a;--muted:#5c6f8b;--accent:#426590;--line:#cbdced;--paper:#fcfdff;--danger:#b94e5e;--finance-red-amount:#d12f39;--finance-action-blue:#426590;--finance-action-blue-border:#34577e;--finance-transfer-fill:#fff0b5;--finance-transfer-border:#decb84;--finance-transfer-ink:var(--finance-action-blue);--green:#34784f;--blue:#3274b3;--shadow:0 4px 18px #496a9630;--radius:18px;font-family:"DM Sans",system-ui,sans-serif;color:var(--ink);background:#c7dcf8;color-scheme:light}
-*{box-sizing:border-box}html{min-height:100%;scroll-behavior:auto;scroll-padding-top:12px;background:#c7dcf8}body{margin:0;min-height:100dvh;background:linear-gradient(#c7dcf8 0px,#c7dcf8 145px,#f5f7fc 100%);background-attachment:fixed}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;-webkit-tap-highlight-color:transparent}button:disabled{cursor:not-allowed;opacity:.55}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #4975ae;outline-offset:3px}button{border:0;background:transparent}a{color:var(--accent)}svg{display:block}.icon{width:1.2em;height:1.2em;display:inline-block;vertical-align:middle;flex-shrink:0}.icon svg{width:100%;height:100%}h1,h2,h3,p{margin:0}strong{font-weight:700}.muted{color:var(--muted)}.small{font-size:.8rem}.private-amount{letter-spacing:.08em}
-#app{max-width:600px;margin:0 auto;padding:calc(max(8px,env(safe-area-inset-top)) + 14px) 20px calc(96px + env(safe-area-inset-bottom));min-height:100dvh}
+*{box-sizing:border-box}html{min-height:100%;scroll-behavior:auto;scroll-padding-top:var(--app-page-top);background:#c7dcf8;background-image:linear-gradient(#c7dcf8 0px,#c7dcf8 145px,#f5f7fc 100%);background-attachment:fixed;background-size:100% 100dvh;background-repeat:no-repeat;background-position:top center}body{margin:0;min-height:100dvh;background:transparent}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;-webkit-tap-highlight-color:transparent}button:disabled{cursor:not-allowed;opacity:.55}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #4975ae;outline-offset:3px}button{border:0;background:transparent}a{color:var(--accent)}svg{display:block}.icon{width:1.2em;height:1.2em;display:inline-block;vertical-align:middle;flex-shrink:0}.icon svg{width:100%;height:100%}h1,h2,h3,p{margin:0}strong{font-weight:700}.muted{color:var(--muted)}.small{font-size:.8rem}.private-amount{letter-spacing:.08em}
+/* One viewport contract for all routes. iOS can consume the status safe area
+   outside the web viewport (insets = 0), or expose it inside (insets > 0).
+   Never impose a second fixed notch-height floor or double-count the inset. */
+:root{--app-safe-top:var(--finance-form-top,env(safe-area-inset-top,0px));--app-safe-bottom:var(--finance-form-bottom,env(safe-area-inset-bottom,0px));--app-page-top:calc(max(5px,var(--app-safe-top)) + 26px);--app-form-bottom:max(16px,var(--app-safe-bottom))}
+#app{max-width:600px;margin:0 auto;padding:var(--app-page-top) 20px calc(96px + var(--app-safe-bottom));min-height:100dvh}
 .home-header{display:flex;align-items:center;justify-content:space-between;margin:0 0 13px;gap:8px;min-height:65px}.subtitle{font-size:11px;color:var(--muted);margin-top:3px}.demo-text{font-size:10px;color:#526b89;font-weight:700;line-height:1;margin-bottom:1px}
 .cycle-card{background:var(--paper);border:1px solid #c7d8ed;border-radius:15px;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;box-shadow:1px 2px 0 #d4e2f5;margin-bottom:8px;min-height:42px}.cycle-card strong{font-size:15px;line-height:1.2;display:block}.cycle-card .muted{font-size:10px;display:block}.payday-chip{background:#dce8fa;color:var(--accent);font-size:clamp(10px,3vw,12px);font-weight:700;padding:6px 12px;border-radius:20px;text-align:center;white-space:nowrap}
 .overview{display:grid;grid-template-columns:1.34fr 1fr;gap:12px;align-items:stretch;min-height:165px}.hero{border:1px solid #afc4df;border-radius:22px;background:linear-gradient(140deg,#eef4fc,#f9fbff);box-shadow:inset 0 0 0 1px white,0 5px 12px #496a963d;padding:14px 13px;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:8px}.hero h2{font-size:10px;color:var(--accent);font-weight:700;letter-spacing:.015em}.large-amount{font:700 clamp(30px,9vw,44px)/1.1 "Playfair Display",Georgia,serif;letter-spacing:-1.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:4px 0}.hero-caption{font-size:10px;color:var(--muted)}.hero-bottom{display:flex;justify-content:space-between;align-items:center;gap:6px;color:var(--accent);font-size:11px;font-weight:700}.hero-bottom small{display:block;color:var(--muted);font-size:10px;font-weight:400}.hero-ring{flex-shrink:0;width:42px;height:42px;transform:rotate(-90deg)}.summary{display:grid;grid-template-rows:repeat(3,minmax(50px,1fr));gap:7px;min-width:0}.summary-pill{border-radius:999px;min-width:0;padding:8px 19px;display:flex;flex-direction:column;justify-content:center;gap:1px;align-items:stretch;position:relative}.rim{border:2px solid color-mix(in srgb,var(--pigment) 30%,white);box-shadow:inset 0 0 0 1px white;background:var(--fill)}.summary-pill::after,.account-coin::after{content:"";position:absolute;inset:2px;border:1px solid #fcfdff;border-radius:inherit;pointer-events:none}.summary-pill label{font-size:clamp(9px,2.6vw,11px);color:var(--pigment);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.summary-value{display:flex;align-items:flex-end;justify-content:flex-end;gap:5px;min-width:0}.summary-value strong{font-size:clamp(15px,4.3vw,20px);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.summary-value small{font-size:8px;margin-right:auto;color:var(--muted);white-space:nowrap}
@@ -19,7 +23,7 @@
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 /* Keep the approved homepage proportions while leaving accessible touch regions. */
 body{background-attachment:scroll}
-#app{padding-top:calc(max(8px,env(safe-area-inset-top)) + 11px)}
+
 .home-header{min-height:53px;margin-bottom:9px}
 .cycle-card{min-height:42px;padding:5px 12px}
 .cycle-card .muted{line-height:1.2}
@@ -41,8 +45,8 @@ body{background-attachment:scroll}
    so even enlarged text and short screens can scroll without obstruction. */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 @media(max-width:600px){
- body[data-page="home"]{display:flex;flex-direction:column;min-height:100dvh;--home-top:env(safe-area-inset-top);--home-bottom:env(safe-area-inset-bottom)}
- body[data-page="home"] #app{width:100%;flex:1 0 auto;min-height:0;padding:calc(max(5px,var(--home-top)) + 3px) 14px 0}
+ body[data-page="home"]{display:flex;flex-direction:column;min-height:100dvh;--home-bottom:var(--app-safe-bottom)}
+ body[data-page="home"] #app{width:100%;flex:1 0 auto;min-height:0;padding:var(--app-page-top) 14px 0}
  body[data-page="home"] #nav{position:relative;bottom:auto;left:auto;transform:none;width:calc(100% - 28px);min-height:54px;margin:6px auto calc(max(5px,var(--home-bottom)) + 1px);border-radius:23px;padding:1px 0;flex-shrink:0}
  body[data-page="home"] #nav button{gap:2px;font-size:10px;min-height:49px}
  body[data-page="home"] #nav .icon{width:19px;height:19px}
@@ -101,8 +105,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  body[data-page="home"] .empty-card{padding:9px 12px;border-radius:15px;font-size:12px}
 }
 
-/* Keep all non-home headings below the iOS status-bar fade. */
-body:not([data-page="home"]) #app{padding-top:calc(max(8px,env(safe-area-inset-top)) + 23px)}
+
 .more-menu{padding:6px 14px}
 .more-row{display:grid;grid-template-columns:38px minmax(0,1fr) 16px;gap:11px;align-items:center;margin:0;padding:15px 1px;border-radius:0}
 .more-row:not(:last-child){border-bottom:1px solid #d8e3f1}
@@ -112,8 +115,8 @@ body:not([data-page="home"]) #app{padding-top:calc(max(8px,env(safe-area-inset-t
 .more-icon .icon{width:21px;height:21px}
 .more-chevron{color:#426590;font-size:25px}
 @media(max-width:600px){
- body[data-page="accounts"]:has(.pf-account-list){display:flex;flex-direction:column;min-height:100dvh;--account-top:env(safe-area-inset-top);--account-bottom:env(safe-area-inset-bottom)}
- body[data-page="accounts"]:has(.pf-account-list) #app{width:100%;flex:1 0 auto;min-height:0;padding:calc(max(8px,var(--account-top)) + 18px) 16px 0}
+ body[data-page="accounts"]:has(.pf-account-list){display:flex;flex-direction:column;min-height:100dvh;--account-bottom:var(--app-safe-bottom)}
+ body[data-page="accounts"]:has(.pf-account-list) #app{width:100%;flex:1 0 auto;min-height:0;padding:var(--app-page-top) 16px 0}
  body[data-page="accounts"]:has(.pf-account-list) #nav{position:relative;bottom:auto;left:auto;transform:none;width:calc(100% - 28px);min-height:54px;margin:6px auto calc(max(5px,var(--account-bottom)) + 1px);border-radius:23px;padding:1px 0;flex-shrink:0}
  body[data-page="accounts"]:has(.pf-account-list) #nav button{gap:2px;font-size:10px;min-height:49px}
  body[data-page="accounts"]:has(.pf-account-list) #nav .icon{width:19px;height:19px}
@@ -123,7 +126,6 @@ body:not([data-page="home"]) #app{padding-top:calc(max(8px,env(safe-area-inset-t
 /* Crisp metallic title below the iPhone status-bar blur region. */
 
 @media(max-width:600px){
- body[data-page="home"] #app{padding-top:calc(max(5px,var(--home-top)) + 26px)}
  body[data-page="home"] .home-header{margin-bottom:5px}
  body[data-page="home"] .cycle-card{margin-bottom:5px}
  body[data-page="home"] .home-section{margin-top:5px}

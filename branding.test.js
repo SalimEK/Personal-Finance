@@ -86,9 +86,10 @@ test('solid Pearl silver lettering and continuous safe-area blue protect header 
  assert.match(svg,/#66819D/);assert.match(svg,/#7890A8/);
  assert.match(css,/html\{[^}]*background:#c7dcf8/);
  assert.match(css,/linear-gradient\(#c7dcf8 0px,#c7dcf8 145px,#f5f7fc 100%\)/);
- assert.match(css,/body\[data-page="home"\] #app\{padding-top:calc\(max\(5px,var\(--home-top\)\) \+ 26px\)/);
+ assert.match(css,/--app-page-top:calc\(max\(5px,var\(--app-safe-top\)\) \+ 26px\)/);
  assert.match(html,/viewport-fit=cover/);assert.match(html,/apple-mobile-web-app-status-bar-style" content="black-translucent"/);
- assert.match(css,/--home-top:env\(safe-area-inset-top\)/);
+ assert.match(css,/--app-safe-top:var\(--finance-form-top,env\(safe-area-inset-top,0px\)\)/);
+ assert.match(css,/body\{margin:0;min-height:100dvh;background:transparent\}/);
 });
 
 test('private launch is re-applied on reload; session reveal never changes stored launch settings',async()=>{

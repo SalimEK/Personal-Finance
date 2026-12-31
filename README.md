@@ -83,3 +83,9 @@ The new transaction, account editor and balance adjustment screens consolidate r
 
 ### Build 47 — Balanced account screen spacing
 Account screens reserve clear top status-bar space and distribute controls through the available viewport. Verification keeps transaction checks in a scrollable area; expanded forms remain scrollable.
+
+
+### Build 48 — Shared mobile layout contract
+For Stamilevo apps, design on Salim’s iPhone Pro Max (430 × 932 CSS px) with both iOS standalone viewport models: full-screen with exposed safe-area insets and system-inset content with zero reported insets. Every full-page content root uses the same top anchor, the safe-area inset plus 26px (5px minimum inset). Do not impose an additional notch-height floor or stack top paddings. Keep the same theme background from status region through the bottom safe area, readable controls, and balanced natural spacing; ordinary forms fit on the reference screen, and expanded forms and long lists scroll without clipping. Verify the actual header position, first and last controls, natural bottom fill, and horizontal bounds on both viewport models before publishing; avoid reducing all fonts or scaling the entire page. The verification transaction list uses the available remaining space and scrolls independently.
+
+Optional browser regression: run the local server and `python scripts/mobile-layout-check.py` with Python Playwright and Chromium installed. It checks 24 routes and the verification screen in three safe-area scenarios and uses isolated demo records.
