@@ -298,9 +298,9 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
 .pf-account-ledger .pf-ledger-segment button{padding:5px 10px;min-height:31px}
 .pf-account-ledger .pf-ledger-group{padding:0 11px;border:1px solid #dbe7f4;border-radius:17px;margin-bottom:11px;box-shadow:0 3px 10px #46699812}
 .pf-account-ledger .pf-ledger-group header{padding:10px 0 8px;border-color:#dce7f3;gap:5px;font-size:12px}
-.pf-account-ledger .pf-ledger-totals{font-size:10px;gap:8px;align-items:center}
+.pf-account-ledger .pf-ledger-totals{font-size:10px;font-weight:700;gap:8px;align-items:center}
 .pf-account-ledger .pf-ledger-totals .pf-ledger-in{color:#267650}.pf-account-ledger .pf-ledger-totals .pf-ledger-out{color:#a74659}
-.pf-account-ledger .pf-ledger-totals b{color:#1d2d4a;font-variant-numeric:tabular-nums}
+.pf-account-ledger .pf-ledger-totals b{font-weight:inherit;color:#1d2d4a;font-variant-numeric:tabular-nums}
 .pf-account-ledger .pf-ledger-row{display:grid;grid-template-columns:32px minmax(0,1fr) minmax(70px,clamp(76px,29vw,142px));gap:9px;align-items:center;padding:10px 0;min-height:58px;border-color:#e1eaf4}
 .pf-account-ledger .pf-ledger-row>span{min-width:0}
 .pf-account-ledger .pf-ledger-row .pf-ledger-icon{display:grid;place-items:center;aspect-ratio:1;width:32px;border-radius:50%;background:var(--ledger-bg);color:var(--ledger-ink);box-shadow:inset 0 0 0 1px #ffffffb0}
@@ -347,6 +347,6 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
 .pf-account-ledger .pf-account-detail[data-account-color="#83b4e5"]{border-color:#6a9bcc}
 .pf-account-ledger .pf-account-detail[data-account-color="#83b4e5"] .pf-account-emblem svg{color:#6a9bcc}
 .pf-account-card-name p,.pf-account-ledger .pf-account-detail .pf-account-balance-copy>span,.pf-account-ledger .pf-account-detail .pf-account-balance-copy>small,.pf-account-ledger .pf-account-note,.pf-account-ledger .pf-card-verification>small{color:#233e5b}
-.pf-account-ledger .pf-ledger-action.transfer{background:var(--finance-transfer-fill);border-color:var(--finance-transfer-border);color:var(--finance-transfer-ink);box-shadow:0 2px 5px #b7723b18}
+.pf-account-ledger .pf-ledger-action.transfer{background:var(--finance-transfer-fill);border-color:var(--finance-transfer-border);color:var(--finance-transfer-ink);box-shadow:0 2px 5px #a88b3918}
 
 .pf-kind-tabs [data-kind="transfer"].selected{background:var(--finance-transfer-fill);color:var(--finance-transfer-ink);box-shadow:inset 0 0 0 1px var(--finance-transfer-border)}

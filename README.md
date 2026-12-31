@@ -74,3 +74,6 @@ Azure blue and light Apricot Transfer are the selected design. All account circl
 
 ### Build 44 — Consistent action and amount colours
 Transfer uses the approved Apricot fill, shared icon and border in account detail and Quick Add, with matching selected transaction-type state. Full transaction-adding actions share the navy treatment and plus icon. Classic red is used for expense and negative amounts, separately from error and warning labels.
+
+### Build 45 — Light yellow Transfer and stronger ledger totals
+Buttercream replaces Apricot for all Transfer action controls. IN and OUT labels share the weight of their adjacent amounts while retaining their distinct colours.
