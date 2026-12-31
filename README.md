@@ -131,3 +131,6 @@ Both transaction save actions use the disabled grey state until amount and categ
 
 ### Build 62 — tip input guard and visible validation
 Tip included is greyed out until a positive expense amount exists; the Optional placeholder is removed. Excessive tip input is refused with an immediate message while the last valid tip is retained. If the expense is later reduced, the existing tip remains visible for correction, and Save gives a visible warning. Main transaction validation targets its own alert instead of the hidden Tags dialog.
+
+### Build 63 — matching optional amount availability
+Both Tip included and Reimbursable are greyed out and their inputs unavailable until the expense amount is positive. Reimbursement autofill and manual editing become available together; clearing the expense disables both controls again. Existing draft values are retained for review.

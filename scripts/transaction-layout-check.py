@@ -36,11 +36,13 @@ with sync_playwright() as p:
  assert pg.locator('[data-tip-row]').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(230, 234, 240)'
  warnings=[]
  pg.on('dialog',lambda d:warnings.append(d.message))
- pg.locator('[data-reimburse-full]').click()
- assert any('Enter transaction amount first' in msg for msg in warnings)
+ assert pg.locator('[data-reimburse-full]').is_disabled()
+ assert pg.locator('[name=reimbursementExpected]').is_disabled()
+ assert pg.locator('[data-reimburse-row]').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(230, 234, 240)'
  assert pg.locator('[data-entry-recurrence]').is_disabled()
  assert pg.locator('[data-entry-recurrence]').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(230, 234, 240)'
  pg.locator('[data-calc-key="2"]').click()
+ assert pg.locator('[data-reimburse-full]').is_enabled() and pg.locator('[name=reimbursementExpected]').is_enabled()
  assert pg.locator('[name=payee]').input_value()==''
  assert pg.locator('[name=subcategory]').input_value()==''
  assert pg.locator('[data-entry-recurrence]').is_enabled()
@@ -229,7 +231,9 @@ with sync_playwright() as p:
  pg.locator('[name=tipAmount]').fill('5')
  pg.locator('[data-calc-key="C"]').click()
  assert pg.locator('[name=tipAmount]').is_disabled()
+ assert pg.locator('[data-reimburse-full]').is_disabled() and pg.locator('[name=reimbursementExpected]').is_disabled()
  pg.locator('[data-calc-key="3"]').click()
+ assert pg.locator('[data-reimburse-full]').is_enabled() and pg.locator('[name=reimbursementExpected]').is_enabled()
  assert pg.locator('[data-tip-warning]').is_visible()
  save.click()
  msg=pg.locator('[data-transaction-error]')

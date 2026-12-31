@@ -516,9 +516,15 @@ export function renderEntry(root,ctx,opts={}){
   if(f.incomeCategoryId)f.incomeCategoryId.onchange=()=>{read();model.incomeSubcategory='';applyCategoryDefault();draw();};
   if(f.categoryId)f.categoryId.onchange=()=>{read();model.subcategory='';applyCategoryDefault();draw();};
   if(f.date){const restoreDate=()=>{if(!dateSafe(f.date.value))f.date.value=model.date||asof;refreshSave();};f.date.addEventListener('input',restoreDate);f.date.addEventListener('blur',restoreDate);f.date.onchange=()=>{restoreDate();read();draw();};}
-  const paintReimbursement=()=>{const active=hasPositiveAmount(f.reimbursementExpected?.value,'USD');root.querySelector('[data-reimburse-row]')?.classList.toggle('filled',active);root.querySelector('[data-reimburse-full]')?.setAttribute?.('aria-pressed',String(active));};
+  const reimbursementButton=root.querySelector('[data-reimburse-full]');
+  const reimbursementRow=root.querySelector('[data-reimburse-row]');
+  const expenseTotal=()=>{try{return core.parseMoney(calculatorAmount(f.amount.value,c),c)}catch{return 0}};
+  const paintReimbursement=()=>{const active=!f.reimbursementExpected?.disabled&&hasPositiveAmount(f.reimbursementExpected?.value,'USD');reimbursementRow?.classList.toggle('filled',active);reimbursementRow?.classList.toggle('amount-disabled',!!f.reimbursementExpected?.disabled);reimbursementButton?.setAttribute?.('aria-pressed',String(active));};
+  const updateReimbursementAvailability=()=>{if(!f.reimbursementExpected)return;const disabled=!(expenseTotal()>0);f.reimbursementExpected.disabled=disabled;if(reimbursementButton)reimbursementButton.disabled=disabled;paintReimbursement();};
   f.reimbursementExpected?.addEventListener('input',paintReimbursement);
-  root.querySelector('[data-reimburse-full]')?.addEventListener('click',()=>{
+  updateReimbursementAvailability();
+  reimbursementButton?.addEventListener('click',()=>{
+   if(reimbursementButton.disabled)return;
    read();try{
     if(hasPositiveAmount(model.reimbursementExpected,'USD')){f.reimbursementExpected.value='';model.reimbursementExpected='';f.reimbursementExpected.dispatchEvent?.(new Event('input',{bubbles:true}));paintReimbursement();error(err,'');return;}
     const raw=String(model.amount||'').trim();
@@ -533,12 +539,12 @@ export function renderEntry(root,ctx,opts={}){
   if(f.tipAmount){
    const tip=f.tipAmount,row=root.querySelector('[data-tip-row]'),warning=root.querySelector('[data-tip-warning]');
    let previousTip=tip.value;
-   const expenseTotal=()=>{try{return core.parseMoney(calculatorAmount(f.amount.value,c),c)}catch{return 0}};
    // A trailing decimal point is a normal intermediate edit, not a larger tip.
    const tipValue=raw=>{const v=String(raw||'').trim();return v?core.parseMoney(v.replace(/\.$/,''),c):0};
    const showTipWarning=message=>{if(warning){warning.textContent=message;warning.hidden=!message;}};
-   const paintTip=()=>{row?.classList.toggle('filled',!tip.disabled&&hasPositiveAmount(tip.value,c));row?.classList.toggle('tip-disabled',tip.disabled);};
+   const paintTip=()=>{row?.classList.toggle('filled',!tip.disabled&&hasPositiveAmount(tip.value,c));row?.classList.toggle('amount-disabled',tip.disabled);};
    const updateTipAvailability=()=>{
+    updateReimbursementAvailability();
     const total=expenseTotal();tip.disabled=!(total>0);tip.title=tip.disabled?'Enter the expense amount first.':'';
     let exceeds=false;try{exceeds=total>0&&tipValue(tip.value)>total}catch{}
     showTipWarning(exceeds?'Included tip exceeds the expense. Reduce the tip.':'');tip.setAttribute?.('aria-invalid',String(exceeds));paintTip();

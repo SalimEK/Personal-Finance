@@ -761,9 +761,11 @@ button.pf-verification-row:active{background:#eaf2fb}
 .pf-payee-dialog footer:has([data-payee-clear]) button{padding-inline:8px}
 
 /* Included tip is unavailable before a positive expense and rejects over-limit typing. */
-.pf-redesigned-entry .pf-inline-amount.tip-disabled{background:#e6eaf0;color:#929dab;box-shadow:none}
-.pf-redesigned-entry .pf-inline-amount.tip-disabled small{color:#929dab}
-.pf-redesigned-entry .pf-inline-amount.tip-disabled>input{background:#e6eaf0;border-color:#c8d0da;color:#929dab;opacity:1;cursor:not-allowed}
+.pf-redesigned-entry .pf-inline-amount.amount-disabled{background:#e6eaf0;color:#929dab;box-shadow:none}
+.pf-redesigned-entry .pf-inline-amount.amount-disabled small{color:#929dab}
+.pf-redesigned-entry .pf-inline-amount.amount-disabled>input{background:#e6eaf0;border-color:#c8d0da;color:#929dab;opacity:1;cursor:not-allowed}
 .pf-redesigned-entry [data-tip-warning]{margin:3px 0;padding:2px 5px;font-size:12px;line-height:1.25;color:#d12f39;font-weight:700}
 .pf-redesigned-entry [data-tip-warning][hidden]{display:none}
 .pf-redesigned-entry [data-transaction-error]{padding:7px 10px;font-size:12px;line-height:1.3;flex:none}
+
+.pf-redesigned-entry .pf-inline-amount.amount-disabled>button{color:#929dab;opacity:1;cursor:not-allowed}
