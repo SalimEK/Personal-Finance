@@ -76,7 +76,7 @@ export function chooseRecurrence(root,{date,amount,currency,payee,defaults,onSel
  field('Bill name','<input name="recurringName" maxlength="120" placeholder="Bill name" value="'+e(chosen.name??payee)+'">')+
  field('First scheduled due date','<input name="dueDate" type="date" required value="'+e(chosen.dueDate||date)+'">')+
  '<p class="pf-inline-note">The current transaction settles this first occurrence. Future payments follow the selected schedule.</p>'+
- recurrenceFields(chosen,{currency,amount,lockedFirst:amount>0})+'<p role="alert" data-error></p>'+
+ recurrenceFields(chosen,{currency,amount,lockedFirst:true})+'<p role="alert" data-error></p>'+
  '<footer><button type="submit" class="pf-primary">Use recurring setup</button>'+(defaults?'<button type="button" class="pf-secondary" data-remove>Do not repeat</button>':'')+'</footer></form>';
  root.append(d);
  const form=d.querySelector('form');wireRecurrenceFields(form,()=>currency);

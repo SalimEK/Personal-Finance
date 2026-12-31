@@ -110,3 +110,6 @@ Restored Build 52 gold selection colours and buttercream Transfer. Native transa
 
 ### Build 55 — simpler reimbursement and recurring setup
 The optional reimbursement amount can always be entered or cleared directly. Tapping Reimbursable fills the full entered expense in USD using its actual exchange rate; blank or zero means no expected reimbursement. The Recurring picker opens before completing the expense, and Save still validates every required transaction field. An installment first payment can be entered in the picker if no transaction amount is available.
+
+### Build 56 — clear Recurring availability
+Recurring is visibly greyed out until a positive valid amount, account, category and payee are present. Keypad changes update its enabled state immediately; selecting a category or payee redraws its state. Once active, the existing recurring setup behaves normally. Reimbursement autofill from Build 55 remains unchanged.
