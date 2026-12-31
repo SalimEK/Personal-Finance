@@ -562,3 +562,114 @@ body[data-page=entry] #app {padding-bottom:var(--app-form-bottom);}
  .pf-calculator-entry:has(.pf-entry-recurring):has(.pf-reimbursement-card):has(.pf-cash-change:not(.expanded)):not(:has(.pf-entry-note-toggle[open],.pf-entry-more[open],[name=reimbursable]:checked)) .pf-entry-more summary,
  .pf-calculator-entry:has(.pf-entry-recurring):has(.pf-reimbursement-card):has(.pf-cash-change:not(.expanded)):not(:has(.pf-entry-note-toggle[open],.pf-entry-more[open],[name=reimbursable]:checked)) .pf-entry-recurring{font-size:13px;padding-inline:8px}
 }
+
+/* Build 49: the shared transaction form. Keep the amount, category/payee,
+   subcategory and account/date anchors identical when changing transaction kind.
+   Expanded options retain all controls and may grow vertically. */
+.pf-redesigned-entry{padding:0}
+.pf-redesigned-entry .pf-transaction-header{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:5px;min-height:37px;margin:0 0 6px}
+.pf-transaction-header h1{font-size:23px;font-weight:700;line-height:1.15;text-align:center;margin:0;min-width:0}
+.pf-transaction-header>[data-entry-back]{font-size:28px;font-weight:700;color:#426590;min-height:37px;text-align:left}
+.pf-redesigned-entry .pf-kind-tabs{grid-template-columns:repeat(3,minmax(0,1fr));padding:3px;gap:4px;margin:0 0 6px;border-radius:17px}
+.pf-redesigned-entry .pf-kind-tabs button{min-height:32px;font-size:14px;border-radius:13px;line-height:1.1}
+.pf-redesigned-entry>.pf-entry-form{display:flex;flex-direction:column;gap:6px;align-content:normal;min-width:0}
+.pf-redesigned-entry .pf-calc-amount{padding:0;min-height:68px}
+.pf-redesigned-entry .pf-calc-amount .pf-field{margin:0}
+.pf-redesigned-entry .pf-calc-display,.pf-redesigned-entry .pf-calc-display input{min-height:49px;font-size:clamp(32px,10vw,46px)}
+.pf-standard-entry .pf-calc-amount>p{display:none}
+.pf-redesigned-entry .pf-entry-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+.pf-redesigned-entry .pf-unified-category{display:grid;gap:5px;padding:8px 10px;min-height:106px;border-radius:17px;align-content:center}
+.pf-redesigned-entry .pf-unified-category .pf-entry-cols{align-items:start;min-height:50px}
+.pf-redesigned-entry .pf-unified-category .pf-field{min-width:0;margin:0}
+.pf-redesigned-entry .pf-unified-category .pf-field label{margin:0}
+.pf-redesigned-entry .pf-unified-category :is(select,.pf-payee-select,.pf-entry-readonly){height:36px;min-height:36px;padding:5px 8px;font-size:15px;line-height:1.1}
+.pf-redesigned-entry .pf-payee-card{min-width:0;position:relative}
+.pf-redesigned-entry .pf-payee-select{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;text-align:left;padding-right:25px;position:relative}
+.pf-redesigned-entry .pf-payee-select>span{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:white}
+.pf-redesigned-entry .pf-payee-history{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;line-height:1.15;margin:2px 0 0;max-width:100%}
+.pf-redesigned-entry .pf-unified-sub{display:flex;align-items:center;gap:6px;min-width:0}
+.pf-unified-sub>strong{font-size:12px;flex:none}
+.pf-redesigned-entry .pf-unified-sub .pf-subchips{display:flex;flex-wrap:nowrap;align-items:center;min-height:32px;height:32px;gap:5px;padding:0;flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.pf-redesigned-entry .pf-subchips button{flex:none;max-width:100%;height:32px;min-height:32px;padding:4px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.pf-redesigned-entry .pf-subchips small{padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-redesigned-entry .pf-subgear{flex:0 0 32px;width:32px;height:32px;min-height:32px;padding:5px;border:1px solid #b7cde5;border-radius:10px;background:#eef4fb}
+.pf-redesigned-entry .pf-subgear svg{width:19px;height:19px;overflow:visible}
+.pf-redesigned-entry .pf-entry-readonly{background:#e9f1fb;border-radius:11px;display:flex;align-items:center;font-weight:700}
+.pf-redesigned-entry .pf-account-fields{padding:8px 10px;min-height:68px;border-radius:17px;display:flex;align-items:center}
+.pf-redesigned-entry .pf-account-date{width:100%}
+.pf-redesigned-entry .pf-account-date>.pf-field>select,.pf-redesigned-entry .pf-account-date>.pf-field>input[type=date]{min-height:36px;height:36px;font-size:15px;padding:5px 8px}
+.pf-redesigned-entry .pf-entry-advanced-account{margin:0;background:#f8fbff;padding:10px;border-radius:17px}
+.pf-redesigned-entry .pf-entry-advanced-account.pf-advanced-match{display:none}
+.pf-redesigned-entry .pf-split-switches,.pf-redesigned-entry .pf-entry-option-actions{display:flex;gap:6px;min-width:0}
+.pf-redesigned-entry .pf-entry-action{border:1px solid #becfe4;border-radius:11px;background:#edf4fc;color:#426590;min-width:0;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:5px;padding:5px 7px;line-height:1.12;cursor:pointer}
+.pf-redesigned-entry .pf-entry-action svg{flex:none;width:17px;height:17px}
+.pf-redesigned-entry .pf-receipt-button{min-height:34px;white-space:nowrap;max-width:100px}
+.pf-redesigned-entry .pf-split-switches>.pf-entry-action{flex:1;min-height:36px;white-space:nowrap;padding-inline:3px}
+.pf-redesigned-entry .pf-split-switches input,.pf-inline-reimb input{width:17px;height:17px;flex:none;accent-color:#426590;margin:0}
+.pf-redesigned-entry .pf-entry-option-actions{margin-top:auto}
+.pf-redesigned-entry .pf-entry-option-actions>.pf-entry-action{flex:1;min-height:45px;padding:5px 8px}
+.pf-redesigned-entry .pf-entry-option-actions>.filled{justify-content:flex-start}
+.pf-redesigned-entry .pf-entry-action>span{min-width:0;display:grid;gap:3px;text-align:left}
+.pf-redesigned-entry .pf-entry-action strong,.pf-redesigned-entry .pf-entry-action small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;display:block}
+.pf-redesigned-entry .pf-entry-action strong{font-size:12px}
+.pf-redesigned-entry .pf-entry-action small{font-size:10px;font-weight:400;color:#426590}
+.pf-redesigned-entry .pf-entry-action.filled,.pf-redesigned-entry .pf-subchips button.selected,.pf-redesigned-entry .pf-tag-chips button.selected,.pf-redesigned-entry .pf-payee-row.selected{background:#ffe49a;border-color:#dec27a;color:#294b76}
+.pf-option-count{font-size:10px;padding:3px 5px;border-radius:8px;background:#f0ce77;color:#294b76;flex:none}
+.pf-redesigned-entry .pf-inline-extras{padding:6px 10px;border-radius:17px}
+.pf-inline-amount{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:37px}
+.pf-inline-amount+.pf-inline-amount{border-top:1px solid #d9e4f0;padding-top:5px;margin-top:5px}
+.pf-inline-amount>label{font-size:13px;font-weight:700;min-width:0;line-height:1.12}
+.pf-inline-amount label small{display:block;font-size:10px;color:#5c6f8b;font-weight:400;margin-top:3px}
+.pf-inline-amount>input{border:1px solid #b7cde5;border-radius:10px;width:31%;max-width:135px;min-width:0;height:33px;padding:5px 8px;font-size:15px;font-weight:700;background:white;text-align:right}
+.pf-inline-amount>input:disabled{background:#f0f4fa;color:#8b9db1}
+.pf-inline-reimb{display:flex;align-items:center;gap:5px}
+.pf-kind-explanation{margin:auto 0;text-align:center;color:#5c6f8b;font-size:13px;padding:8px}
+.pf-redesigned-entry .pf-calculator{position:static;background:transparent;padding:0;gap:5px}
+.pf-redesigned-entry .pf-calculator>button{height:44px;min-height:44px;font-size:22px}
+.pf-redesigned-entry .pf-calculator>[data-calc-currency]{font-size:13px}
+.pf-redesigned-entry .pf-calculator>.pf-calc-save{font-size:16px}
+.pf-redesigned-entry [data-save-another]{min-height:29px;padding:5px;font-size:12px}
+.pf-entry-popup{position:fixed;inset:0;margin:auto;width:min(calc(100% - 44px),460px);max-height:calc(100dvh - 64px);overflow:auto;border:1px solid #c8d8eb;border-radius:23px;padding:18px;background:#f7faff;color:#1d2d4a;box-shadow:0 16px 42px #223a5b44}
+.pf-entry-popup[open]{display:grid;gap:12px}
+.pf-entry-popup::backdrop{background:#142b4b60}
+.pf-entry-popup header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pf-entry-popup header h2{font-size:22px;margin:0}
+.pf-entry-popup header button{color:#426590;font-size:24px;min-width:34px;min-height:34px}
+.pf-entry-popup>footer{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pf-redesigned-entry .pf-entry-popup .pf-form-card{padding:0;background:transparent;box-shadow:none}
+.pf-redesigned-entry .pf-entry-popup .pf-tags-entry>h2{display:none}
+.pf-entry-popup textarea{resize:vertical;min-height:120px}
+.pf-entry-popup [data-note-count]{text-align:right;color:#5c6f8b;font-size:11px}
+.pf-redesigned-entry .pf-payee-dialog .pf-payee-row.selected{border:1px solid #dec27a}
+@media(max-width:600px){
+ .pf-redesigned-entry{min-height:calc(100dvh - var(--app-page-top) - var(--app-form-bottom))}
+ .pf-redesigned-entry>.pf-entry-form{flex:1 0 auto}
+ .pf-redesigned-entry .pf-unified-category{min-height:106px}
+ .pf-redesigned-entry .pf-unified-category .pf-entry-cols{min-height:50px}
+ /* A little extra space for actual last-paid hints, never overlay the chips. */
+ .pf-redesigned-entry .pf-unified-category:has(.pf-payee-history){min-height:118px}
+}
+@media(max-width:395px){
+ .pf-redesigned-entry .pf-transaction-header h1{font-size:20px}
+ .pf-redesigned-entry .pf-split-switches>.pf-entry-action{white-space:normal;font-size:11px}
+ .pf-redesigned-entry .pf-entry-option-actions>.pf-entry-action{padding:5px;gap:4px}
+ .pf-redesigned-entry .pf-entry-action svg{width:15px;height:15px}
+}
+@media(max-height:875px){.pf-redesigned-entry .pf-calculator>button{height:41px;min-height:41px}}
+.pf-redesigned-entry .pf-budget-hint{font-size:11px;color:#5c6f8b;font-weight:400;margin-left:5px;white-space:nowrap}
+/* Scoped overrides for the older entry field/grid defaults. */
+.pf-redesigned-entry .pf-entry-cols>.pf-category-select{grid-column:auto}
+.pf-redesigned-entry .pf-unified-category .pf-field,.pf-redesigned-entry .pf-account-date>.pf-field{line-height:1.12}
+.pf-redesigned-entry .pf-unified-category{min-height:106px;height:106px;align-content:space-between}
+.pf-redesigned-entry .pf-unified-category .pf-entry-cols{min-height:52px}
+.pf-redesigned-entry .pf-unified-category:has(.pf-payee-history){min-height:106px}
+.pf-redesigned-entry .pf-payee-history{position:absolute;top:0;right:0;max-width:calc(100% - 42px);margin:0;line-height:12px}
+.pf-redesigned-entry .pf-account-fields{height:68px;min-height:68px}
+.pf-redesigned-entry .pf-inline-amount>input{min-height:33px;height:33px;line-height:1.1;padding:5px 8px}
+.pf-redesigned-entry .pf-inline-extras{gap:0}
+.pf-redesigned-entry .pf-transaction-header>[data-entry-back]{min-height:37px}
+.pf-redesigned-entry>.pf-entry-form{gap:5px}
+.pf-entry-popup>.pf-tag-search-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.pf-entry-popup .pf-tag-chips button[hidden]{display:none}
+.pf-redesigned-entry .pf-entry-action.filled input[type=checkbox]{accent-color:#426590}
+.pf-redesigned-entry .pf-inline-amount>input::placeholder{color:#8395ac;font-size:13px;font-weight:400}

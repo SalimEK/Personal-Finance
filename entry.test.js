@@ -671,3 +671,20 @@ test('account palette maps stored blue and every saved colour to the identical a
   assert.equal(h.root.controls.color.value,fg);
  }
 });
+
+test('unified transaction tabs omit transfer; each normal kind keeps shared fields and popup actions',()=>{
+ const h=harness(demoState());
+ for(const type of ['expense','income','refund']){
+  renderEntry(h.root,h.ctx,{type,...(type==='income'?{incomeCategoryId:'demo-salary'}:{categoryId:'groceries',subcategory:'Market'})});
+  assert.deepEqual(h.root.querySelectorAll('[data-kind]').map(b=>b.dataset.kind),['expense','income','refund']);
+  assert.match(h.root.innerHTML,/pf-unified-category/);
+  assert.match(h.root.innerHTML,/data-open-entry-popup="receipt"/);
+  assert.match(h.root.innerHTML,/data-entry-popup="note"/);
+  assert.match(h.root.innerHTML,/data-entry-popup="tags"/);
+  assert.doesNotMatch(h.root.innerHTML,/More options/);
+  if(type!=='income')assert.equal(h.root.querySelectorAll('[data-sub-chip]')[0].dataset.subChip,'Market');
+ }
+ renderEntry(h.root,h.ctx,{type:'transfer',accountId:'bank'});
+ assert.equal(h.root.querySelectorAll('[data-kind]').length,0);
+ assert.ok(h.root.controls.toAccountId);
+});

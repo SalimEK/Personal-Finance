@@ -287,3 +287,5 @@ body[data-page="home"] .coin-name{font-size:11.5px;font-weight:700;color:#1d2d4a
 /* Finance action and numeric colour tokens are shared across entry points. */
 .week-bill.bill-overdue{color:var(--finance-red-amount)}
 .quick-add-footer .quick-add-transfer{border-radius:13px;min-height:44px;font-size:13px;gap:5px}.quick-add-footer .quick-add-transfer .icon{width:18px;height:18px}
+
+:root{background-image:linear-gradient(#c7dcf8 0px,#c7dcf8 145px,#f5f7fc 100%);background-attachment:fixed;background-size:100% 100dvh;background-repeat:no-repeat;background-position:top center}
