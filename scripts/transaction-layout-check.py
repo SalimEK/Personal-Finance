@@ -18,6 +18,8 @@ with sync_playwright() as p:
  def report(name):
   pg.wait_for_timeout(80)
   a=pg.evaluate('''()=>({height:document.documentElement.scrollHeight,viewport:innerHeight,width:document.documentElement.scrollWidth,anchors:[...document.querySelectorAll(".pf-calc-amount,.pf-unified-category,.pf-account-fields,.pf-calculator,.pf-entry-option-actions")].map(e=>{const r=e.getBoundingClientRect();return [e.className,Math.round(r.top),Math.round(r.height),Math.round(r.bottom)]}),overflow:[...document.querySelectorAll("form input,form select,form button")].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&(r.right>innerWidth+1||r.x<-1)}).map(e=>e.name||e.textContent)})''')
+  small=pg.evaluate('''()=>[...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]),select,textarea')].filter(e=>!e.disabled&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0&&parseFloat(getComputedStyle(e).fontSize)<16).map(e=>[e.name,getComputedStyle(e).fontSize])''')
+  assert not small,(name,small)
   print(name,a,flush=True);assert a['width']<=430 and a['height']<=a['viewport'] and not a['overflow'],a
   if os.environ.get('FINANCE_TEST_SCREENSHOTS'): pg.screenshot(path=os.path.join(os.environ['FINANCE_TEST_SCREENSHOTS'],name+'.png'),full_page=True)
   return a
@@ -62,6 +64,9 @@ with sync_playwright() as p:
  pg.locator('[data-calc-key="2"]').click()
  pg.locator('[data-calc-key="0"]').click()
  pg.locator('[name=tipAmount]').fill('2')
+ assert pg.locator('[name=tipAmount]').evaluate('(e)=>parseFloat(getComputedStyle(e).fontSize)')>=16
+ pg.locator('[name=tipAmount]').blur()
+ assert pg.evaluate('visualViewport.scale')==1
  assert 'filled' in pg.locator('[data-tip-row]').get_attribute('class')
  pg.locator('[name=tipAmount]').fill('')
  assert 'filled' not in pg.locator('[data-tip-row]').get_attribute('class')

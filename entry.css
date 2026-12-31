@@ -21,7 +21,7 @@
 .pf-amount-card input{background:transparent;padding:8px 0;border:0;border-bottom:1px solid #c7d8ee;border-radius:0;font-size:2.65rem;font-weight:750;letter-spacing:-.03em;min-height:62px;color:#1d2d4a;}
 .pf-amount-card input:focus{box-shadow:none;border-bottom-color:#426590;}
 .pf-currency{display:inline-block;background:#d9e7fa;padding:4px 9px;border-radius:20px;font-size:.76rem;color:#426590;margin-left:4px;}
-.pf-entry-alert{background:#fff5dd;border:1px solid #e3d5aa;display:grid;gap:4px;margin:0 0 14px;}
+.pf-entry-alert{background:#f9f1d6;border:1px solid #e3d5aa;display:grid;gap:4px;margin:0 0 14px;}
 .pf-entry-alert strong{font-size:1rem}
 .pf-entry-alert span,.pf-entry-alert small{font-size:.82rem;line-height:1.45;color:#645722;}
 .pf-primary,.pf-secondary,.pf-danger{display:block;width:100%;box-sizing:border-box;min-height:46px;padding:12px 14px;border-radius:14px;cursor:pointer;font:inherit;font-size:.9rem;font-weight:700;text-align:center;}
@@ -315,7 +315,7 @@ body[data-page=entry] #app {padding-bottom:var(--app-form-bottom);}
 .pf-account-ledger .pf-ledger-money>small{font-size:10px;line-height:1.2}
 .pf-account-ledger .pf-ledger-chips{display:flex;flex-wrap:wrap;gap:3px}
 .pf-ledger-chip{display:inline-flex;border-radius:6px;background:#e8eff8;padding:2px 5px;font-size:9px;color:#426590;font-weight:700}
-.pf-ledger-chip.pf-ledger-checked{background:#e0f1e7}.pf-ledger-chip.pf-ledger-favourite{background:#fff4d4;color:#977b2e}
+.pf-ledger-chip.pf-ledger-checked{background:#e0f1e7}.pf-ledger-chip.pf-ledger-favourite{background:#fbf0cf;color:#977b2e}
 @media(max-width:380px){
  .pf-account-ledger .pf-ledger-row{grid-template-columns:27px minmax(0,1fr) minmax(65px,29vw);gap:6px}
  .pf-account-ledger .pf-ledger-row .pf-ledger-icon{width:27px}.pf-ledger-icon svg{width:16px;height:16px}
@@ -582,7 +582,7 @@ body[data-page=entry] #app {padding-bottom:var(--app-form-bottom);}
 .pf-redesigned-entry .pf-unified-category .pf-entry-cols{align-items:start;min-height:50px}
 .pf-redesigned-entry .pf-unified-category .pf-field{min-width:0;margin:0}
 .pf-redesigned-entry .pf-unified-category .pf-field label{margin:0}
-.pf-redesigned-entry .pf-unified-category :is(select,.pf-payee-select,.pf-entry-readonly){height:36px;min-height:36px;padding:5px 8px;font-size:15px;line-height:1.1}
+.pf-redesigned-entry .pf-unified-category :is(select,.pf-payee-select,.pf-entry-readonly){height:36px;min-height:36px;padding:5px 8px;font-size:16px;line-height:1.1}
 .pf-redesigned-entry .pf-payee-card{min-width:0;position:relative}
 .pf-redesigned-entry .pf-payee-select{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;text-align:left;padding-right:25px;position:relative}
 .pf-redesigned-entry .pf-payee-select>span{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:white}
@@ -597,7 +597,7 @@ body[data-page=entry] #app {padding-bottom:var(--app-form-bottom);}
 .pf-redesigned-entry .pf-entry-readonly{background:#e9f1fb;border-radius:11px;display:flex;align-items:center;font-weight:700}
 .pf-redesigned-entry .pf-account-fields{padding:8px 10px;min-height:68px;border-radius:17px;display:flex;align-items:center}
 .pf-redesigned-entry .pf-account-date{width:100%}
-.pf-redesigned-entry .pf-account-date>.pf-field>select,.pf-redesigned-entry .pf-account-date>.pf-field>input[type=date]{min-height:36px;height:36px;font-size:15px;padding:5px 8px}
+.pf-redesigned-entry .pf-account-date>.pf-field>select,.pf-redesigned-entry .pf-account-date>.pf-field>input[type=date]{min-height:36px;height:36px;font-size:16px;padding:5px 8px}
 .pf-redesigned-entry .pf-entry-advanced-account{margin:0;background:#f8fbff;padding:10px;border-radius:17px}
 .pf-redesigned-entry .pf-entry-advanced-account.pf-advanced-match{display:none}
 .pf-redesigned-entry .pf-split-switches,.pf-redesigned-entry .pf-entry-option-actions{display:flex;gap:6px;min-width:0}
@@ -620,7 +620,7 @@ body[data-page=entry] #app {padding-bottom:var(--app-form-bottom);}
 .pf-inline-amount+.pf-inline-amount{border-top:1px solid #d9e4f0;padding-top:5px;margin-top:5px}
 .pf-inline-amount>label{font-size:13px;font-weight:700;min-width:0;line-height:1.12}
 .pf-inline-amount label small{display:block;font-size:10px;color:#5c6f8b;font-weight:400;margin-top:3px}
-.pf-inline-amount>input{border:1px solid #b7cde5;border-radius:10px;width:31%;max-width:135px;min-width:0;height:33px;padding:5px 8px;font-size:15px;font-weight:700;background:white;text-align:right}
+.pf-inline-amount>input{border:1px solid #b7cde5;border-radius:10px;width:31%;max-width:135px;min-width:0;height:33px;padding:5px 8px;font-size:16px;font-weight:700;background:white;text-align:right}
 .pf-inline-amount>input:disabled{background:#f0f4fa;color:#8b9db1}
 .pf-inline-reimb{display:flex;align-items:center;gap:5px}
 .pf-kind-explanation{margin:auto 0;text-align:center;color:#5c6f8b;font-size:13px;padding:8px}
@@ -715,3 +715,11 @@ button.pf-verification-row:active{background:#eaf2fb}
 .pf-redesigned-entry .pf-inline-amount.filled{background:var(--finance-highlight-fill);box-shadow:inset 0 0 0 1px var(--finance-highlight-border);color:#294b76}
 .pf-redesigned-entry .pf-inline-amount.filled>input{background:#fff9e8;border-color:var(--finance-highlight-border);color:#294b76}
 .pf-redesigned-entry .pf-inline-reimb{flex:1;min-height:33px}
+
+/* iOS Safari automatically magnifies native fields smaller than 16 CSS px.
+   Keep the actual editable font at 16px or larger; never disable pinch zoom. */
+.pf-redesigned-entry .pf-unified-category select,
+.pf-redesigned-entry .pf-account-date>.pf-field>select,
+.pf-redesigned-entry .pf-account-date>.pf-field>input[type=date],
+.pf-redesigned-entry .pf-inline-amount>input{font-size:16px}
+.pf-redesigned-entry .pf-inline-amount>input::placeholder{font-size:16px}

@@ -104,3 +104,6 @@ Income shows actual received in the selected pay cycle through the chosen date, 
 
 ### Build 53 — consistent light yellow selection
 All yellow action/selection fills share a lighter palette. Split payment, LBP change and reimbursement retain native accessible controls without visual checkbox glyphs; active rows and positive tip amounts use the same gold highlight. No posting rules or stored values change.
+
+### Build 54 — restore gold and avoid iPhone input magnification
+Restored Build 52 gold selection colours and buttercream Transfer. Native transaction inputs, including tip, expected reimbursement, date and account/category selections, use at least 16 CSS pixels to avoid Safari focus magnification without disabling user zoom.
