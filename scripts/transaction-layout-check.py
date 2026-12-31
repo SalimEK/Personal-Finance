@@ -157,12 +157,21 @@ with sync_playwright() as p:
  assert pg.locator('.pf-unified-category select[name=categoryId]').input_value()==''
  pg.locator('[name=splitCategory1]').select_option('home')
  pg.locator('[name=splitAmount0]').fill('17')
- pg.locator('[name=splitAmount1]').fill('3')
+ pg.locator('[data-split-fill="1"]').click()
+ assert pg.locator('[name=splitAmount1]').input_value()=='3'
+ pg.locator('[name=splitAmount1]').fill('2')
+ catpopup.locator('[data-split-add]').click()
+ pg.locator('[name=splitCategory2]').select_option('health')
+ pg.locator('[data-split-fill="2"]').click()
+ assert pg.locator('[name=splitAmount2]').input_value()=='1'
+ assert 'Balanced' in catpopup.locator('[data-split-total]').inner_text()
+ popup_fits(catpopup)
  catpopup.get_by_role('button',name='Done',exact=True).click()
  assert not catpopup.evaluate('(e)=>e.open') and 'filled' in pg.locator('[data-split-toggle]').get_attribute('class')
  assert pg.locator('.pf-unified-category .pf-entry-readonly').inner_text()=='Split allocations'
  pg.locator('[data-split-toggle]').click()
- assert pg.locator('[name=splitAmount1]').input_value()=='3'
+ assert pg.locator('[name=splitAmount1]').input_value()=='2'
+ assert pg.locator('[name=splitAmount2]').input_value()=='1'
  catpopup.get_by_role('button',name='Remove split').click()
  assert pg.locator('select[name=categoryId]').input_value()=='groceries'
  change=pg.locator('.pf-highlight-toggle').filter(has=pg.locator('[name=cashChange]'))

@@ -275,7 +275,7 @@ export function renderEntry(root,ctx,opts={}){
     +model.split.map((a,i)=>'<div class="pf-split-row"><div class="pf-split-row-head"><strong>Allocation '+(i+1)+'</strong>'+(!splitSource&&model.split.length>2?'<button type="button" class="pf-split-remove" data-split-remove="'+i+'" aria-label="Remove allocation '+(i+1)+'">×</button>':'')+'</div>'
       +label('Category','<select name="splitCategory'+i+'" '+(splitSource?'disabled':'required')+'>'+options(cats,a.categoryId)+'</select>')
       +label('Subcategory','<select name="splitSubcategory'+i+'" '+(splitSource?'disabled':'')+'>'+options(s.categories.find(c=>c.id===a.categoryId)?.subcategories||[],a.subcategory||'','None')+'</select>')
-      +label('Amount '+esc(c),'<input name="splitAmount'+i+'" type="text" inputmode="decimal" '+(splitSource?'':'required')+' placeholder="0" value="'+esc(a.amount)+'">')+'</div>').join('')
+      +label('Amount '+esc(c),'<input name="splitAmount'+i+'" type="text" inputmode="decimal" '+(splitSource?'':'required')+' placeholder="0" value="'+esc(a.amount)+'">')+(i>0?'<button type="button" class="pf-secondary" data-split-fill="'+i+'">Use remaining amount</button>':'')+'</div>').join('')
     +(!splitSource?'<button type="button" class="pf-secondary" data-split-add>+ Add allocation</button>':'')
     +'<p class="pf-split-total" data-split-total aria-live="polite"></p>':'')+'</div>':'';
 
@@ -540,6 +540,12 @@ export function renderEntry(root,ctx,opts={}){
    else if(kind==='transfer-fee'){f.withTransferFee.checked=false;f.withTransferFee.onchange();}
   });
   root.querySelector('[data-split-add]')?.addEventListener('click',()=>{read();if(model.split.length<100){model.split.push({categoryId:'',subcategory:'',amount:''});draw()}});
+  root.querySelectorAll('[data-split-fill]').forEach(b=>b.onclick=()=>{try{
+   read();const i=Number(b.dataset.splitFill),total=core.parseMoney(calculatorAmount(model.amount,c),c);
+   const others=model.split.reduce((n,a,j)=>n+(i===j||!a.amount.trim()?0:core.parseMoney(a.amount,c)),0);
+   const remaining=total-others;if(remaining<=0)throw Error('No positive amount remains.');
+   model.split[i].amount=moneyInput(remaining,c);f['splitAmount'+i].value=model.split[i].amount;refreshSplit();detailError('');
+  }catch(e){detailError(e.message);}});
   root.querySelectorAll('[data-split-remove]').forEach(b=>b.onclick=()=>{read();if(model.split.length>2){model.split.splice(Number(b.dataset.splitRemove),1);draw()}});
   if(model.split){for(let i=0;i<model.split.length;i++){const cat=f['splitCategory'+i],amt=f['splitAmount'+i];if(cat&&!splitSource)cat.onchange=()=>{read();model.split[i].subcategory='';draw()};if(amt)amt.addEventListener('input',refreshSplit)}f.amount.addEventListener('input',refreshSplit);refreshSplit()}
   root.querySelector('[data-duplicate]')?.addEventListener('click',()=>ctx.openEntry({duplicateFrom:original.id,revealPrivate:true}));

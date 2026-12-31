@@ -225,7 +225,7 @@ body[data-page=entry] #app {padding-bottom:var(--app-form-bottom);}
 /* Payment allocations stay within account details, above the keypad. */
 .pf-payment-card{margin-top:.7rem;padding-top:.65rem;border-top:1px solid var(--line,#dbe3ec)}
 .pf-payment-card .pf-split-row{margin:.5rem 0;padding:.65rem}
-.pf-payment-card .pf-split-row .pf-secondary{margin-top:.35rem;font-size:.85rem}
+.pf-payment-card .pf-split-row .pf-secondary,.pf-split-card .pf-split-row .pf-secondary{margin-top:.35rem;font-size:.85rem}
 .pf-entry-fav{display:flex;align-items:center;justify-content:flex-end;gap:7px;margin:-8px 0 8px;color:#667891;font-size:.8rem}
 .pf-favourite-draft{font-size:.78rem;color:#687b96;margin:4px 0 10px;line-height:1.4}
 /* Statement verification never changes the ledger itself. */

@@ -31,7 +31,7 @@ class Root {
  this.err=new Node();this.err.hidden=true;
  const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','favourite-entry','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','account-verify','verification-preview','verification-count','verify-submit','save-checks','review-add','reimburse-full','reconcile-preview','change-preview','change-calculate','fee-preview','income-category-new','income-subcategory-new','payment-add','payment-total','tag-add','archive-account','restore-account','delete-account','account-fx'];
  for(const name of dnames){if(html.includes('data-'+name))this.buttons['[data-'+name+']']=new Node();}
- for(const m of html.matchAll(/data-(kind|recent|account|tx|calc-key|sub-chip|ledger-group|payment-fill|payment-remove|tag-pick|tag-remove)="([^"]+)"/g)){const n=new Node();n.dataset[m[1].replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=unesc(m[2]);(this.buttons['[data-'+m[1]+']']??=[]).push(n);}
+ for(const m of html.matchAll(/data-(kind|recent|account|tx|calc-key|sub-chip|ledger-group|split-fill|payment-fill|payment-remove|tag-pick|tag-remove)="([^"]+)"/g)){const n=new Node();n.dataset[m[1].replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=unesc(m[2]);(this.buttons['[data-'+m[1]+']']??=[]).push(n);}
  }
  append(d){this.dialog=d;}
  get innerHTML(){return this.html;}
@@ -147,6 +147,20 @@ test('split entry and editing existing expense use one account debit and exact a
  h.root.set('splitAmount0','70');h.root.set('splitCategory1','home');h.root.controls.splitCategory1.onchange();h.root.set('splitSubcategory1','Maintenance');h.root.set('splitAmount1','30');
  h.root.submit();let t=h.state.transactions.at(-1);assert.equal(h.state.transactions.length,n+1);assert.equal(t.allocations[1].amount,3000);assert.equal(C.accountBalances(h.state).find(a=>a.id==='cash').balance,before-10000);
  renderEntry(h.root,h.ctx,{transactionId:t.id});h.root.set('splitAmount0','60');h.root.set('splitAmount1','40');h.root.submit();t=h.state.transactions.at(-1);assert.equal(t.allocations[1].amount,4000);assert.equal(C.accountBalances(h.state).find(a=>a.id==='cash').balance,before-10000);
+});
+test('remaining category allocation fills exactly the unallocated amount across two or more rows',async()=>{
+ const C=await import('./core.js'),h=harness(demoState()),n=h.state.transactions.length;
+ renderEntry(h.root,h.ctx,{type:'expense',accountId:'cash',categoryId:'groceries'});
+ h.root.set('amount','100');h.root.querySelector('[data-split-toggle]').click();
+ h.root.set('splitAmount0','40');h.root.set('splitCategory1','home');h.root.controls.splitCategory1.onchange();
+ h.root.querySelector('[data-split-fill]').click();assert.equal(h.root.controls.splitAmount1.value,'60');
+ h.root.set('splitAmount1','25');h.root.querySelector('[data-split-add]').click();
+ h.root.set('splitCategory2','health');h.root.controls.splitCategory2.onchange();
+ h.root.querySelectorAll('[data-split-fill]').find(b=>b.dataset.splitFill==='2').click();
+ assert.equal(h.root.controls.splitAmount2.value,'35');
+ h.root.set('splitAmount0','45.17');h.root.querySelectorAll('[data-split-fill]').find(b=>b.dataset.splitFill==='2').click();
+ assert.equal(h.root.controls.splitAmount2.value,'29.83');
+ h.root.submit();assert.equal(h.state.transactions.length,n+1);assert.deepEqual(h.state.transactions.at(-1).allocations.map(a=>a.amount),[4517,2500,2983]);
 });
 test('split return form has original categories and receives only actual allocated amount',async()=>{
  const C=await import('./core.js'),h=harness(demoState());
