@@ -77,3 +77,6 @@ Transfer uses the approved Apricot fill, shared icon and border in account detai
 
 ### Build 45 — Light yellow Transfer and stronger ledger totals
 Buttercream replaces Apricot for all Transfer action controls. IN and OUT labels share the weight of their adjacent amounts while retaining their distinct colours.
+
+### Build 46 — Mobile account forms
+The new transaction, account editor and balance adjustment screens consolidate rows and preserve readable controls, with optional expanded forms allowed to scroll. Transfer keeps Buttercream with the same navy text and arrow colour as the other actions.
