@@ -90,21 +90,34 @@ with sync_playwright() as p:
 
  split=pg.locator('.pf-highlight-toggle').filter(has=pg.locator('[name=splitPayment]'))
  assert split.locator('input').evaluate('(e)=>getComputedStyle(e).opacity')=='0'
+ assert split.locator('input').is_disabled() and pg.locator('[data-split-toggle]').is_disabled()
+ assert split.evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(230, 234, 240)'
+ pg.locator('[data-calc-key="2"]').click()
+ pg.locator('[data-calc-key="0"]').click()
+ assert split.locator('input').is_enabled() and pg.locator('[data-split-toggle]').is_enabled()
  split.click()
- assert 'filled' in split.get_attribute('class')
- assert pg.locator('[name=paymentAmount0]').count()==1
  paypopup=pg.locator('[data-entry-popup="split-payment"]')
- assert paypopup.evaluate('(e)=>e.open')
+ assert paypopup.evaluate('(e)=>e.open') and 'filled' not in split.get_attribute('class')
  popup_fits(paypopup)
+ paypopup.get_by_role('button',name='Done',exact=True).click()
+ assert paypopup.count()==0 and 'filled' not in split.get_attribute('class') and pg.locator('[name=paymentAmount0]').count()==0
+ split.click()
  pg.locator('[name=paymentAmount0]').fill('8')
  paypopup.get_by_role('button',name='Done',exact=True).click()
- assert not paypopup.evaluate('(e)=>e.open')
+ assert paypopup.evaluate('(e)=>e.open') and pg.locator('[data-detail-error="split-payment"]').is_visible()
+ pg.locator('[name=paymentAmount1]').fill('12')
+ paypopup.get_by_role('button',name='Done',exact=True).click()
+ assert not paypopup.evaluate('(e)=>e.open') and 'filled' in split.get_attribute('class')
  assert report('split-payment-closed')['anchors'][:3]==first['anchors'][:3]
  split.click()
  assert paypopup.evaluate('(e)=>e.open') and pg.locator('[name=paymentAmount0]').input_value()=='8'
+ pg.locator('[name=paymentAmount0]').fill('9')
+ paypopup.get_by_role('button',name='Close').click()
+ split.click()
+ assert pg.locator('[name=paymentAmount0]').input_value()=='8'
  paypopup.get_by_role('button',name='Remove split').click()
- assert 'filled' not in split.get_attribute('class')
- assert pg.locator('[name=paymentAmount0]').count()==0
+ assert 'filled' not in split.get_attribute('class') and pg.locator('[name=paymentAmount0]').count()==0
+ pg.locator('[data-calc-key="C"]').click()
  # Currency stays where it was until explicitly chosen; changing it never expands the main form.
  pg.locator('[data-calc-currency]').click()
  curpopup=pg.locator('[data-entry-popup="currency"]')
@@ -118,30 +131,46 @@ with sync_playwright() as p:
  pg.locator('[data-calc-currency]').click()
  pg.locator('[name=currency]').select_option('USD')
  curpopup.get_by_role('button',name='Done',exact=True).click()
+ pg.locator('select[name=categoryId]').select_option('')
+ pg.locator('[data-calc-key="2"]').click()
+ pg.locator('[data-calc-key="0"]').click()
+ assert pg.locator('[data-split-toggle]').is_enabled() and split.locator('input').is_enabled()
  pg.locator('[data-split-toggle]').click()
  catpopup=pg.locator('[data-entry-popup="split-category"]')
- assert catpopup.evaluate('(e)=>e.open')
+ assert catpopup.evaluate('(e)=>e.open') and 'filled' not in pg.locator('[data-split-toggle]').get_attribute('class')
  popup_fits(catpopup)
+ catpopup.get_by_role('button',name='Done',exact=True).click()
+ assert catpopup.count()==0 and pg.locator('select[name=categoryId]').input_value()==''
+ pg.locator('[data-split-toggle]').click()
+ pg.locator('[name=splitCategory0]').select_option('groceries')
  pg.locator('[name=splitCategory1]').select_option('home')
- assert catpopup.evaluate('(e)=>e.open')
+ pg.locator('[name=splitAmount0]').fill('17')
  pg.locator('[name=splitAmount1]').fill('3')
  catpopup.get_by_role('button',name='Done',exact=True).click()
- assert not catpopup.evaluate('(e)=>e.open')
+ assert not catpopup.evaluate('(e)=>e.open') and 'filled' in pg.locator('[data-split-toggle]').get_attribute('class')
  pg.locator('[data-split-toggle]').click()
  assert pg.locator('[name=splitAmount1]').input_value()=='3'
  catpopup.get_by_role('button',name='Remove split').click()
+ assert pg.locator('select[name=categoryId]').input_value()=='groceries'
  change=pg.locator('.pf-highlight-toggle').filter(has=pg.locator('[name=cashChange]'))
  if change.count():
   change.click()
   chpopup=pg.locator('[data-entry-popup="cash-change"]')
   assert chpopup.evaluate('(e)=>e.open')
   popup_fits(chpopup)
-  pg.locator('[name=changeTender]').fill('20')
   chpopup.get_by_role('button',name='Done',exact=True).click()
-  assert not chpopup.evaluate('(e)=>e.open')
+  assert chpopup.count()==0 and 'filled' not in change.get_attribute('class')
   change.click()
-  assert chpopup.evaluate('(e)=>e.open') and pg.locator('[name=changeTender]').input_value()=='20'
+  pg.locator('[name=changeTender]').fill('26')
+  pg.locator('[name=changeReceived]').fill('537000')
+  if not pg.locator('[name=changeAccountId]').input_value():
+   pg.locator('[name=changeAccountId]').select_option(index=1)
+  chpopup.get_by_role('button',name='Done',exact=True).click()
+  assert not chpopup.evaluate('(e)=>e.open') and 'filled' in change.get_attribute('class')
+  change.click()
+  assert chpopup.evaluate('(e)=>e.open') and pg.locator('[name=changeTender]').input_value()=='26'
   chpopup.get_by_role('button',name='Remove change').click()
+ pg.locator('[data-calc-key="C"]').click()
 
  pg.locator('[data-sub-picker]').click()
  assert pg.locator('[data-entry-popup="subs"]').evaluate('(e)=>e.open')

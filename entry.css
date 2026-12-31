@@ -783,3 +783,7 @@ button.pf-verification-row:active{background:#eaf2fb}
 .pf-entry-popup.pf-detail-popup footer{display:flex;gap:8px}
 .pf-detail-popup footer button{flex:1;min-width:0;padding-inline:8px;min-height:44px}
 .pf-redesigned-entry .pf-calculator>[data-calc-currency].filled{background:var(--finance-highlight-fill);border-color:var(--finance-highlight-border);color:#294b76}
+
+/* Split and amount-dependent detail actions share the disabled treatment. */
+.pf-redesigned-entry [data-split-toggle]:disabled,.pf-redesigned-entry .pf-highlight-toggle:has(input:disabled),.pf-redesigned-entry .pf-transfer-fee:has(input[name=withTransferFee]:disabled){background:#e6eaf0;border-color:#c8d0da;color:#929dab;opacity:1;cursor:not-allowed}
+.pf-redesigned-entry .pf-transfer-fee:has(input[name=withTransferFee]:disabled) label{color:#929dab}

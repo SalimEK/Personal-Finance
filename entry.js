@@ -213,7 +213,11 @@ export function renderEntry(root,ctx,opts={}){
   }
  }
  let calculatorEvaluated=false;
-  let activePopup='',noteSnapshot='';
+  let activePopup='',noteSnapshot='',detailStage=null;
+  const stagedKeys=['split-category','split-payment','cash-change','transfer-fee'];
+  const optionValue=(m,k)=>k==='split-category'?m.split:k==='split-payment'?m.payments:k==='cash-change'?m.cashChange:m.withTransferFee;
+  const beginDetail=k=>{if(stagedKeys.includes(k)&&detailStage?.key!==k)detailStage={key:k,before:copy(model)};};
+  const optionCommitted=k=>!!optionValue(detailStage?.key===k?detailStage.before:model,k);
  const candidates=occ&&!original?core.existingBillExpenses(s,occ.id,asof):[];
  const lockKind=!!(original||occ||src||['adjustment','transfer'].includes(type));
  const title=original?'Edit '+(reimbursement?'reimbursement':kinds[type].toLowerCase()):reimbursement?'Record reimbursement':occ?(occ.mode==='auto'?'Verify charge':'Mark bill paid'):src?'Record a refund':type==='adjustment'?'Adjust balance':type==='transfer'?'Transfer':'New transaction';
@@ -305,7 +309,7 @@ export function renderEntry(root,ctx,opts={}){
    return '<div class="pf-form-card pf-entry-context" data-refund-context><div class="pf-context-head"><h2>'+(reimbursement?'Original expense':'Refund details')+'</h2>'+(!reimbursement&&src?'<button type="button" class="pf-context-link" data-refund-link>Change</button>':'')+'</div>'+
      (src?'<div class="pf-context-source"><strong>'+esc(txLabel(src))+'</strong><small>'+esc(shortDate(src.date))+' · '+esc(s.categories.find(c=>c.id===src.categoryId)?.name||'Expense')+'</small></div><div class="pf-context-metrics">'+metric('Original · USD',ctxMoney(x.original))+metric('Other returns',ctxMoney(x.prior))+metric('Refundable · USD',ctxMoney(x.remaining))+'</div>'+(!reimbursement?'<button type="button" class="pf-context-unlink" data-refund-unlink>Remove link</button>':''):'<button type="button" class="pf-entry-action pf-context-link-button" data-refund-link>'+miniIcon('<path d="M10 13l4-4m-6 6-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m2 2 2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0" transform="translate(2 1) scale(.85)"/>')+'Link original expense</button><p class="pf-entry-note">Optional. Link a purchase to track refunds against it, or save a standalone refund.</p>')+(splitSource?'<button type="button" class="pf-entry-action" data-open-entry-popup="split-category">Edit allocations</button>':'')+'</div>';
   }
-  const detailPopup=(key,title,body,remove='')=>'<dialog class="pf-entry-popup pf-detail-popup" data-entry-popup="'+key+'" aria-label="'+esc(title)+'"><header><h2>'+esc(title)+'</h2><button type="button" data-popup-done="'+key+'" aria-label="Close">×</button></header><div class="pf-detail-popup-body">'+body+'<p class="pf-entry-error" data-detail-error="'+key+'" role="alert" hidden></p></div><footer>'+(remove?'<button type="button" class="pf-secondary" data-option-remove="'+key+'">'+esc(remove)+'</button>':'')+'<button type="button" class="pf-primary" data-popup-done="'+key+'">Done</button></footer></dialog>';
+  const detailPopup=(key,title,body,remove='')=>'<dialog class="pf-entry-popup pf-detail-popup" data-entry-popup="'+key+'" aria-label="'+esc(title)+'"><header><h2>'+esc(title)+'</h2><button type="button" data-popup-'+(stagedKeys.includes(key)?'cancel':'done')+'="'+key+'" aria-label="Close">×</button></header><div class="pf-detail-popup-body">'+body+'<p class="pf-entry-error" data-detail-error="'+key+'" role="alert" hidden></p></div><footer>'+(remove?'<button type="button" class="pf-secondary" data-option-remove="'+key+'">'+esc(remove)+'</button>':'')+'<button type="button" class="pf-primary" data-popup-done="'+key+'">Done</button></footer></dialog>';
   root.innerHTML='<section class="pf-entry pf-calculator-entry pf-redesigned-entry'+(standard?' pf-standard-entry':'')+(!original&&!occ&&!initialSource&&!favTemplate&&standard?' pf-fresh-entry':'')+'"><header class="pf-transaction-header"><button type="button" data-entry-back aria-label="'+(original||occ?'Back':'Cancel')+'">‹</button><h1>'+esc(title)+'</h1><button type="button" class="pf-entry-action pf-receipt-button'+(receiptDraft.length?' filled':'')+'" data-open-entry-popup="receipt">'+clipIcon+'Receipt'+(receiptDraft.length?' · '+receiptDraft.length:'')+'</button></header>'
   +(!lockKind?'<div class="pf-kind-tabs" role="group" aria-label="Transaction type">'+['expense','income','refund'].map(k=>'<button type="button" class="'+(k===model.type?'selected':'')+'" data-kind="'+k+'" aria-pressed="'+(k===model.type)+'">'+kinds[k]+'</button>').join('')+'</div>':'')
   +(opts.openedFee?'<p class="pf-entry-note">This fee belongs to the transfer below. Both are edited together.</p>':'')
@@ -329,9 +333,9 @@ export function renderEntry(root,ctx,opts={}){
   +(model.type==='transfer'&&dest&&!['savings','reserve'].includes(acct?.kind)&&['savings','reserve'].includes(dest.kind)?'<label class="pf-check-field"><input name="savingsContribution" type="checkbox" '+(model.savingsContribution?'checked':'')+'> Counts toward this cycle’s savings target</label>':'')
   +(needFX?fxInputs(model.fx,fxCodes):'')
   +'</div>')
-  +(model.type==='expense'?'<div class="pf-split-switches"><button type="button" class="pf-entry-action'+(model.split?' filled':'')+'" data-split-toggle aria-pressed="'+!!model.split+'">'+miniIcon('<path d="M5 4v4a5 5 0 0 0 5 5h9m-4-4 4 4-4 4M5 20v-4a5 5 0 0 1 5-5"/>')+'Split category</button>'+
-  (!model.cashChange&&(paymentAccounts.length>=2||model.payments)?'<label class="pf-entry-action pf-highlight-toggle'+(model.payments?' filled':'')+'"><input name="splitPayment" aria-label="Split payment across accounts" type="checkbox" '+(model.payments?'checked':'')+'> Split payment</label>':'')+
-  (changeEligible&&(changeAccounts.length||model.cashChange)?'<label class="pf-entry-action pf-highlight-toggle'+(model.cashChange?' filled':'')+'"><input name="cashChange" type="checkbox" '+(model.cashChange?'checked':'')+'> LBP change</label>':'')+'</div>':'')
+  +(model.type==='expense'?'<div class="pf-split-switches"><button type="button" class="pf-entry-action'+(optionCommitted('split-category')?' filled':'')+'" data-split-toggle aria-pressed="'+optionCommitted('split-category')+'">'+miniIcon('<path d="M5 4v4a5 5 0 0 0 5 5h9m-4-4 4 4-4 4M5 20v-4a5 5 0 0 1 5-5"/>')+'Split category</button>'+
+  (!model.cashChange&&(paymentAccounts.length>=2||model.payments)?'<label class="pf-entry-action pf-highlight-toggle'+(optionCommitted('split-payment')?' filled':'')+'"><input name="splitPayment" aria-label="Split payment across accounts" type="checkbox" '+(model.payments?'checked':'')+'> Split payment</label>':'')+
+  (changeEligible&&(changeAccounts.length||model.cashChange)?'<label class="pf-entry-action pf-highlight-toggle'+(optionCommitted('cash-change')?' filled':'')+'"><input name="cashChange" type="checkbox" '+(model.cashChange?'checked':'')+'> LBP change</label>':'')+'</div>':'')
   +(model.split?detailPopup('split-category','Split category',splitHtml,splitSource?'':'Remove split'):'')+(model.payments?detailPopup('split-payment','Split payment',paymentHtml,'Remove split'):'')+(changeEligible&&model.cashChange?detailPopup('cash-change','LBP change','<div class="pf-form-card pf-cash-change'+(model.cashChange?' expanded':'')+'">'+(model.cashChange?'<p class="pf-entry-note">The calculator is the actual expense. Enter the USD you handed over and LBP you received.</p><div class="pf-account-date">'+label('USD cash tendered','<input name="changeTender" type="text" inputmode="decimal" required placeholder="20.00" value="'+esc(model.changeTender)+'">')+label('LBP change received','<input name="changeReceived" type="text" inputmode="numeric" required placeholder="537000" value="'+esc(model.changeReceived)+'">')+'</div>'+label('Exchange rate (LBP per $1 USD)','<input name="changeRate" type="text" inputmode="decimal" value="'+esc(model.changeRate)+'" placeholder="Default or actual rate">','The default is prefilled. Actual received change determines the actual rate.')+'<button type="button" class="pf-secondary pf-change-calc" data-change-calculate>Calculate change from rate</button>'+label('Change receiving account','<select name="changeAccountId" required>'+options(changeAccounts.map(a=>({...a,name:a.name+' · LBP'})),model.changeAccountId)+'</select>')+'<p data-change-preview class="pf-reconcile-preview" aria-live="polite"></p>':'')+'</div>','Remove change'):'')
   +(model.type==='expense'?'<div class="pf-form-card pf-inline-extras"><div class="pf-inline-amount'+(hasPositiveAmount(model.tipAmount,c)?' filled':'')+'" data-tip-row><label for="pf-tip">Tip included<small>Part of expense amount · '+esc(c)+'</small></label><input id="pf-tip" name="tipAmount" type="text" inputmode="decimal" value="'+esc(model.tipAmount)+'" aria-describedby="pf-tip-warning"></div><p id="pf-tip-warning" data-tip-warning role="alert" hidden></p><div class="pf-inline-amount'+(hasPositiveAmount(model.reimbursementExpected,'USD')?' filled':'')+'" data-reimburse-row><button type="button" class="pf-inline-reimb" data-reimburse-full aria-pressed="'+hasPositiveAmount(model.reimbursementExpected,'USD')+'"><span>Reimbursable<small>Expected receipt · USD</small></span></button><input name="reimbursementExpected" aria-label="Expected reimbursement (USD)" type="text" inputmode="decimal" value="'+esc(model.reimbursementExpected)+'"></div>'+(claim&&(claim.expected>0||claim.received>0)?'<div class="pf-reimbursement-summary"><div><small>Paid</small><strong>'+esc(money(claim.paid,'USD',ctx.privacy))+'</strong></div><div><small>Received</small><strong>'+esc(money(claim.received,'USD',ctx.privacy))+'</strong></div><div><small>Outstanding</small><strong>'+esc(money(claim.outstanding,'USD',ctx.privacy))+'</strong></div><div><small>Net cost</small><strong>'+esc(money(claim.netCost,'USD',ctx.privacy))+'</strong></div></div>':'')
    +(claim?.receipts?.length?'<div class="pf-reimbursement-receipts"><strong>Linked reimbursements</strong>'+claim.receipts.map(r=>'<button type="button" class="pf-account-row" data-reimbursement-receipt="'+esc(r.id)+'"><span><strong>'+esc(r.payee||'Reimbursement')+'</strong><small>'+esc(r.date)+' · '+esc(s.accounts.find(a=>a.id===r.accountId)?.name||'Account')+'</small></span><strong class="pf-positive">'+esc(money(r.amount,r.currency,ctx.privacy))+' ›</strong></button>').join('')+'</div>':'')+'</div>':'')
@@ -389,16 +393,39 @@ export function renderEntry(root,ctx,opts={}){
   function closePopup(k,cancel=false){
    if(k==='note'&&cancel){f.note.value=noteSnapshot;model.note=noteSnapshot;}
    else read();
+   if(detailStage?.key===k){
+    const before=detailStage.before,existing=!!optionValue(before,k);
+    const typed=k==='split-category'?model.split.some((a,i)=>i?!!(a.categoryId||a.subcategory||a.amount.trim()):a.categoryId!==before.categoryId||a.subcategory!==before.subcategory||a.amount!==detailStage.firstAmount):k==='split-payment'?model.payments.some(p=>p.amount.trim()):k==='cash-change'?!!(model.changeTender.trim()||model.changeReceived.trim()):!!model.feeAmount.trim();
+    if(cancel||(!existing&&!typed)){model=copy(before);}
+    else try{
+     const total=core.parseMoney(calculatorAmount(model.amount,c),c);if(!(total>0))throw Error('Enter the expense amount first.');
+     if(k==='split-category'){
+      const rows=model.split.filter(a=>!splitSource||String(a.amount).trim()&&core.parseMoney(a.amount,c)>0);
+      if(rows.length<(splitSource?1:2)||rows.some(a=>!a.categoryId||!(core.parseMoney(a.amount,c)>0)))throw Error('Choose categories and enter a positive amount for each allocation.');
+      if(rows.reduce((n,a)=>n+core.parseMoney(a.amount,c),0)!==total)throw Error('Split amounts must equal the expense amount.');
+     }else if(k==='split-payment'){
+      const rows=paymentRows();if(rows.length<2||rows.some(p=>!(p.amount>0))||new Set(rows.map(p=>p.accountId)).size!==rows.length)throw Error('Enter a positive payment from each separate account.');
+      if(rows.reduce((n,p)=>n+core.paymentValue(s,p,c),0)!==total)throw Error('Split payments must equal the expense amount.');
+     }else if(k==='cash-change'){
+      if(!changeAccounts.some(a=>a.id===model.changeAccountId))throw Error('Choose the LBP account receiving the change.');
+      core.cashChangeDetails(total,core.parseMoney(model.changeTender,'USD'),core.parseMoney(model.changeReceived,'LBP'));
+     }else if(k==='transfer-fee'){
+      if(!(core.parseMoney(model.feeAmount,native)>0)||!feeCats.some(a=>a.id===model.feeCategoryId))throw Error('Enter a fee and choose its category.');
+     }
+     if((k==='split-category'||k==='split-payment')&&model.recurrence){if(!window.confirm('A split expense cannot automatically repeat. Remove the recurring setup?'))return;model.recurrence=null;}
+    }catch(e){detailError(e.message);return;}
+    detailStage=null;
+   }
    activePopup='';popup(k)?.close?.();draw();
   }
   function openPopup(k){
    read();if(k==='note')noteSnapshot=model.note;
-   activePopup=k;popup(k)?.showModal?.();
+   beginDetail(k);activePopup=k;popup(k)?.showModal?.();
   }
   root.querySelectorAll('[data-open-entry-popup]').forEach(b=>b.onclick=()=>openPopup(b.dataset.openEntryPopup));
   root.querySelectorAll('[data-popup-cancel]').forEach(b=>b.onclick=()=>closePopup(b.dataset.popupCancel,true));
   root.querySelectorAll('[data-popup-done]').forEach(b=>b.onclick=()=>closePopup(b.dataset.popupDone));
-  for(const k of ['note','receipt','tags','subs','currency','split-category','split-payment','cash-change','transfer-fee'])popup(k)?.addEventListener('cancel',e=>{e.preventDefault();closePopup(k,k==='note');});
+  for(const k of ['note','receipt','tags','subs','currency','split-category','split-payment','cash-change','transfer-fee'])popup(k)?.addEventListener('cancel',e=>{e.preventDefault();closePopup(k,k==='note'||stagedKeys.includes(k));});
   root.querySelectorAll('.pf-detail-popup').forEach(d=>d.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.matches?.('input,select'))ev.preventDefault()}));
   const detailError=message=>error(activePopup?root.querySelector('[data-detail-error="'+activePopup+'"]')||err:err,message);
   f.note?.addEventListener('input',()=>{const n=root.querySelector('[data-note-count]');if(n)n.textContent=f.note.value.length+' / 1,000';});
@@ -424,6 +451,7 @@ export function renderEntry(root,ctx,opts={}){
   const refreshSave=()=>{
    const categoryReady=!standard||(income?incomeCats.some(x=>x.id===f.incomeCategoryId?.value):model.split?model.split.every((a,i)=>cats.some(x=>x.id===(f['splitCategory'+i]?.value??a.categoryId))):cats.some(x=>x.id===f.categoryId?.value));
    let validAmount=false;try{validAmount=core.parseMoney(calculatorAmount(f.amount.value,c),c)>0}catch{}
+   for(const button of [root.querySelector('[data-split-toggle]'),f.splitPayment,f.cashChange,f.withTransferFee].filter(Boolean)){button.disabled=!validAmount;button.title=validAmount?'':'Enter the amount first.';}
    const enabled=validAmount&&categoryReady&&!!f.accountId?.value&&dateSafe(f.date?.value);
    for(const button of saveButtons){button.disabled=!enabled;button.title=enabled?'':'Enter the amount and choose a category first.';}
   };
@@ -440,14 +468,14 @@ export function renderEntry(root,ctx,opts={}){
     chooseRecurrence(root,{date:model.date||asof,amount,currency:c,payee:model.payee,defaults:model.recurrence,onSelect:next=>{model.recurrence=next;draw();root.querySelector('[name=amount]')?.dispatchEvent?.(new Event('input',{bubbles:true}));}});
   }catch(e){error(err,e.message)}});
   root.querySelector('[data-calc-currency]')?.addEventListener('click',()=>{if(f.currency)openPopup('currency')});
-  if(f.withTransferFee)f.withTransferFee.onchange=event=>{if(event&&!f.withTransferFee.checked&&model.withTransferFee){f.withTransferFee.checked=true;openPopup('transfer-fee');return;}read();activePopup=model.withTransferFee?'transfer-fee':'';draw();};
+  if(f.withTransferFee)f.withTransferFee.onchange=event=>{if(event&&!f.withTransferFee.checked&&model.withTransferFee){f.withTransferFee.checked=true;openPopup('transfer-fee');return;}const checked=f.withTransferFee.checked;if(checked){f.withTransferFee.checked=false;read();beginDetail('transfer-fee');f.withTransferFee.checked=true;read();}else{read();model.feeAmount='';detailStage=null;}activePopup=model.withTransferFee?'transfer-fee':'';draw();};
   if(f.feeCategoryId)f.feeCategoryId.onchange=()=>{read();model.feeSubcategory='';draw();};
   function refreshFee(){const p=root.querySelector('[data-fee-preview]');if(!p)return;try{const x=core.parseMoney(calculatorAmount(f.amount.value,c),c),fee=core.parseMoney(f.feeAmount.value,native),total=x+fee;if(!Number.isSafeInteger(total))throw Error('Total debit is too large.');p.textContent='Total leaving '+acct.name+': '+core.formatMoney(total,native)+' (includes '+core.formatMoney(fee,native)+' fee).';}catch(e){p.textContent='Enter the transfer and fee amounts to see the total debit.';}}
   if(model.withTransferFee){f.amount.addEventListener('input',refreshFee);f.feeAmount?.addEventListener('input',refreshFee);refreshFee();}
   if(f.splitPayment)f.splitPayment.onchange=event=>{
     const checked=f.splitPayment.checked;if(event&&!checked&&model.payments){f.splitPayment.checked=true;openPopup('split-payment');return;}read();
-    if(checked){if(model.recurrence&&!window.confirm('Split payment cannot automatically repeat. Remove recurring setup?')){f.splitPayment.checked=false;return;}model.recurrence=null;model.fx=scopedFX(s,model.fx,fxCodes,[c],[model.accountId]);model.payments=[{accountId:model.accountId,amount:'',fx:core.defaultFxFor(s,[native,c],[model.accountId])},{accountId:paymentAccounts.find(a=>a.id!==model.accountId)?.id||'',amount:'',fx:''}];}
-    else {if(original?.payments&&!window.confirm('Replace this expense with a single-account payment? Balances will change after saving.')){f.splitPayment.checked=true;return;}model.fx=scopedFX(s,model.fx,fxCodes,[native,c],[model.accountId]);model.payments=null;model.accountAmount='';}
+    if(checked){beginDetail('split-payment');model.fx=scopedFX(s,model.fx,fxCodes,[c],[model.accountId]);model.payments=[{accountId:model.accountId,amount:'',fx:core.defaultFxFor(s,[native,c],[model.accountId])},{accountId:paymentAccounts.find(a=>a.id!==model.accountId)?.id||'',amount:'',fx:''}];}
+    else {if(original?.payments&&!window.confirm('Replace this expense with a single-account payment? Balances will change after saving.')){f.splitPayment.checked=true;return;}model.fx=scopedFX(s,model.fx,fxCodes,[native,c],[model.accountId]);model.payments=null;model.accountAmount='';detailStage=null;}
     activePopup=checked?'split-payment':'';draw();
   };
   function paymentRows(){
@@ -456,7 +484,7 @@ export function renderEntry(root,ctx,opts={}){
   function refreshPayments(){
     const el=root.querySelector('[data-payment-total]');if(!el)return;
     try{read();const total=core.parseMoney(calculatorAmount(model.amount||'0',c),c),paid=model.payments.filter(p=>p.amount.trim()).reduce((n,p)=>{const a=s.accounts.find(x=>x.id===p.accountId);if(!a)throw Error('Choose an account.');const amount=core.parseMoney(p.amount,a.currency);return n+(amount?core.paymentValue(s,{accountId:p.accountId,amount,fx:a.currency===c?1:core.normalizeFx(p.fx,[a.currency,c])},c):0);},0);
-      el.textContent='Paid '+core.formatMoney(paid,c)+' · '+(paid===total?'Balanced':paid<total?'Remaining '+core.formatMoney(total-paid,c):'Over by '+core.formatMoney(paid-total,c));}
+      el.textContent='Paid '+core.formatMoney(paid,c)+' · '+(paid===total&&total>0?'Balanced':paid<total?'Remaining '+core.formatMoney(total-paid,c):'Over by '+core.formatMoney(paid-total,c));}
     catch(e){el.textContent='Enter amounts and rates for every payment.';}
   }
   root.querySelector('[data-payment-add]')?.addEventListener('click',()=>{read();const a=paymentAccounts.find(x=>!model.payments.some(p=>p.accountId===x.id));if(a){model.payments.push({accountId:a.id,amount:'',fx:''});draw();}});
@@ -474,7 +502,7 @@ export function renderEntry(root,ctx,opts={}){
     if(i){const select=f['paymentAccount'+i];select.onchange=()=>{read();p.amount='';p.fx='';draw();};}
     f['paymentAmount'+i]?.addEventListener('input',refreshPayments);f['paymentFx'+i]?.addEventListener('input',refreshPayments);for(const code of core.foreignCurrencies(c,s.accounts.find(a=>a.id===p.accountId)?.currency))f['paymentFx'+i+code]?.addEventListener('input',refreshPayments);
   });f.amount.addEventListener('input',refreshPayments);refreshPayments();}
-  if(f.cashChange)f.cashChange.onchange=event=>{if(event&&!f.cashChange.checked&&model.cashChange){f.cashChange.checked=true;openPopup('cash-change');return;}read();activePopup=model.cashChange?'cash-change':'';draw();};
+  if(f.cashChange)f.cashChange.onchange=event=>{if(event&&!f.cashChange.checked&&model.cashChange){f.cashChange.checked=true;openPopup('cash-change');return;}const checked=f.cashChange.checked;if(checked){f.cashChange.checked=false;read();beginDetail('cash-change');f.cashChange.checked=true;read();}else{read();model.changeTender='';model.changeReceived='';model.changeRate='';detailStage=null;}activePopup=model.cashChange?'cash-change':'';draw();};
   function refreshChange(){
    const preview=root.querySelector('[data-change-preview]');if(!preview)return;
    try{
@@ -498,12 +526,12 @@ export function renderEntry(root,ctx,opts={}){
   if(model.cashChange){f.amount.addEventListener('input',refreshChange);f.changeTender?.addEventListener('input',refreshChange);f.changeReceived?.addEventListener('input',refreshChange);f.changeRate?.addEventListener('change',()=>{if(f.amount.value&&f.changeTender?.value&&f.changeRate.value)calculateChange();});root.querySelector('[data-change-calculate]')?.addEventListener('click',calculateChange);refreshChange();}
   function refreshSplit(){
    const el=root.querySelector('[data-split-total]');if(!model.split||!el)return;
-   try{read();let total=core.parseMoney(calculatorAmount(model.amount||'0',c),c),allocated=model.split.reduce((n,a)=>n+core.parseMoney(a.amount||'0',c),0);el.textContent='Allocated '+core.formatMoney(allocated,c)+' · '+(allocated===total?'Balanced':allocated<total?'Remaining '+core.formatMoney(total-allocated,c):'Over by '+core.formatMoney(allocated-total,c));}catch{el.textContent='Enter valid amounts to balance the split.';}
+   try{read();let total=core.parseMoney(calculatorAmount(model.amount||'0',c),c),allocated=model.split.reduce((n,a)=>n+core.parseMoney(a.amount||'0',c),0);el.textContent='Allocated '+core.formatMoney(allocated,c)+' · '+(allocated===total&&total>0?'Balanced':allocated<total?'Remaining '+core.formatMoney(total-allocated,c):'Over by '+core.formatMoney(allocated-total,c));}catch{el.textContent='Enter valid amounts to balance the split.';}
   }
-  root.querySelector('[data-split-toggle]')?.addEventListener('click',()=>{read();if(model.split){openPopup('split-category');return;}model.split=[{categoryId:model.categoryId,subcategory:model.subcategory,amount:(()=>{try{return calculatorAmount(model.amount||'0',c)}catch{return model.amount}})()},{categoryId:'',subcategory:'',amount:''}];activePopup='split-category';draw()});
+  root.querySelector('[data-split-toggle]')?.addEventListener('click',()=>{read();if(model.split){openPopup('split-category');return;}beginDetail('split-category');model.split=[{categoryId:model.categoryId,subcategory:model.subcategory,amount:(()=>{try{return calculatorAmount(model.amount||'0',c)}catch{return model.amount}})()},{categoryId:'',subcategory:'',amount:''}];detailStage.firstAmount=model.split[0].amount;activePopup='split-category';draw()});
   root.querySelectorAll('[data-option-remove]').forEach(b=>b.onclick=()=>{
    read();const kind=b.dataset.optionRemove;
-   if(kind==='split-category'){if(original?.allocations&&!window.confirm('Replace the split with a single category? The total account movement stays unchanged.'))return;model.categoryId=model.split[0]?.categoryId||model.categoryId;model.subcategory=model.split[0]?.subcategory||'';model.split=null;activePopup='';draw();}
+   if(kind==='split-category'){if(original?.allocations&&!window.confirm('Replace the split with a single category? The total account movement stays unchanged.'))return;model.categoryId=model.split[0]?.categoryId||model.categoryId;model.subcategory=model.split[0]?.subcategory||'';model.split=null;detailStage=null;activePopup='';draw();}
    else if(kind==='split-payment'){f.splitPayment.checked=false;f.splitPayment.onchange();}
    else if(kind==='cash-change'){f.cashChange.checked=false;f.cashChange.onchange();}
    else if(kind==='transfer-fee'){f.withTransferFee.checked=false;f.withTransferFee.onchange();}

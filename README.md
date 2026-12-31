@@ -137,3 +137,6 @@ Both Tip included and Reimbursable are greyed out and their inputs unavailable u
 
 ### Build 64 — stable transaction form and detail popups
 The currency key opens a currency and exchange-rate dialog instead of cycling currencies and expanding the form. Split categories, split payments, LBP change and optional transfer fees use bounded dialogs with Done and Remove actions. Existing settings remain in the transaction draft, selected options are highlighted, and required missing popup fields reopen visibly on Save.
+
+### Build 65 — staged split options
+Split category, split payment, LBP change and transfer fee controls require a positive main amount. Opening a popup does not commit it: closing a new empty setup restores the original transaction, X cancels edits, and Done accepts only valid amounts and selections. Existing completed options remain highlighted and are removable explicitly.
