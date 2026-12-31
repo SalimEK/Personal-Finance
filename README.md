@@ -62,3 +62,6 @@ Settings retains the master account default. Spending and income Category Manage
 
 ### Build 40 — Roomier account circles
 Larger homepage account circles (about 12% on tall phones), bold names with comfortable wrapping, long native currency balances wrap in the circles, and compact spacing maintains the existing iOS header inset. Includes Build 38 currency confirmation and Build 39 account default controls.
+
+### Build 41 — Account detail and ledger design
+A shallower balance card, clearer icon-led Add transaction and Transfer actions, compact edit/adjust/verify buttons, category-colored ledger icons, category-first rows with payees and subcategories, and aligned native amounts and running balances. Ledger dating, transactions, verification and all actions remain unchanged.

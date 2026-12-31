@@ -443,7 +443,7 @@ test('account verification screen compares statement date and saves independent 
  assert.match(h.root.innerHTML,/Last verified 2026-12-28/);
  assert.match(h.root.innerHTML,/✓ Checked/);
  h.ctx.privacy=true;renderAccounts(h.root,h.ctx,id);
- assert.match(h.root.innerHTML,/Reveal & verify balance/);
+ assert.match(h.root.innerHTML,/Reveal &amp; verify balance/);
  assert.ok(!h.root.innerHTML.includes(C.formatMoney(v.balance,'USD',{compact:false})));
 });
 test('verification screen accepts an earlier statement date and recalculates its recorded balance',async()=>{
@@ -632,4 +632,30 @@ test('income category override applies to new income; existing expense and recur
  renderEntry(h.root,h.ctx,{occurrenceId:'internet@2027-01-02'});
  assert.equal(h.root.controls.accountId.value,bills.find(b=>b.id==='internet').accountId);
  assert.deepEqual(h.state.bills,bills);
+});
+
+test('redesigned account history preserves ledger directions, payee, category, note and clickable actions',async()=>{
+ const C=await import('./core.js'),s=createState(),date='2026-12-28';
+ s.accounts.push({id:'bank',name:'Bank USD',currency:'USD',opening:50000,kind:'checking'},{id:'cash',name:'Cash USD',currency:'USD',opening:0,kind:'cash'});
+ const salary=C.addIncomeCategory(s,'Salary QA').id;
+ C.addTransaction(s,{id:'test-income',type:'income',date,accountId:'bank',amount:20000,currency:'USD',incomeCategoryId:salary,payee:'Employer'});
+ C.addTransaction(s,{id:'test-exp',type:'expense',date,accountId:'bank',amount:3000,currency:'USD',categoryId:'home',subcategory:'Maintenance',payee:'A & B',note:'Paid the repair'});
+ C.addTransaction(s,{id:'test-transfer',type:'transfer',date,accountId:'bank',toAccountId:'cash',amount:5000,currency:'USD'});
+ const before=structuredClone(s),h=harness(s),opened=[];h.ctx.openEntry=opts=>opened.push(opts);
+ renderAccounts(h.root,h.ctx,'bank');
+ assert.match(h.root.innerHTML,/Add transaction/);
+ assert.doesNotMatch(h.root.innerHTML,/\+ Transaction/);
+ assert.match(h.root.innerHTML,/pf-ledger-icon/);
+ assert.match(h.root.innerHTML,/<strong>Home<\/strong>/);
+ assert.match(h.root.innerHTML,/Maintenance · <span class="pf-ledger-payee">A &amp; B/);
+ assert.match(h.root.innerHTML,/Paid the repair/);
+ assert.match(h.root.innerHTML,/<strong>Salary QA<\/strong>/);
+ assert.match(h.root.innerHTML,/To Cash USD/);
+ assert.match(h.root.innerHTML,/IN <b>\$200.00/);
+ assert.match(h.root.innerHTML,/OUT <b>\$80.00/);
+ h.root.querySelector('[data-account-expense]').click();assert.deepEqual(opened.pop(),{type:'expense',accountId:'bank'});
+ h.root.querySelector('[data-account-transfer]').click();assert.deepEqual(opened.pop(),{type:'transfer',accountId:'bank'});
+ h.root.querySelectorAll('[data-tx]').find(b=>b.dataset.tx==='test-exp').click();assert.deepEqual(opened.pop(),{transactionId:'test-exp'});
+ assert.deepEqual(h.state,before);
+ h.ctx.privacy=true;renderAccounts(h.root,h.ctx,'bank');assert.doesNotMatch(h.root.innerHTML,/\$200.00|\$80.00|\$620.00/);
 });

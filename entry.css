@@ -266,3 +266,60 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
 .pf-payee-history{color:#667891;font-size:11px;line-height:1.4;margin-top:5px}
 
 .pf-income-classification .pf-secondary{min-height:34px;font-size:.8rem;margin:2px 0 7px}.pf-income-category{display:flex;align-items:center;gap:4px}.pf-income-category .pf-fav-open{flex:1;min-width:0}.pf-income-add-category{font-size:1.15rem;min-width:38px}
+
+/* Account detail: compact balance, elegant actions and an easy-to-scan ledger. */
+.pf-account-ledger .pf-entry-head{margin-bottom:10px}
+.pf-account-ledger .pf-entry-head h1{font-size:clamp(24px,6vw,30px);margin:2px 0;line-height:1.12}
+.pf-account-ledger .pf-entry-head p{font-size:13px;margin:3px 0;line-height:1.3}
+.pf-account-ledger .pf-back{min-height:36px}
+.pf-account-ledger .pf-account-detail{grid-template-columns:minmax(0,1fr) auto;align-items:center;justify-items:stretch;gap:6px 10px;padding:13px 17px;margin-bottom:10px;border-radius:22px;text-align:left}
+.pf-account-balance-copy{display:grid;min-width:0;gap:3px}
+.pf-account-ledger .pf-account-detail .pf-account-balance-copy>strong{font-size:clamp(24px,6.3vw,32px);line-height:1.13;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.pf-account-ledger .pf-account-detail .pf-account-balance-copy>span{font-size:11px;font-weight:700;color:var(--orb-fg);text-transform:uppercase;letter-spacing:.045em}
+.pf-account-ledger .pf-account-detail .pf-account-balance-copy>small{font-size:11px}
+.pf-account-ledger .pf-account-emblem{display:grid;place-items:center;width:49px;height:49px;border-radius:50%;background:#ffffffb0;box-shadow:inset 0 0 0 1px #fff;color:var(--orb-fg)}
+.pf-account-ledger .pf-account-emblem svg{width:27px;height:27px}
+.pf-account-ledger .pf-account-note{grid-column:1/-1}
+.pf-account-ledger .pf-account-detail-actions{display:grid;gap:6px;margin-bottom:9px}
+.pf-ledger-primary-actions,.pf-ledger-secondary-actions{display:grid;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pf-ledger-secondary-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pf-account-detail-actions.closed .pf-ledger-secondary-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pf-ledger-action{display:flex;align-items:center;justify-content:center;gap:5px;min-height:42px;padding:7px 5px;border:1px solid #bed0e6;border-radius:13px;background:#fbfdff;color:#426590;font-size:12px;font-weight:700;line-height:1.2;text-align:center;min-width:0}
+.pf-ledger-action svg{width:18px;height:18px;flex:none}
+.pf-ledger-action.primary{background:#426590;border-color:#34577e;color:white;box-shadow:0 3px 7px #42659022}
+.pf-ledger-action.transfer{background:#e2edf8;border-color:#acc6df;color:#315d86}
+.pf-ledger-primary-actions .pf-ledger-action{font-size:13px;padding:9px 6px;min-height:44px}
+.pf-ledger-secondary-actions .pf-ledger-action{font-size:11px;min-height:38px}
+.pf-ledger-secondary-actions .pf-ledger-action svg{width:15px;height:15px}
+.pf-account-ledger .pf-verification-status{margin:6px 0 11px;padding:8px 10px;gap:3px 7px;font-size:12px}
+.pf-account-ledger .pf-verification-status small{font-size:10px}
+.pf-account-ledger .pf-ledger-title{margin:9px 0 8px}
+.pf-account-ledger .pf-ledger-title h2{font-size:18px}
+.pf-account-ledger .pf-ledger-segment button{padding:5px 10px;min-height:31px}
+.pf-account-ledger .pf-ledger-group{padding:0 11px;border:1px solid #dbe7f4;border-radius:17px;margin-bottom:11px;box-shadow:0 3px 10px #46699812}
+.pf-account-ledger .pf-ledger-group header{padding:10px 0 8px;border-color:#dce7f3;gap:5px;font-size:12px}
+.pf-account-ledger .pf-ledger-totals{font-size:10px;gap:8px;align-items:center}
+.pf-account-ledger .pf-ledger-totals .pf-ledger-in{color:#267650}.pf-account-ledger .pf-ledger-totals .pf-ledger-out{color:#a74659}
+.pf-account-ledger .pf-ledger-totals b{color:#1d2d4a;font-variant-numeric:tabular-nums}
+.pf-account-ledger .pf-ledger-row{display:grid;grid-template-columns:32px minmax(0,1fr) minmax(70px,clamp(76px,29vw,142px));gap:9px;align-items:center;padding:10px 0;min-height:58px;border-color:#e1eaf4}
+.pf-account-ledger .pf-ledger-row>span{min-width:0}
+.pf-account-ledger .pf-ledger-row .pf-ledger-icon{display:grid;place-items:center;aspect-ratio:1;width:32px;border-radius:50%;background:var(--ledger-bg);color:var(--ledger-ink);box-shadow:inset 0 0 0 1px #ffffffb0}
+.pf-ledger-icon svg{width:19px;height:19px}
+.pf-account-ledger .pf-ledger-info{gap:3px;overflow-wrap:anywhere;min-width:0}
+.pf-account-ledger .pf-ledger-info>strong{font-size:14px;line-height:1.18;font-weight:700}
+.pf-account-ledger .pf-ledger-meta{font-size:11px;line-height:1.32;color:#40536d}
+.pf-account-ledger .pf-ledger-payee{color:#386b9c;font-weight:700}
+.pf-account-ledger .pf-ledger-extra{font-size:10px;line-height:1.3;color:#5c6f8b;white-space:pre-line}
+.pf-account-ledger .pf-ledger-money{gap:4px;min-width:0;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.pf-account-ledger .pf-ledger-money>strong{font-size:14px;line-height:1.2}
+.pf-account-ledger .pf-ledger-money>small{font-size:10px;line-height:1.2}
+.pf-account-ledger .pf-ledger-chips{display:flex;flex-wrap:wrap;gap:3px}
+.pf-ledger-chip{display:inline-flex;border-radius:6px;background:#e8eff8;padding:2px 5px;font-size:9px;color:#426590;font-weight:700}
+.pf-ledger-chip.pf-ledger-checked{background:#e0f1e7}.pf-ledger-chip.pf-ledger-favourite{background:#fbf0cf;color:#977b2e}
+@media(max-width:380px){
+ .pf-account-ledger .pf-ledger-row{grid-template-columns:27px minmax(0,1fr) minmax(65px,29vw);gap:6px}
+ .pf-account-ledger .pf-ledger-row .pf-ledger-icon{width:27px}.pf-ledger-icon svg{width:16px;height:16px}
+ .pf-account-ledger .pf-ledger-info>strong,.pf-account-ledger .pf-ledger-money>strong{font-size:13px}
+ .pf-account-ledger .pf-ledger-meta{font-size:10px}.pf-account-ledger .pf-ledger-money>small{font-size:9px}
+ .pf-ledger-secondary-actions .pf-ledger-action{gap:3px;font-size:10px}.pf-ledger-secondary-actions .pf-ledger-action svg{width:13px;height:13px}
+}
