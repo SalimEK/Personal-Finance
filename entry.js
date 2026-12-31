@@ -237,8 +237,8 @@ export function renderEntry(root,ctx,opts={}){
   if(model.cashChange&&!model.changeRate)model.changeRate=core.defaultExchangeRate(s,model.changeAccountId);
   const compact=false;
   const standard=['expense','income','refund'].includes(model.type);
-  const recurrenceReady=(amount,category,payee,account)=>{try{return !!(account&&category&&String(payee||'').trim()&&core.parseMoney(calculatorAmount(String(amount||'0'),c),c)>0)}catch{return false}};
-  const recurrenceHint='Enter the amount, category, payee and account first.';
+  const recurrenceReady=(amount,category)=>{try{return !!(category&&core.parseMoney(calculatorAmount(String(amount||'0'),c),c)>0)}catch{return false}};
+  const recurrenceHint='Enter the amount and choose a category first.';
   const income=model.type==='income';
   const subScroll=root.innerHTML?root.querySelector('.pf-subchips')?.scrollTop||0:0;
   const sub=((income?incomeCat:cat)?.subcategories||[]).map(x=>typeof x==='string'?{id:x,name:x}:{id:x.id||x.name,name:x.name||x.id});
@@ -334,7 +334,7 @@ export function renderEntry(root,ctx,opts={}){
   +(model.type==='transfer'?'<div class="pf-form-card pf-transfer-fee"><label class="pf-check-field"><input name="withTransferFee" type="checkbox" '+(model.withTransferFee?'checked':'')+'> Include transfer fee</label>'+(model.withTransferFee?'<p class="pf-entry-note">The fee is a separate linked expense charged to the source account; the destination receives only the transfer.</p>'+label('Fee amount · '+esc(native),'<input name="feeAmount" type="text" inputmode="decimal" required placeholder="0.00" value="'+esc(model.feeAmount)+'">')+label('Fee category','<select name="feeCategoryId" required>'+options(feeCats,model.feeCategoryId)+'</select>')+label('Fee subcategory','<select name="feeSubcategory">'+options(feeCats.find(c=>c.id===model.feeCategoryId)?.subcategories||[],model.feeSubcategory,'None')+'</select>')+label('Fee payee','<input name="feePayee" list="fee-payees" type="text" maxlength="100" value="'+esc(model.feePayee)+'"><datalist id="fee-payees">'+core.uniquePayees(s.payees).map(p=>'<option value="'+esc(p)+'"></option>').join('')+'</datalist>')+'<p data-fee-preview class="pf-reconcile-preview" aria-live="polite"></p>':'')+'</div>':'')
   +(income?incomeCard():model.type==='refund'?refundCard():'')
   +'<div class="pf-entry-option-actions'+((recurrenceEligible()||model.recurrence)?' has-recurring':'')+'"><button type="button" class="pf-entry-action'+(model.note.trim()?' filled':'')+'" data-open-entry-popup="note">'+noteIcon+'<span><strong>Notes</strong>'+(model.note.trim()?'<small>'+esc(model.note.trim())+'</small>':'')+'</span></button><button type="button" class="pf-entry-action'+(selectedKeys.size?' filled':'')+'" data-open-entry-popup="tags">'+tagIcon+'<span><strong>'+esc(model.tags[0]||inherited[0]||'Tags')+'</strong>'+(selectedKeys.size?'<small>'+selectedKeys.size+' tag'+(selectedKeys.size===1?'':'s')+'</small>':'')+'</span>'+(selectedKeys.size>1?'<b class="pf-option-count">+'+(selectedKeys.size-1)+'</b>':'')+'</button>'+
-  ((recurrenceEligible()||model.recurrence)?'<button class="pf-entry-action'+(model.recurrence?' filled':'')+'" type="button" data-entry-recurrence'+(recurrenceReady(model.amount,model.categoryId,model.payee,model.accountId)?'':' disabled title="'+esc(recurrenceHint)+'"')+'>'+repeatIcon+'<span><strong>Recurring</strong>'+(model.recurrence?'<small>'+esc(core.recurrenceFrequencyLabel(model.recurrence))+'</small>':'')+'</span></button>':'')+'</div>'
+  ((recurrenceEligible()||model.recurrence)?'<button class="pf-entry-action'+(model.recurrence?' filled':'')+'" type="button" data-entry-recurrence'+(recurrenceReady(model.amount,model.categoryId)?'':' disabled title="'+esc(recurrenceHint)+'"')+'>'+repeatIcon+'<span><strong>Recurring</strong>'+(model.recurrence?'<small>'+esc(core.recurrenceFrequencyLabel(model.recurrence))+'</small>':'')+'</span></button>':'')+'</div>'
   +'<dialog class="pf-entry-popup" data-entry-popup="note"><header><h2>Notes</h2><button type="button" data-popup-cancel="note" aria-label="Close">×</button></header>'+label('Note <span class="pf-optional">optional</span>','<textarea name="note" rows="4" maxlength="1000" placeholder="Add a detail">'+esc(model.note)+'</textarea>')+'<small data-note-count>'+model.note.length+' / 1,000</small><footer><button type="button" class="pf-secondary" data-popup-cancel="note">Cancel</button><button type="button" class="pf-primary" data-popup-done="note">Done</button></footer></dialog>'
   +'<dialog class="pf-entry-popup" data-entry-popup="tags"><header><h2>Tags</h2><button type="button" data-popup-done="tags" aria-label="Close">×</button></header>'+tagHtml+'<p data-popup-error class="pf-entry-error" hidden></p><button type="button" class="pf-primary" data-popup-done="tags">Done</button></dialog>'
   +'<dialog class="pf-entry-popup" data-entry-popup="receipt"><header><h2>Receipt</h2><button type="button" data-popup-done="receipt" aria-label="Close">×</button></header>'+'<div class="pf-form-card pf-receipt-card"><div class="pf-receipt-head"><strong>Receipt attachments</strong><small>Optional · local only</small></div>'
@@ -415,11 +415,11 @@ export function renderEntry(root,ctx,opts={}){
    f.amount.value=v;if(f.amount.style)f.amount.style.width=Math.max(3,Math.min(14,(v||'0.00').length+.3))+'ch';f.amount.dispatchEvent?.(new Event('input',{bubbles:true}));error(err,'');
   }catch(e){error(err,e.message)}});
   const recurrenceButton=root.querySelector('[data-entry-recurrence]');
-  const refreshRecurring=()=>{if(!recurrenceButton)return;recurrenceButton.disabled=!recurrenceReady(f.amount.value,f.categoryId?.value,f.payee?.value,f.accountId?.value);recurrenceButton.title=recurrenceButton.disabled?recurrenceHint:'';};
+  const refreshRecurring=()=>{if(!recurrenceButton)return;recurrenceButton.disabled=!recurrenceReady(f.amount.value,f.categoryId?.value);recurrenceButton.title=recurrenceButton.disabled?recurrenceHint:'';};
   f.amount.addEventListener('input',refreshRecurring);
   refreshRecurring();
   recurrenceButton?.addEventListener('click',async()=>{read();try{
-    if(!recurrenceReady(model.amount,model.categoryId,model.payee,model.accountId))return;
+    if(!recurrenceReady(model.amount,model.categoryId))return;
     const amount=core.parseMoney(calculatorAmount(model.amount,c),c);
     const {chooseRecurrence}=await import('./recurrence.js');
     if(root.querySelector('form')!==f||root.querySelector('.pf-recurrence-dialog[open]'))return;

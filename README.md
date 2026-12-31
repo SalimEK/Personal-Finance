@@ -116,3 +116,6 @@ Recurring is visibly greyed out until a positive valid amount, account, category
 
 ### Build 57 — unified transfer yellow
 Transfer actions and selected yellow controls now share the exact same gold fill and border token.
+
+### Build 58 — Recurring prerequisites
+Only a positive valid transaction amount and expense category are required to open Recurring. Payee, subcategory and account selection do not gate the picker; normal transaction save validation remains in place.

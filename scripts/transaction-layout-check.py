@@ -38,8 +38,20 @@ with sync_playwright() as p:
  assert pg.locator('[data-entry-recurrence]').is_disabled()
  assert pg.locator('[data-entry-recurrence]').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(230, 234, 240)'
  pg.locator('[data-calc-key="2"]').click()
+ assert pg.locator('[name=payee]').input_value()==''
+ assert pg.locator('[name=subcategory]').input_value()==''
+ assert pg.locator('[data-entry-recurrence]').is_enabled()
+ pg.locator('[data-entry-recurrence]').click()
+ pg.get_by_role('button',name='Use recurring setup').click()
+ assert 'filled' in pg.locator('[data-entry-recurrence]').get_attribute('class')
+ pg.locator('[data-entry-recurrence]').click()
+ pg.get_by_role('button',name='Do not repeat').click()
+ pg.locator('select[name=categoryId]').select_option('')
  assert pg.locator('[data-entry-recurrence]').is_disabled()
+ pg.locator('select[name=categoryId]').select_option('groceries')
+ assert pg.locator('[data-entry-recurrence]').is_enabled()
  pg.locator('[data-calc-key="C"]').click()
+ assert pg.locator('[data-entry-recurrence]').is_disabled()
 
  split=pg.locator('.pf-highlight-toggle').filter(has=pg.locator('[name=splitPayment]'))
  assert split.locator('input').evaluate('(e)=>getComputedStyle(e).opacity')=='0'
