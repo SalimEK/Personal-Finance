@@ -44,3 +44,9 @@ test('shell retains dirty screen on unrelated or Finance storage event and on ca
   for(const k of ['localStorage','document','window','history','location','requestAnimationFrame'])delete globalThis[k];
  }
 });
+
+test('recurring payment setup is part of the same transaction draft',()=>{
+ const g=createDraftGuard(()=>{throw Error('Should not ask to discard transaction fields')});
+ const setup=simpleField({matches:s=>s==='[data-recurrence-setup]'});
+ g.mark(field({},true));g.mark(setup);g.setAction(field({},true));assert.equal(g.beforeCommit(),true);
+});

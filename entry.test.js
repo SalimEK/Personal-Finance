@@ -131,7 +131,7 @@ test('first expense entry can mark reimbursable and later credit different accou
  h.root.set('amount','100');h.root.set('date','2026-11-28');h.root.set('payee','QA doctor');h.root.set('subcategory','Doctor');
  h.root.querySelector('[data-reimburse-full]').click();assert.equal(h.root.controls.reimbursementExpected.value,'100');assert.equal(h.root.controls.amount.value,'100');h.root.set('reimbursementExpected','80');
  h.root.submit();const expense=h.state.transactions.at(-1);assert.equal(expense.reimbursementExpectedUSD,8000);assert.equal(C.reimbursementClaim(h.state,expense.id).outstanding,8000);
- renderEntry(h.root,h.ctx,{type:'refund',refundOf:expense.id,reimbursement:true});assert.match(h.root.innerHTML,/Record reimbursement/);assert.equal(h.root.controls.accountId.value,'');assert.equal(h.root.controls.payee.value,'');
+ renderEntry(h.root,h.ctx,{type:'refund',refundOf:expense.id,reimbursement:true});assert.match(h.root.innerHTML,/Record reimbursement/);assert.equal(h.root.controls.accountId.value,C.defaultAccount(h.state).id);assert.equal(h.root.controls.payee.value,'');
  h.root.set('accountId','bank');h.root.controls.accountId.onchange();h.root.set('amount','60');h.root.set('payee','QA insurance');h.root.submit();
  const credit=h.state.transactions.at(-1);assert.equal(credit.reimbursement,true);assert.equal(credit.refundOf,expense.id);assert.equal(credit.categoryId,'health');assert.equal(credit.subcategory,'Doctor');
  const after=Object.fromEntries(accountBalances(h.state).map(a=>[a.id,a.balance]));assert.equal(after.cash,before.cash-10000);assert.equal(after.bank,before.bank+6000);assert.equal(C.reimbursementClaim(h.state,expense.id).outstanding,2000);
@@ -403,10 +403,10 @@ test('favourite template observes privacy and requires deliberate reveal',async(
  renderEntry(h.root,h.ctx,{favoriteId:f.id});
  assert.match(h.root.innerHTML,/Private mode/);assert.doesNotMatch(h.root.innerHTML,/name="amount"/);
 });
-test('favourite with removed source account asks user to choose another',async()=>{
+test('favourite with removed source account defaults to an active account for review',async()=>{
  const C=await import('./core.js'),h=harness(demoState()),source=h.state.transactions.find(t=>t.type==='expense'&&!t.occurrenceId);
  const f=C.toggleFavourite(h.state,source.id);h.state.accounts.find(a=>a.id===source.accountId).archived=true;
- renderEntry(h.root,h.ctx,{favoriteId:f.id,revealPrivate:true});assert.equal(h.root.controls.accountId.value,'');
+ renderEntry(h.root,h.ctx,{favoriteId:f.id,revealPrivate:true});assert.equal(h.root.controls.accountId.value,C.defaultAccount(h.state).id);
 });
 
 test('favourite split payment opens a new expense, never silently charges the full amount to one account',async()=>{
@@ -719,3 +719,19 @@ test('reimbursement autofill calculates the complete USD expense and blank cance
  h.root.querySelector('[data-reimburse-full]').click();assert.equal(h.root.controls.reimbursementExpected.value,'10');
  h.root.querySelector('[data-reimburse-full]').click();assert.equal(h.root.controls.reimbursementExpected.value,'');h.root.submit();assert.equal(h.state.transactions.at(-1).reimbursementExpectedUSD,undefined);
 });
+
+ test('expense, income and refund require amount and category but permit no payee or subcategory',()=>{
+  const h=harness(demoState());
+  for(const type of ['expense','income','refund']){
+   renderEntry(h.root,h.ctx,{type,accountId:'bank'});h.root.set('amount','4.32');
+   assert.equal(h.root.querySelector('[data-save-another]').disabled,true);
+   const cat=type==='income'?'incomeCategoryId':'categoryId';
+   h.root.set(cat,type==='income'?'demo-salary':'groceries');h.root.controls[cat].onchange();
+   assert.equal(h.root.querySelector('[data-save-another]').disabled,false);
+   h.root.set('date','');h.root.controls.date.onchange();assert.equal(h.root.controls.date.value,h.ctx.date);
+   h.root.set('accountId','');h.root.controls.accountId.onchange();assert.equal(h.root.controls.accountId.value,'bank');
+   h.root.submit();const tx=h.state.transactions.at(-1);assert.equal(tx.type,type);assert.equal(tx.payee,'');assert.equal(tx.amount,432);assert.equal(tx.accountId,'bank');assert.equal(tx.date,h.ctx.date);
+   assert.equal(tx.subcategory,undefined);assert.equal(tx.incomeSubcategory,undefined);
+   renderEntry(h.root,h.ctx,{transactionId:tx.id});assert.equal(h.root.controls.payee.value,'');
+  }
+ });

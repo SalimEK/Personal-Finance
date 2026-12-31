@@ -125,3 +125,6 @@ Tap Reimbursable to fill the full expense, tap again to clear the optional amoun
 
 ### Build 60 — recurring payment popup
 The custom interval appears immediately after Frequency in both recurrence editors. The quick-entry popup places Recurrence type after Bill name beside the first due date, fits within the safe area, and keeps actions accessible with internal scrolling for unusually long installment forms. All editable controls remain at least 16px.
+
+### Build 61 — clear transaction requirements
+Both transaction save actions use the disabled grey state until amount and category are valid. Payee and subcategory are optional and a payee can be cleared. Account and date always default to valid selections and cannot be cleared; they remain editable. Recurring setup fields belong to the same draft, preventing the erroneous discard warning on save.

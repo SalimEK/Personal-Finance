@@ -754,3 +754,8 @@ button.pf-verification-row:active{background:#eaf2fb}
 .pf-recurrence-dialog footer{display:flex;gap:8px}
 .pf-recurrence-dialog footer button{flex:1;min-width:0;padding:10px 8px;min-height:44px}
 .pf-recurrence-dialog [data-installment-fields] .pf-secondary{margin-top:8px;min-height:44px;padding:8px}
+
+/* The two Save actions use the same disabled state as Recurring. */
+.pf-calculator>button.pf-calc-save:disabled,.pf-calculator-entry [data-save-another]:disabled{background:#e6eaf0;border-color:#c8d0da;color:#929dab;opacity:1;cursor:not-allowed;box-shadow:none}
+.pf-payee-dialog footer:has([data-payee-clear]){display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px}
+.pf-payee-dialog footer:has([data-payee-clear]) button{padding-inline:8px}
