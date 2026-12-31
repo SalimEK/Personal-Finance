@@ -119,3 +119,6 @@ Transfer actions and selected yellow controls now share the exact same gold fill
 
 ### Build 58 — Recurring prerequisites
 Only a positive valid transaction amount and expense category are required to open Recurring. Payee, subcategory and account selection do not gate the picker; normal transaction save validation remains in place.
+
+### Build 59 — reimbursement toggle and consistent amount spacing
+Tap Reimbursable to fill the full expense, tap again to clear the optional amount and restore the neutral row. Manual editing remains available and the placeholder is removed. Tip and reimbursement amount fields have matching vertical insets.

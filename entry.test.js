@@ -717,5 +717,5 @@ test('reimbursement autofill calculates the complete USD expense and blank cance
  h.root.querySelector('[data-reimburse-full]').click();assert.match(h.root.err.textContent,/Enter transaction amount first/);
  h.root.set('amount','895000');h.root.set('fx','89500');h.root.set('payee','QA shop');
  h.root.querySelector('[data-reimburse-full]').click();assert.equal(h.root.controls.reimbursementExpected.value,'10');
- h.root.set('reimbursementExpected','');h.root.submit();assert.equal(h.state.transactions.at(-1).reimbursementExpectedUSD,undefined);
+ h.root.querySelector('[data-reimburse-full]').click();assert.equal(h.root.controls.reimbursementExpected.value,'');h.root.submit();assert.equal(h.state.transactions.at(-1).reimbursementExpectedUSD,undefined);
 });

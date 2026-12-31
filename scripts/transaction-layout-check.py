@@ -102,13 +102,18 @@ with sync_playwright() as p:
  assert 'filled' not in pg.locator('[data-tip-row]').get_attribute('class')
  pg.locator('[name=tipAmount]').fill('2')
  assert pg.locator('[name=reimbursementExpected]').is_enabled()
+ assert pg.locator('[name=reimbursementExpected]').get_attribute('placeholder') is None
  pg.locator('[data-reimburse-full]').click()
  assert pg.locator('[name=reimbursementExpected]').input_value()=='20'
  assert 'filled' in pg.locator('[data-reimburse-row]').get_attribute('class')
- pg.locator('[name=reimbursementExpected]').fill('')
+ pg.locator('[data-reimburse-full]').click()
+ assert pg.locator('[name=reimbursementExpected]').input_value()==''
  assert 'filled' not in pg.locator('[data-reimburse-row]').get_attribute('class')
+ assert pg.locator('[data-reimburse-full]').get_attribute('aria-pressed')=='false'
  pg.locator('[data-reimburse-full]').click()
  pg.locator('[name=reimbursementExpected]').fill('10')
+ insets=pg.evaluate('''()=>['[data-tip-row]','[data-reimburse-row]'].map(s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),a=e.querySelector('input').getBoundingClientRect();return [Math.round(a.top-r.top),Math.round(r.bottom-a.bottom),Math.round(r.height)]})''')
+ assert insets[0]==insets[1] and insets[0][0]==insets[0][1],insets
  report('expense-filled')
  pg.locator('[data-calc-key="C"]').click()
  assert pg.locator('[data-entry-recurrence]').is_disabled()
