@@ -96,3 +96,45 @@ test('category history defaults to all dates while current cycle budget remains 
  assert.match(html,/Older market/);assert.match(html,/12.87/);
  assert.match(html,/Current pay cycle/);
 });
+
+test('new recurring bill defaults follow chosen category until explicitly set; existing schedules stay assigned',async()=>{
+ const C=await import('./core.js'),state=demoState();
+ state.settings.defaultAccountId='cash';C.setCategoryDefaultAccount(state,'home','wallet');
+ const original=structuredClone(state.bills);
+ const control=value=>({value,handlers:{},addEventListener(type,fn){this.handlers[type]=fn},scrollIntoView(){}});
+ const root=screen();let html='',fields={},buttons={},form=null,holder={innerHTML:''};
+ Object.defineProperty(root,'innerHTML',{get(){return html},set(value){
+  html=value;fields={};buttons={};form=null;
+  const match=html.match(/<form[^>]*data-bill-form>[\s\S]*?<\/form>/);
+  if(match){
+   for(const m of match[0].matchAll(/<select name="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)){
+    const opts=[...m[2].matchAll(/<option value="([^"]*)"([^>]*)>/g)];
+    fields[m[1]]=control((opts.find(x=>x[2].includes('selected'))||opts[0])?.[1]||'');
+   }
+   for(const m of match[0].matchAll(/<input name="([^"]+)"[^>]*>/g))fields[m[1]]=control(m[0].match(/value="([^"]*)"/)?.[1]||'');
+   form=control('');form.elements={namedItem:n=>fields[n]||null};form.querySelector=s=>s==='[data-bill-rates]'?holder:null;
+  }
+  buttons['[data-new-bill]']=control('');
+  buttons['[data-cancel-bill]']=control('');
+  const edit=control('');edit.dataset={billEdit:'internet'};buttons['[data-bill-edit]']=edit;
+ }});
+ root.querySelector=selector=>selector==='[data-bill-form]'?form:fields[selector.match(/select\[name="([^"]+)"\]/)?.[1]]||null;
+ root.querySelectorAll=selector=>selector==='[data-bill-form]'?(form?[form]:[]):selector==='[data-bill-form] select[name="categoryId"]'?(fields.categoryId?[fields.categoryId]:[]):buttons[selector]?[buttons[selector]]:[];
+ const ctx={state,date:'2026-12-28',privacy:false,onChange(){throw Error('Draft selection must not write state.');},navigate(){},openEntry(){}};
+ try{
+  renderView('bills',root,ctx);buttons['[data-new-bill]'].handlers.click({});
+  assert.equal(fields.accountId.value,C.defaultAccount(state,{categoryId:fields.categoryId.value}).id);
+  fields.categoryId.value='home';fields.categoryId.handlers.change({});
+  assert.equal(fields.accountId.value,'wallet');
+  fields.accountId.value='bank';fields.accountId.handlers.change({});
+  fields.categoryId.value='groceries';fields.categoryId.handlers.change({});
+  assert.equal(fields.accountId.value,'bank');
+  buttons['[data-cancel-bill]'].handlers.click({});
+  buttons['[data-bill-edit]'].handlers.click({});
+  const saved=original.find(x=>x.id==='internet');
+  assert.equal(fields.accountId.value,saved.accountId);assert.equal(fields.currency.value,saved.currency);
+  fields.categoryId.value='home';fields.categoryId.handlers.change({});
+  assert.equal(fields.accountId.value,saved.accountId);
+  assert.deepEqual(state.bills,original);
+ }finally{buttons['[data-cancel-bill]']?.handlers.click?.({});}
+});

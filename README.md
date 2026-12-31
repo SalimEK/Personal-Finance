@@ -56,3 +56,6 @@ Approved typography option 6: larger bold navy account names with up to two line
 
 ### Build 38 — Currency confirmation
 Before saving a new or amount/currency-edited expense, income or refund worth at least USD 10,000 (using its actual exchange rate), confirm the selected currency. Cancel preserves the unsaved entry; confirming retains the selected currency and proceeds through existing validation. Ordinary LBP entries are unaffected. Transfers and balance adjustments retain their existing workflow.
+
+### Build 39 — Master and category account defaults
+Settings retains the master account default. Spending and income Category Manager editors can inherit it or override it with an active account. New transactions and new recurring-bill drafts use the applicable default; explicit account choices take precedence. Existing recorded transactions and recurring schedules are never rewritten. Unavailable accounts fall back to the master or first active account.

@@ -119,3 +119,33 @@ test('Category Manager can add and rename custom spending categories and edit in
  after=store.getState();assert.equal(categoryManagerTotals(after).income.get(salary).subcategories.get('Main job'),100000);
  assert.deepEqual(after.transactions.map(t=>[t.id,t.amount,t.accountId,t.date,t.fx]),before.map(t=>[t.id,t.amount,t.accountId,t.date,t.fx]));assert.equal(C.validateState(after),true);
 }));
+
+test('category override editor saves independently of master, supports income and resets to inheritance',()=>harness(()=>{
+ const {s,books,salary}=fixture(),store=createStore({storage:memory(),makeDemo:()=>s});store.enterDemo();
+ store.update(d=>{d.settings.defaultAccountId='cash';});
+ const root=new El('root'),render=()=>renderSettings(root,{store,listsOnly:true});
+ const select=(details,name)=>details.find(x=>x.tagName==='select'&&x.attributes['aria-label']==='Default account for '+name);
+ let page=render(),cat=page.find(x=>x.dataset.detail==='category:'+books);
+ assert.equal(select(cat,'Books').value,'');
+ select(cat,'Books').value='bank';cat.find(x=>x.textContent==='Save category default account').listeners.click();
+ let saved=store.getState();assert.equal(C.defaultAccount(saved,{categoryId:books}).id,'bank');assert.equal(C.defaultAccount(saved,{categoryId:'groceries'}).id,'cash');
+ page=render();const inc=page.find(x=>x.dataset.detail==='income-category:'+salary);
+ select(inc,'Salary').value='lbp';inc.find(x=>x.textContent==='Save category default account').listeners.click();
+ saved=store.getState();assert.equal(C.defaultAccount(saved,{incomeCategoryId:salary}).id,'lbp');
+ assert.deepEqual(saved.transactions,s.transactions);assert.deepEqual(saved.bills,s.bills);
+ store.update(d=>{d.settings.defaultAccountId='lbp';});
+ saved=store.getState();assert.equal(C.defaultAccount(saved,{categoryId:'groceries'}).id,'lbp');assert.equal(C.defaultAccount(saved,{categoryId:books}).id,'bank');
+ page=render();cat=page.find(x=>x.dataset.detail==='category:'+books);select(cat,'Books').value='';cat.find(x=>x.textContent==='Save category default account').listeners.click();
+ assert.equal(C.defaultAccount(store.getState(),{categoryId:books}).id,'lbp');
+ const backup=store.parseBackup(store.backup());assert.equal(backup.state.incomeCategories.find(c=>c.id===salary).defaultAccountId,'lbp');
+}));
+test('unavailable category account falls back; malformed override is rejected',()=>{
+ const {s,books}=fixture();s.settings.defaultAccountId='cash';
+ C.setCategoryDefaultAccount(s,books,'bank');
+ s.accounts.find(a=>a.id==='bank').archived=true;
+ assert.equal(C.defaultAccount(s,{categoryId:books}).id,'cash');
+ assert.throws(()=>C.setCategoryDefaultAccount(s,books,'bank'),/active account/);
+ assert.throws(()=>C.setCategoryDefaultAccount(s,books,'missing'),/active account/);
+ s.categories.find(c=>c.id===books).defaultAccountId=123;
+ assert.throws(()=>C.validateState(s),/Invalid category default account/);
+});

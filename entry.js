@@ -136,7 +136,7 @@ export function renderEntry(root,ctx,opts={}){
  }
  let type=original?.type||(occ?'expense':template?.type||opts.type||'expense');
  if(!kinds[type])type='expense';
- const firstAcc=core.defaultAccount(s)||activeAccounts(s,[original?.accountId,src?.accountId,bill?.accountId])[0];
+ const firstAcc=core.defaultAccount(s,{categoryId:type==='expense'?opts.categoryId:undefined,incomeCategoryId:type==='income'?opts.incomeCategoryId:undefined})||activeAccounts(s,[original?.accountId,src?.accountId,bill?.accountId])[0];
  const templateAccount=template&&activeAccounts(s).find(a=>a.id===template.accountId);
  const templateCat=template&&activeCats(s).find(a=>a.id===template.categoryId);
  const splitSource=!!src?.allocations?.length;
@@ -167,6 +167,20 @@ export function renderEntry(root,ctx,opts={}){
  model.incomeSubcategory=original?.incomeSubcategory||opts.incomeSubcategory||template?.incomeSubcategory||'';
  if(!core.incomeCategories(s).find(c=>c.id===model.incomeCategoryId)?.subcategories.includes(model.incomeSubcategory))model.incomeSubcategory='';
  const recurrenceEligible=()=>model.type==='expense'&&!occ&&!src&&!original?.occurrenceId&&!model.split&&!model.payments;
+ // Explicit account choices (including linked bills and favourites) are never
+ // overwritten by subsequent category selection within the same draft.
+ let accountExplicit=!!(original||occ||src||template||opts.accountId),currencyExplicit=!!(original||occ||src||template);
+ function applyCategoryDefault(){
+  if(accountExplicit||model.payments||model.cashChange||!['expense','income'].includes(model.type))return;
+  const selected=core.defaultAccount(s,{categoryId:model.type==='expense'?model.categoryId:undefined,incomeCategoryId:model.type==='income'?model.incomeCategoryId:undefined});
+  if(!selected||selected.id===model.accountId)return;
+  const previous=s.accounts.find(a=>a.id===model.accountId);
+  model.accountId=selected.id;
+  if(previous?.currency!==selected.currency){
+   if(!currencyExplicit&&!String(model.amount||'').trim())model.currency=selected.currency;
+   model.accountAmount='';model.fx='';
+  }
+ }
  let calculatorEvaluated=false;
   let extraOpen=!!(model.split||model.tipAmount||original||occ||src),noteOpen=!!model.note;
  const candidates=occ&&!original?core.existingBillExpenses(s,occ.id,asof):[];
@@ -406,19 +420,19 @@ export function renderEntry(root,ctx,opts={}){
   }catch(e){error(err,e.message);}});
 
   root.querySelector('[data-entry-back]').onclick=()=>ctx.closeEntry();
-  root.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{read();model.type=b.dataset.kind;model.fx='';model.withTransferFee=false;model.tipAmount='';model.cashChange=false;model.recurrence=null;model.split=null;model.payments=null;model.categoryId='';model.subcategory='';model.incomeCategoryId='';model.incomeSubcategory='';model.refundOf='';if(model.type==='transfer')model.currency=acct?.currency||'USD';if(model.type!=='transfer'){model.toAccountId='';model.toAmount=''}draw();});
-  root.querySelector('[name=accountId]').onchange=e=>{if(model.payments){const selected=f.accountId.value;if(model.payments.slice(1).some(p=>p.accountId===selected)){f.accountId.value=model.accountId;error(err,'Choose an account not already used in this payment.');return;}read();model.payments[0].amount='';model.payments[0].fx='';draw();return;}const old=acct?.currency;const next=s.accounts.find(a=>a.id===f.accountId.value)?.currency;if(next!=='USD'&&model.cashChange&&!window.confirm('Changing the paying account currency removes the cash-change details. Continue?')){f.accountId.value=model.accountId;return}if(next!==old&&(f.accountAmount?.value||f.fx?.value||(['transfer','adjustment'].includes(model.type)&&f.amount.value))&&!window.confirm('Changing account currency clears amounts or rates that no longer apply. Continue?')){f.accountId.value=model.accountId;return}read();if(s.accounts.find(a=>a.id===model.accountId)?.currency!==old){if(['transfer','adjustment'].includes(model.type)){model.amount='';model.currency=s.accounts.find(a=>a.id===model.accountId)?.currency||'USD';}model.accountAmount='';model.fx='';model.feeAmount='';if(next!=='USD')model.cashChange=false;}if(model.toAccountId===model.accountId)model.toAccountId='';draw();};
+  root.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{read();model.type=b.dataset.kind;model.fx='';model.withTransferFee=false;model.tipAmount='';model.cashChange=false;model.recurrence=null;model.split=null;model.payments=null;model.categoryId='';model.subcategory='';model.incomeCategoryId='';model.incomeSubcategory='';model.refundOf='';if(model.type==='transfer')model.currency=acct?.currency||'USD';if(model.type!=='transfer'){model.toAccountId='';model.toAmount=''}applyCategoryDefault();draw();});
+  root.querySelector('[name=accountId]').onchange=e=>{if(model.payments){const selected=f.accountId.value;if(model.payments.slice(1).some(p=>p.accountId===selected)){f.accountId.value=model.accountId;error(err,'Choose an account not already used in this payment.');return;}read();accountExplicit=true;model.payments[0].amount='';model.payments[0].fx='';draw();return;}const old=acct?.currency;const next=s.accounts.find(a=>a.id===f.accountId.value)?.currency;if(next!=='USD'&&model.cashChange&&!window.confirm('Changing the paying account currency removes the cash-change details. Continue?')){f.accountId.value=model.accountId;return}if(next!==old&&(f.accountAmount?.value||f.fx?.value||(['transfer','adjustment'].includes(model.type)&&f.amount.value))&&!window.confirm('Changing account currency clears amounts or rates that no longer apply. Continue?')){f.accountId.value=model.accountId;return}read();accountExplicit=true;if(s.accounts.find(a=>a.id===model.accountId)?.currency!==old){if(['transfer','adjustment'].includes(model.type)){model.amount='';model.currency=s.accounts.find(a=>a.id===model.accountId)?.currency||'USD';}model.accountAmount='';model.fx='';model.feeAmount='';if(next!=='USD')model.cashChange=false;}if(model.toAccountId===model.accountId)model.toAccountId='';draw();};
   if(f.toAccountId)f.toAccountId.onchange=()=>{if(f.toAmount?.value&&!window.confirm('Changing destination clears the entered received amount. Continue?')){f.toAccountId.value=model.toAccountId;return}read();model.toAmount='';model.fx=scopedFX(s,model.fx,fxCodes,[native,s.accounts.find(a=>a.id===model.toAccountId)?.currency],[model.accountId,model.toAccountId]);model.savingsContribution=!['savings','reserve'].includes(s.accounts.find(a=>a.id===model.accountId)?.kind)&&['savings','reserve'].includes(s.accounts.find(a=>a.id===model.toAccountId)?.kind);draw();};
-  if(f.currency)f.currency.onchange=()=>{if(f.amount.value&&!window.confirm('Changing transaction currency clears the entered amount and rate. Continue?')){f.currency.value=model.currency;return}read();model.amount='';model.tipAmount='';model.cashChange=false;model.recurrence=null;if(model.payments)model.payments.forEach(p=>{p.amount='';p.fx='';});if(model.split)model.split.forEach(a=>a.amount='');model.accountAmount='';model.fx='';draw();};
-  if(f.incomeCategoryId)f.incomeCategoryId.onchange=()=>{read();model.incomeSubcategory='';draw();};
-  if(f.categoryId)f.categoryId.onchange=()=>{read();model.subcategory='';draw();};
+  if(f.currency)f.currency.onchange=()=>{if(f.amount.value&&!window.confirm('Changing transaction currency clears the entered amount and rate. Continue?')){f.currency.value=model.currency;return}read();currencyExplicit=true;model.amount='';model.tipAmount='';model.cashChange=false;model.recurrence=null;if(model.payments)model.payments.forEach(p=>{p.amount='';p.fx='';});if(model.split)model.split.forEach(a=>a.amount='');model.accountAmount='';model.fx='';draw();};
+  if(f.incomeCategoryId)f.incomeCategoryId.onchange=()=>{read();model.incomeSubcategory='';applyCategoryDefault();draw();};
+  if(f.categoryId)f.categoryId.onchange=()=>{read();model.subcategory='';applyCategoryDefault();draw();};
   if(f.date)f.date.onchange=()=>{read();draw();};
   if(f.reimbursable)f.reimbursable.onchange=()=>{read();draw();};
   function applyPrevious(p){
    if(f.payee){f.payee.value=p;f.payee.dispatchEvent?.(new Event('change',{bubbles:true}));}read();model.payee=p;
    const records=s.transactions.filter(t=>t.type===model.type&&core.payeeKey(t.payee)===core.payeeKey(p)).sort((a,b)=>b.date.localeCompare(a.date));
    if(!model.split&&!reimbursement&&records.length){
-     if(!model.categoryId&&cats.some(a=>a.id===records[0].categoryId))model.categoryId=records[0].categoryId;
+     if(!model.categoryId&&cats.some(a=>a.id===records[0].categoryId)){model.categoryId=records[0].categoryId;applyCategoryDefault();}
      const previous=records.flatMap(core.transactionAllocations).find(a=>a.categoryId===model.categoryId&&a.subcategory);
      if(!model.subcategory&&previous?.subcategory&&cats.find(a=>a.id===model.categoryId)?.subcategories.includes(previous.subcategory))model.subcategory=previous.subcategory;
    }
@@ -431,7 +445,7 @@ export function renderEntry(root,ctx,opts={}){
   }
   root.querySelector('[data-income-category-new]')?.addEventListener('click',()=>{try{
     const name=window.prompt('New income category');if(name===null)return;let created;
-    commitList(next=>{created=core.addIncomeCategory(next,name);},()=>{model.incomeCategoryId=created.id;model.incomeSubcategory='';});
+    commitList(next=>{created=core.addIncomeCategory(next,name);},()=>{model.incomeCategoryId=created.id;model.incomeSubcategory='';applyCategoryDefault();});
   }catch(e){error(err,e.message)}});
   root.querySelector('[data-income-subcategory-new]')?.addEventListener('click',()=>{try{
     const name=window.prompt('New income subcategory');if(name===null)return;
@@ -700,7 +714,7 @@ export function renderAccounts(root,ctx,accountId){
   const retire=(archive)=>{try{if(archive&&hasBills)throw Error('Move or deactivate recurring bills assigned to this account before closing it.');if(archive&&balance(a)!==0)throw Error('Settle the remaining account balance before closing. Transfer the money or reconcile the actual closing balance.');if(archive&&!window.confirm('Close this account? Its transaction history stays available, but it will not appear in active account selection.'))return;const next=copy(s),x=next.accounts.find(x=>x.id===a.id);x.archived=archive;if('active' in x)x.active=!archive;core.assertAccountChangesAllowed(s,next);ctx.onChange(next);}catch(e){error(err,e.message);}};
   root.querySelector('[data-archive-account]')?.addEventListener('click',()=>retire(true));
   root.querySelector('[data-restore-account]')?.addEventListener('click',()=>retire(false));
-  root.querySelector('[data-delete-account]')?.addEventListener('click',()=>{if(!canDelete)return;if(!confirm('Permanently delete this unused zero-balance account?'))return;try{const next=copy(s);next.accounts=next.accounts.filter(x=>x.id!==a.id);if(next.settings.defaultAccountId===a.id)delete next.settings.defaultAccountId;core.assertAccountChangesAllowed(s,next);ctx.onChange(next);}catch(e){error(err,e.message);}});
+  root.querySelector('[data-delete-account]')?.addEventListener('click',()=>{if(!canDelete)return;if(!confirm('Permanently delete this unused zero-balance account?'))return;try{const next=copy(s);next.accounts=next.accounts.filter(x=>x.id!==a.id);if(next.settings.defaultAccountId===a.id)delete next.settings.defaultAccountId;for(const cat of [...next.categories,...core.incomeCategories(next)])if(cat.defaultAccountId===a.id)delete cat.defaultAccountId;core.assertAccountChangesAllowed(s,next);ctx.onChange(next);}catch(e){error(err,e.message);}});
  }
  if(selected)detail(selected);else list();
 }

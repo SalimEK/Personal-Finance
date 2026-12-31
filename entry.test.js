@@ -578,3 +578,58 @@ test('currency confirmation checks calculator result and edited amount, not unch
   assert.equal(prompts,3);assert.equal(h.state.transactions.at(-1).amount,1000000);
  }finally{delete globalThis.window}
 });
+
+test('master and category defaults preselect new entry, without overriding explicit account',async()=>{
+ const C=await import('./core.js'),h=harness(demoState());
+ h.state.settings.defaultAccountId='cash';
+ C.setCategoryDefaultAccount(h.state,'groceries','bank');
+ renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries'});
+ assert.equal(h.root.controls.accountId.value,'bank');
+ renderEntry(h.root,h.ctx,{type:'expense',categoryId:'home'});
+ assert.equal(h.root.controls.accountId.value,'cash');
+ renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries',accountId:'wallet'});
+ assert.equal(h.root.controls.accountId.value,'wallet');
+ h.root.set('categoryId','home');h.root.controls.categoryId.onchange();
+ assert.equal(h.root.controls.accountId.value,'wallet');
+ renderEntry(h.root,h.ctx,{type:'expense'});
+ h.root.set('categoryId','groceries');h.root.controls.categoryId.onchange();
+ assert.equal(h.root.controls.accountId.value,'bank');
+ h.root.set('accountId','wallet');h.root.controls.accountId.onchange();
+ h.root.set('categoryId','home');h.root.controls.categoryId.onchange();
+ assert.equal(h.root.controls.accountId.value,'wallet');
+ h.root.set('amount','15');h.root.set('payee','Default account QA');h.root.submit();
+ assert.equal(h.state.transactions.at(-1).accountId,'wallet');
+ assert.equal(h.state.settings.defaultAccountId,'cash');
+ assert.equal(h.state.categories.find(x=>x.id==='groceries').defaultAccountId,'bank');
+});
+test('category currency default changes only before amount or currency selection; no typed amount is silently reinterpreted',async()=>{
+ const C=await import('./core.js'),h=harness(demoState());
+ h.state.settings.defaultAccountId='cash';h.state.accounts.push({id:'lbp-qa',name:'LBP cash',currency:'LBP',opening:10000000});
+ C.setDefaultExchangeRate(h.state,'89500');C.setCategoryDefaultAccount(h.state,'groceries','lbp-qa');
+ renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries'});
+ assert.equal(h.root.controls.currency.value,'LBP');
+ renderEntry(h.root,h.ctx,{type:'expense'});
+ h.root.set('categoryId','groceries');h.root.controls.categoryId.onchange();
+ assert.equal(h.root.controls.currency.value,'LBP');
+ renderEntry(h.root,h.ctx,{type:'expense'});h.root.set('amount','20');
+ h.root.set('categoryId','groceries');h.root.controls.categoryId.onchange();
+ assert.equal(h.root.controls.accountId.value,'lbp-qa');assert.equal(h.root.controls.currency.value,'USD');
+ assert.equal(h.root.controls.amount.value,'20');assert.equal(h.root.controls.accountAmount.value,'');
+});
+test('income category override applies to new income; existing expense and recurring bill retain saved accounts',async()=>{
+ const C=await import('./core.js'),h=harness(demoState());
+ h.state.settings.defaultAccountId='cash';
+ const income=C.addIncomeCategory(h.state,'Salary QA').id;
+ C.setCategoryDefaultAccount(h.state,income,'bank');
+ C.setCategoryDefaultAccount(h.state,'bills','wallet');
+ renderEntry(h.root,h.ctx,{type:'income',incomeCategoryId:income});
+ assert.equal(h.root.controls.accountId.value,'bank');
+ renderEntry(h.root,h.ctx,{type:'income'});h.root.set('incomeCategoryId',income);h.root.controls.incomeCategoryId.onchange();
+ assert.equal(h.root.controls.accountId.value,'bank');
+ const existing=h.state.transactions.find(t=>t.type==='expense'&&!t.occurrenceId);
+ renderEntry(h.root,h.ctx,{transactionId:existing.id});assert.equal(h.root.controls.accountId.value,existing.accountId);
+ const bills=structuredClone(h.state.bills);
+ renderEntry(h.root,h.ctx,{occurrenceId:'internet@2027-01-02'});
+ assert.equal(h.root.controls.accountId.value,bills.find(b=>b.id==='internet').accountId);
+ assert.deepEqual(h.state.bills,bills);
+});

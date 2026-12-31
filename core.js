@@ -187,6 +187,7 @@ function validateIncomeCategories(s){
    ensure(Array.isArray(c.subcategories)&&c.subcategories.length<=1000,'Invalid income subcategories.');
    const subs=new Set;for(const sub of c.subcategories){const value=incomeLabel(sub,'Income subcategory');ensure(!subs.has(incomeKey(value)),'Duplicate income subcategory.');subs.add(incomeKey(value));}
    if(c.archived!==undefined)ensure(typeof c.archived==='boolean','Invalid income category archive flag.');
+   if(c.defaultAccountId!==undefined)ensure(typeof c.defaultAccountId==='string','Invalid category default account.');
    ensure(!s.categories.some(x=>x.id===c.id),'Income and spending categories must have different IDs.');
  }
  return keys;
@@ -791,9 +792,18 @@ export function priorCycles(s,date=stateDate(s),count=6,sameElapsed=true){
   });
 }
 // The same six favourites drive the overview and the quick-entry sheet.
-export function defaultAccount(s){
+export function defaultAccount(s,{categoryId,incomeCategoryId}={}){
  const active=s.accounts.filter(a=>!a.archived&&a.active!==false);
- return active.find(a=>a.id===s.settings.defaultAccountId)||active[0]||null;
+ const category=incomeCategoryId?incomeCategories(s).find(c=>c.id===incomeCategoryId):s.categories.find(c=>c.id===categoryId);
+ const override=category&&!category.archived&&category.active!==false?active.find(a=>a.id===category.defaultAccountId):null;
+ return override||active.find(a=>a.id===s.settings.defaultAccountId)||active[0]||null;
+}
+export function setCategoryDefaultAccount(s,categoryId,accountId){
+ const category=[...s.categories,...incomeCategories(s)].find(c=>c.id===categoryId);
+ ensure(category&&!category.archived&&category.active!==false,'Choose an active category.');
+ if(accountId){ensure(typeof accountId==='string'&&s.accounts.some(a=>a.id===accountId&&!a.archived&&a.active!==false),'Choose an active account.');category.defaultAccountId=accountId;}
+ else{ensure(accountId===''||accountId==null,'Invalid default account.');delete category.defaultAccountId;}
+ return s;
 }
 export function favoriteCategories(s,categories=s.categories){
   const active=categories.filter(c=>!c.archived&&c.active!==false);
@@ -1167,6 +1177,7 @@ export function validateState(s){
     nonempty(c.name,'Category name');
     ensure(Array.isArray(c.subcategories),'Subcategories must be a list.');
     if(c.spendingType!==undefined)ensure(['fixed','variable','discretionary','unclassified'].includes(c.spendingType),'Invalid category spending type.');
+   if(c.defaultAccountId!==undefined)ensure(typeof c.defaultAccountId==='string','Invalid category default account.');
     const set=new Set();for(const ss of c.subcategories){const item=nonempty(ss,'Subcategory');ensure(!set.has(item.toLowerCase()),'Duplicate subcategory.');set.add(item.toLowerCase());}
   }
   validateIncomeCategories(s);

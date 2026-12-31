@@ -326,7 +326,8 @@ function renderBills(container,ctx,date){
  html+=card('<div class="v-row"><h2>Recurring bills</h2>'+btn('＋ New bill','data-new-bill','v-primary')+'</div>'+[['repeat','Repeating bills'],['subscription','Subscriptions'],['installment','Installment plans']].map(([kind,label])=>{const rows=state.bills.filter(x=>(x.kind||'repeat')===kind&&(x.active!==false||x.paused));return '<h3>'+e(label)+'</h3><div class="v-list">'+(rows.map(ruleHtml).join('')||'<div class="v-empty">No '+label.toLowerCase()+'.</div>')+'</div>'}).join(''));
  const ended=state.bills.filter(x=>x.active===false&&!x.paused);if(ended.length)html+=card('<details><summary>Ended schedules · history retained</summary>'+ended.map(ruleHtml).join('')+'</details>');
  if(editingBill!==null){
- const selected=b||{name:'',amount:0,currency:'USD',fx:C.defaultFxFor(state,['USD',accounts[0]?.currency],[accounts[0]?.id]),accountId:accounts[0]?.id||'',categoryId:categories[0]?.id||'',day:parseInt(date.slice(8),10),frequency:'monthly',mode:'manual',start:date};
+ const preferred=C.defaultAccount(state,{categoryId:categories[0]?.id}),defaultCurrency=preferred?.currency||'USD';
+ const selected=b||{name:'',amount:0,currency:defaultCurrency,fx:C.defaultFxFor(state,[defaultCurrency],[preferred?.id]),accountId:preferred?.id||'',categoryId:categories[0]?.id||'',day:parseInt(date.slice(8),10),frequency:'monthly',mode:'manual',start:date};
  html+=card('<h2>'+e(b?'Change future schedule':'New recurring bill')+'</h2><form class="v-form" data-bill-form>'+field('Name / payee','<input name="name" required maxlength="120" value="'+e(selected.name)+'">')+'<div class="v-grid2"><div data-regular-bill-amount>'+field('Expected amount','<input name="amount" inputmode="decimal" required value="'+e(fmtInput(selected.amount,selected.currency))+'">')+'</div>'+field('Currency','<select name="currency">'+opts(C.availableCurrencies(state).map(c=>[c,c]),selected.currency)+'</select>')+'<div data-bill-rates>'+billRateFields(selected.fx,[selected.currency,accounts.find(a=>a.id===selected.accountId)?.currency])+'</div>'+field('Pay from account','<select name="accountId" required>'+opts(accounts.map(a=>[a.id,a.name+' ('+a.currency+')']),selected.accountId)+'</select>')+field('Category','<select name="categoryId" required>'+opts(categories.map(c=>[c.id,c.name]),selected.categoryId)+'</select>')+field('Subcategory','<select name="subcategory">'+opts([['','None'],...(categories.find(c=>c.id===selected.categoryId)?.subcategories||[]).map(x=>[x,x])],selected.subcategory||'')+'</select>')+field('First scheduled date','<input name="start" type="date" required value="'+e(selected.start)+'">')+(b?field('Change takes effect','<input name="effectiveDate" type="date" min="'+e(date)+'" required value="'+e(date)+'">'):'')+field('Monthly / yearly due day','<input name="day" type="number" min="1" max="31" step="1" value="'+e(selected.day??Number(selected.start.slice(8)))+'" required>')+'</div>'+recurrenceFields(selected,{currency:selected.currency,amount:selected.amount,legacy:b?.mode==='auto'&&!b?.autoRecordFrom})+'<p>Day/week intervals use the first date. Month/year intervals use its month and the chosen due day (or the last day of shorter months). Edits change future schedules without altering posted payments. Installments use the first scheduled date for the first payment.</p><div class="v-actions"><button type="submit" class="v-primary">Save recurring bill</button>'+btn('Cancel','data-cancel-bill')+'</div></form>');
  }
  html+=card('<h2>Reminders</h2><p>Overdue and upcoming bills appear here and in your Activity calendar while the app is open. Calendar reminder exports can be added to your device calendar; notifications depend on your calendar settings. No live bank connection or background charge detection.</p>');
@@ -338,18 +339,27 @@ function renderBills(container,ctx,date){
  bind(container,'[data-bill-archive]','click',(_,el)=>{if(confirm('End future occurrences? Past payments and historical bills remain.'))mutate(ctx,d=>C.archiveBill(d,el.dataset.billArchive,date))});
  bind(container,'[data-bill-pause]','click',(_,el)=>{const finite=state.bills.find(b=>b.id===el.dataset.billPause)?.kind==='installment';if(confirm(finite?'Pause this installment plan? Actual payments remain. When resumed, every unpaid installment will move to new dates.':'Pause future occurrences? Past payments are retained.'))mutate(ctx,d=>C.pauseBill(d,el.dataset.billPause,date))});
  bind(container,'[data-bill-resume]','click',(_,el)=>{const finite=state.bills.find(b=>b.id===el.dataset.billResume)?.kind==='installment';if(confirm(finite?'Resume this installment plan and move all unpaid payments to the next scheduled dates? Actual paid history and amounts are unchanged.':'Resume future occurrences from today? Skipped dates while paused will not be recorded.'))mutate(ctx,d=>C.resumeBill(d,el.dataset.billResume,date))});
- bind(container,'[data-bill-form] select[name="categoryId"]','change',(_,el)=>{const sub=container.querySelector('select[name="subcategory"]');sub.innerHTML=opts([['','None'],...(categories.find(c=>c.id===el.value)?.subcategories||[]).map(x=>[x,x])],'')});
+ let billAccountExplicit=!!b,refreshBillRates=()=>{};
+ bind(container,'[data-bill-form] select[name="categoryId"]','change',(_,el)=>{
+  const sub=container.querySelector('select[name="subcategory"]');sub.innerHTML=opts([['','None'],...(categories.find(c=>c.id===el.value)?.subcategories||[]).map(x=>[x,x])],'');
+  if(!billAccountExplicit){
+   const account=container.querySelector('select[name="accountId"]'),preferred=C.defaultAccount(state,{categoryId:el.value});
+   if(account&&preferred&&account.value!==preferred.id){account.value=preferred.id;refreshBillRates();}
+  }
+ });
  const form=container.querySelector('[data-bill-form]');if(form){
   wireRecurrenceFields(form,()=>form.elements.namedItem('currency').value);
   form.elements.namedItem('start').addEventListener('change',e=>form.elements.namedItem('day').value=Number(e.target.value.slice(8)));
   let priorRateCodes=C.foreignCurrencies(form.elements.namedItem('currency').value,accounts.find(a=>a.id===form.elements.namedItem('accountId').value)?.currency);
-  for(const fieldName of ['currency','accountId'])form.elements.namedItem(fieldName)?.addEventListener('change',()=>{
+  refreshBillRates=()=>{
    const holder=form.querySelector('[data-bill-rates]');if(!holder)return;
    const previous=Object.fromEntries(priorRateCodes.map(code=>[code,form.elements.namedItem('fx'+(priorRateCodes.length>1?code:''))?.value||'']));
    const accountId=form.elements.namedItem('accountId').value,codes=C.foreignCurrencies(form.elements.namedItem('currency').value,accounts.find(a=>a.id===accountId)?.currency);
    const rates=Object.fromEntries(codes.map(code=>[code,previous[code]||C.currencyRate(state,code,accountId)]));
    holder.innerHTML=billRateFields(rates,codes);priorRateCodes=codes;
-  });
+  };
+  form.elements.namedItem('currency')?.addEventListener('change',refreshBillRates);
+  form.elements.namedItem('accountId')?.addEventListener('change',()=>{billAccountExplicit=true;refreshBillRates();});
  }
  bind(container,'[data-bill-form]','submit',(ev,form)=>{
   ev.preventDefault();const f=Object.fromEntries(new FormData(form)),name=f.name.trim(),currency=f.currency,

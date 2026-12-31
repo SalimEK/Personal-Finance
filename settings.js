@@ -359,12 +359,25 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
    const totals=categoryManagerTotals(state),hidden=effectivePrivacy(),money=n=>hidden?'••••':Core.formatMoney(n,'USD');
    const catNew=field('New category');lists.append(node(el('div','pf-draft-field-group'),catNew.wrap,btn('Add category',()=>edit(s=>addCategory(s,catNew.inp.value)))));
    const presets=Core.createState().categories;
+   function categoryAccountField(c){
+    const active=state.accounts.filter(a=>!a.archived&&a.active!==false),master=Core.defaultAccount(state);
+    const label=el('label','pf-setting-field','Default account'),select=el('select');
+    select.setAttribute('aria-label','Default account for '+c.name);
+    const inherited=el('option',null,'Use master default'+(master?' · '+master.name+' ('+master.currency+')':''));inherited.value='';select.append(inherited);
+    for(const a of active){const opt=el('option',null,a.name+' · '+a.currency);opt.value=a.id;select.append(opt)}
+    select.value=active.some(a=>a.id===c.defaultAccountId)?c.defaultAccountId:'';
+    select.disabled=!!c.archived||c.active===false;
+    label.append(select);
+    const save=btn('Save category default account',()=>edit(s=>Core.setCategoryDefaultAccount(s,c.id,select.value),'Category default account saved.'));
+    save.disabled=select.disabled;
+    return node(el('div','pf-draft-field-group'),label,save,para(c.defaultAccountId&&!active.some(a=>a.id===c.defaultAccountId)?'The saved account is unavailable. New entries use the master default.':'Only affects new entries in this category. Existing transactions and recurring bills are unchanged.'));
+   }
    for(const c of state.categories){
     const total=totals.spending.get(c.id),details=el('details','pf-setting-details');details.dataset.detail='category:'+c.id;
     details.append(el('summary',null,c.name+(c.archived?' (Archived)':'')+' · '+money(total.total)));
     const body=el('div','pf-setting-detail-body');details.append(body);lists.append(details);
     const preset=presets.find(x=>x.id===c.id);
-    body.append(btn('View spending history',()=>onNavigate('categories',{categoryId:c.id})));
+    body.append(btn('View spending history',()=>onNavigate('categories',{categoryId:c.id})),categoryAccountField(c));
     // The current spending type is explicit, never inferred from the category name.
     const typeWrap=el('label','pf-setting-field','Spending type'),select=el('select');
     select.setAttribute('aria-label','Spending type for '+c.name);
@@ -398,7 +411,7 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
     const total=totals.income.get(c.id),details=el('details','pf-setting-details');details.dataset.detail='income-category:'+c.id;
     details.append(el('summary',null,c.name+(c.archived?' (Archived)':'')+' · '+money(total.total)));
     const body=el('div','pf-setting-detail-body');details.append(body);income.append(details);
-    body.append(btn('View income history',()=>onNavigate('income',{incomeCategoryId:c.id,incomePeriod:'all'})));
+    body.append(btn('View income history',()=>onNavigate('income',{incomeCategoryId:c.id,incomePeriod:'all'})),categoryAccountField(c));
     const name=field('Income category name','text',c.name),confirm=el('div','pf-setting-confirm');
     body.append(node(el('div','pf-draft-field-group'),name.wrap,btn('Rename category',()=>edit(s=>Core.renameIncomeCategory(s,c.id,name.inp.value)))));
     body.append(btn(c.archived?'Restore category':'Remove category',()=>{if(c.archived)edit(s=>Core.restoreIncomeCategory(s,c.id));else confirmAction(confirm,'Remove this income category? Referenced income and favourites are preserved and the category is archived.',()=>{store.update(s=>Core.removeIncomeCategory(s,c.id));refresh('Income category removed or archived.')},notify)},'danger'),confirm);
@@ -432,8 +445,8 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
 
  if(state){
   const active=state.accounts.filter(a=>!a.archived&&a.active!==false);
-  const entry=card(host,'Transaction entry','Choose which account is preselected for new transactions. An explicitly selected account, saved entry or linked bill always takes precedence.');
-  const group=el('form','pf-setting-form'),label=el('label','pf-setting-field','Default account'),select=el('select');
+  const entry=card(host,'Transaction entry','Master default for new transactions and new recurring bills. Category Manager can override it for individual spending or income categories. An explicitly selected account, saved favourite or existing recurring bill takes precedence.');
+  const group=el('form','pf-setting-form'),label=el('label','pf-setting-field','Master default account'),select=el('select');
   const first=el('option',null,'First active account');first.value='';select.append(first);
   for(const a of active){const option=el('option',null,a.name+' · '+a.currency);option.value=a.id;select.append(option)}
   select.value=active.some(a=>a.id===state.settings.defaultAccountId)?state.settings.defaultAccountId:'';
