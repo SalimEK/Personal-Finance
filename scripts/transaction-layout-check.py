@@ -31,6 +31,9 @@ with sync_playwright() as p:
  viewport(932,59,34)
  pg.locator('select[name=categoryId]').select_option('groceries')
  first=report('expense')
+ assert pg.locator('[name=tipAmount]').is_disabled()
+ assert pg.locator('[name=tipAmount]').get_attribute('placeholder') is None
+ assert pg.locator('[data-tip-row]').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(230, 234, 240)'
  warnings=[]
  pg.on('dialog',lambda d:warnings.append(d.message))
  pg.locator('[data-reimburse-full]').click()
@@ -119,6 +122,17 @@ with sync_playwright() as p:
  pg.locator('[data-calc-key="2"]').click()
  assert pg.locator('[data-entry-recurrence]').is_enabled()
  pg.locator('[data-calc-key="0"]').click()
+ assert pg.locator('[name=tipAmount]').is_enabled()
+ pg.locator('[name=tipAmount]').fill('21')
+ assert pg.locator('[name=tipAmount]').input_value()==''
+ assert pg.locator('[data-tip-warning]').is_visible() and 'Tip cannot exceed' in pg.locator('[data-tip-warning]').inner_text()
+ pg.locator('[name=tipAmount]').fill('2')
+ assert not pg.locator('[data-tip-warning]').is_visible()
+ pg.locator('[name=tipAmount]').fill('25')
+ assert pg.locator('[name=tipAmount]').input_value()=='2'
+ assert pg.locator('[data-tip-warning]').is_visible()
+ pg.locator('[name=tipAmount]').fill('3')
+ assert not pg.locator('[data-tip-warning]').is_visible()
  pg.locator('[name=tipAmount]').fill('2')
  assert pg.locator('[name=tipAmount]').evaluate('(e)=>parseFloat(getComputedStyle(e).fontSize)')>=16
  pg.locator('[name=tipAmount]').blur()
@@ -141,6 +155,7 @@ with sync_playwright() as p:
  pg.locator('[name=reimbursementExpected]').fill('10')
  insets=pg.evaluate('''()=>['[data-tip-row]','[data-reimburse-row]'].map(s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),a=e.querySelector('input').getBoundingClientRect();return [Math.round(a.top-r.top),Math.round(r.bottom-a.bottom),Math.round(r.height)]})''')
  assert insets[0]==insets[1] and insets[0][0]==insets[0][1],insets
+ assert pg.evaluate("Math.round(document.querySelector('[data-reimburse-row]').getBoundingClientRect().top-document.querySelector('[data-tip-row]').getBoundingClientRect().bottom)")==5
  report('expense-filled')
  pg.locator('[data-calc-key="C"]').click()
  assert pg.locator('[data-entry-recurrence]').is_disabled()
@@ -211,6 +226,21 @@ with sync_playwright() as p:
  assert save.is_disabled() and another.is_disabled()
  pg.locator('select[name=categoryId]').select_option('groceries')
  assert save.is_enabled() and another.is_enabled()
+ pg.locator('[name=tipAmount]').fill('5')
+ pg.locator('[data-calc-key="C"]').click()
+ assert pg.locator('[name=tipAmount]').is_disabled()
+ pg.locator('[data-calc-key="3"]').click()
+ assert pg.locator('[data-tip-warning]').is_visible()
+ save.click()
+ msg=pg.locator('[data-transaction-error]')
+ assert msg.is_visible() and 'cannot exceed' in msg.inner_text()
+ assert msg.evaluate('(e)=>{let r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight}')
+ another.click()
+ assert msg.is_visible() and 'cannot exceed' in msg.inner_text()
+ pg.locator('[name=tipAmount]').fill('')
+ assert not msg.is_visible()
+ pg.locator('[data-calc-key="C"]').click()
+ pg.locator('[data-calc-key="7"]').click()
  assert pg.locator('[name=payee]').input_value()==''
  assert pg.locator('[name=accountId] option[value=""]').count()==0
  date=pg.locator('[name=date]').input_value()

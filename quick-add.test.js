@@ -38,7 +38,7 @@ class Root {
  }
  }
  get innerHTML(){return this.html;}
- querySelector(s){if(s==='form')return this.form;if(s==='.quick-add-scroll')return this.scroll??={scrollTop:0};if(s==='.quick-add-error')return this.err;if(s==='.pf-entry-error')return this.err;if(s.startsWith('[name='))return this.controls[s.slice(6,-1)];const n=this.buttons[s];return Array.isArray(n)?n[0]:n||null;}
+ querySelector(s){if(s==='form')return this.form;if(s==='.quick-add-scroll')return this.scroll??={scrollTop:0};if(s==='.quick-add-error')return this.err;if(s==='.pf-entry-error'||s==='[data-transaction-error]')return this.err;if(s.startsWith('[name='))return this.controls[s.slice(6,-1)];const n=this.buttons[s];return Array.isArray(n)?n[0]:n||null;}
  querySelectorAll(s){const n=this.buttons[s];return Array.isArray(n)?n:n?[n]:[];}
  set(name,value){this.controls[name].value=value;}
  submit(){this.form.onsubmit({preventDefault(){}});if(!this.err.hidden)throw Error(this.err.textContent);}

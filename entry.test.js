@@ -35,7 +35,7 @@ class Root {
  }
  append(d){this.dialog=d;}
  get innerHTML(){return this.html;}
- querySelector(s){if(s==='form')return this.form;if(s==='.pf-entry-error')return this.err;if(s.startsWith('[name='))return this.controls[s.slice(6,-1)];const n=this.buttons[s];return Array.isArray(n)?n[0]:n||null;}
+ querySelector(s){if(s==='form')return this.form;if(s==='.pf-entry-error'||s==='[data-transaction-error]')return this.err;if(s.startsWith('[name='))return this.controls[s.slice(6,-1)];const n=this.buttons[s];return Array.isArray(n)?n[0]:n||null;}
  querySelectorAll(s){const n=this.buttons[s];return Array.isArray(n)?n:n?[n]:[];}
  set(name,value){this.controls[name].value=value;}
  submit(submitter){this.form.onsubmit({preventDefault(){},submitter});if(!this.err.hidden)throw Error(this.err.textContent);}
@@ -735,3 +735,13 @@ test('reimbursement autofill calculates the complete USD expense and blank cance
    renderEntry(h.root,h.ctx,{transactionId:tx.id});assert.equal(h.root.controls.payee.value,'');
   }
  });
+
+test('tip field is disabled until expense entry and rejects a tip greater than total',()=>{
+ const h=harness(demoState());renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries'});const tip=h.root.controls.tipAmount,amount=h.root.controls.amount;
+ assert.equal(tip.disabled,true);h.root.set('amount','20');amount.dispatchEvent({type:'input'});assert.equal(tip.disabled,false);
+ tip.value='25';tip.dispatchEvent({type:'input'});assert.equal(tip.value,'');
+ tip.value='5';tip.dispatchEvent({type:'input'});assert.equal(tip.value,'5');
+ tip.value='50';tip.dispatchEvent({type:'input'});assert.equal(tip.value,'5');
+ h.root.set('amount','2');amount.dispatchEvent({type:'input'});assert.throws(()=>h.root.submit(),/cannot exceed/);
+ tip.value='2';tip.dispatchEvent({type:'input'});h.root.submit();assert.equal(h.state.transactions.at(-1).tipAmount,200);
+});

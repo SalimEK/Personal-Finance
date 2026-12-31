@@ -128,3 +128,6 @@ The custom interval appears immediately after Frequency in both recurrence edito
 
 ### Build 61 — clear transaction requirements
 Both transaction save actions use the disabled grey state until amount and category are valid. Payee and subcategory are optional and a payee can be cleared. Account and date always default to valid selections and cannot be cleared; they remain editable. Recurring setup fields belong to the same draft, preventing the erroneous discard warning on save.
+
+### Build 62 — tip input guard and visible validation
+Tip included is greyed out until a positive expense amount exists; the Optional placeholder is removed. Excessive tip input is refused with an immediate message while the last valid tip is retained. If the expense is later reduced, the existing tip remains visible for correction, and Save gives a visible warning. Main transaction validation targets its own alert instead of the hidden Tags dialog.
