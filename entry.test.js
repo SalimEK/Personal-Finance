@@ -450,7 +450,7 @@ test('verification screen accepts an earlier statement date and recalculates its
  const C=await import('./core.js'),h=harness(demoState()),id='bank',past='2026-12-20',v=C.accountVerificationReview(h.state,id,past);
  renderAccounts(h.root,h.ctx,id);h.root.querySelector('[data-account-verify]').click();
  h.root.set('statementDate',past);h.root.controls.statementDate.onchange();
- assert.match(h.root.innerHTML,/Recorded balance on 2026-12-20/);
+ assert.match(h.root.innerHTML,/Recorded balance on<time datetime="2026-12-20">20 Dec 2026<\/time>/);
  h.root.set('statementBalance',String(v.balance/100));h.root.controls.statementBalance.oninput();
  h.root.submit();assert.equal(C.accountVerificationStatus(h.state,id).date,past);
 });

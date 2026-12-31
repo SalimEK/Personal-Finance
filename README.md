@@ -92,3 +92,6 @@ Optional browser regression: run the local server and `python scripts/mobile-lay
 
 ### Build 49 — unified transaction entry
 Expense, income and refund share the same transaction header, three type tabs, and stable amount/category/payee/subcategory/account/date anchors. Transfers retain their dedicated entry action. Notes, tags, receipt attachments and the full subcategory chooser use small dialogs; all selected/filled controls use the soft gold highlight without redundant checkmarks. The selected subcategory leads the quick chips. Expense splits, currency change, tip and reimbursement amounts are directly accessible. All existing allocations, ledger posting, receipt limits, linked refunds, recurring settings and editing actions remain intact. Expanded and historical forms may scroll deliberately rather than clip data.
+
+### Build 50 — statement date readability
+The recorded-balance card shows the full statement date on its own line in day–month–year format, without changing the selected date or verification logic.

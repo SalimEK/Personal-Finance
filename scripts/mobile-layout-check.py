@@ -29,6 +29,13 @@ with sync_playwright() as p:
   route('accounts',{'accountId':'bank'})
   inspect('ledger')
   page.locator('[data-account-verify]').click();inspect('verify',True,True)
+  date=page.locator('.pf-reconcile-current time')
+  assert date.inner_text()=='28 Dec 2026'
+  assert date.evaluate('''e=>{const r=e.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(e);const text=range.getBoundingClientRect();const title=document.createRange();title.selectNode(e.parentNode.firstChild);return getComputedStyle(e).display==='block' && title.getBoundingClientRect().bottom<=text.top+1 && range.getClientRects().length===1 && text.left>=r.left-1 && text.right<=r.right+1}''')
+  page.locator('[name=statementBalance]').fill('1650')
+  inspect('verify-discrepancy',True,True)
+  assert 'Discrepancy:' in page.locator('[data-verification-preview]').inner_text()
+
   page.locator('.pf-verification-row input').first.check()
   assert page.locator('[data-verification-count]').inner_text().startswith('1 of')
   page.locator('.pf-verification-rows').evaluate('(e)=>e.scrollTop=e.scrollHeight')

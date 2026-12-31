@@ -673,3 +673,6 @@ body[data-page=entry] #app {padding-bottom:var(--app-form-bottom);}
 .pf-entry-popup .pf-tag-chips button[hidden]{display:none}
 .pf-redesigned-entry .pf-entry-action.filled input[type=checkbox]{accent-color:#426590}
 .pf-redesigned-entry .pf-inline-amount>input::placeholder{color:#8395ac;font-size:13px;font-weight:400}
+
+/* Keep the verification statement date on one dedicated line. */
+.pf-account-verification .pf-reconcile-current time{display:block;white-space:nowrap}
