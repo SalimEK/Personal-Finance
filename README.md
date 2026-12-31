@@ -101,3 +101,6 @@ The verification screen lists transactions through the selected date with direct
 
 ### Build 52 — income and refund context
 Income shows actual received in the selected pay cycle through the chosen date, the remaining expected income (if configured), and the last recorded receipt from the selected payer. Refund entry offers an optional searchable original-expense link and displays original, previous linked returns and remaining refundable amounts in USD equivalents. Selection preserves the current receipt amount, account, notes and tags; linked split returns use the original category allocations. Standalone refunds remain supported, and the existing ledger cap prevents over-refunds.
+
+### Build 53 — consistent light yellow selection
+All yellow action/selection fills share a lighter palette. Split payment, LBP change and reimbursement retain native accessible controls without visual checkbox glyphs; active rows and positive tip amounts use the same gold highlight. No posting rules or stored values change.

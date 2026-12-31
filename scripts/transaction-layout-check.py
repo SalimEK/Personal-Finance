@@ -24,6 +24,15 @@ with sync_playwright() as p:
  viewport(932,59,34)
  pg.locator('select[name=categoryId]').select_option('groceries')
  first=report('expense')
+ split=pg.locator('.pf-highlight-toggle').filter(has=pg.locator('[name=splitPayment]'))
+ assert split.locator('input').evaluate('(e)=>getComputedStyle(e).opacity')=='0'
+ split.click()
+ assert 'filled' in split.get_attribute('class')
+ assert pg.locator('[name=paymentAmount0]').count()==1
+ split.click()
+ assert 'filled' not in split.get_attribute('class')
+ assert pg.locator('[name=paymentAmount0]').count()==0
+
  pg.locator('[data-sub-picker]').click()
  assert pg.locator('[data-entry-popup="subs"]').evaluate('(e)=>e.open')
  pg.locator('[data-sub-list-value="Market"]').click()
@@ -53,7 +62,16 @@ with sync_playwright() as p:
  pg.locator('[data-calc-key="2"]').click()
  pg.locator('[data-calc-key="0"]').click()
  pg.locator('[name=tipAmount]').fill('2')
- pg.locator('[name=reimbursable]').check()
+ assert 'filled' in pg.locator('[data-tip-row]').get_attribute('class')
+ pg.locator('[name=tipAmount]').fill('')
+ assert 'filled' not in pg.locator('[data-tip-row]').get_attribute('class')
+ pg.locator('[name=tipAmount]').fill('2')
+ assert pg.locator('[name=reimbursable]').evaluate('(e)=>getComputedStyle(e).opacity')=='0'
+ pg.locator('.pf-inline-reimb').click()
+ assert 'filled' in pg.locator('[data-reimburse-row]').get_attribute('class')
+ pg.locator('.pf-inline-reimb').click()
+ assert 'filled' not in pg.locator('[data-reimburse-row]').get_attribute('class')
+ pg.locator('.pf-inline-reimb').click()
  pg.locator('[name=reimbursementExpected]').fill('10')
  report('expense-filled')
  pg.locator('[data-entry-recurrence]').click()

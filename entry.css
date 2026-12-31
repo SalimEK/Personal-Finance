@@ -21,7 +21,7 @@
 .pf-amount-card input{background:transparent;padding:8px 0;border:0;border-bottom:1px solid #c7d8ee;border-radius:0;font-size:2.65rem;font-weight:750;letter-spacing:-.03em;min-height:62px;color:#1d2d4a;}
 .pf-amount-card input:focus{box-shadow:none;border-bottom-color:#426590;}
 .pf-currency{display:inline-block;background:#d9e7fa;padding:4px 9px;border-radius:20px;font-size:.76rem;color:#426590;margin-left:4px;}
-.pf-entry-alert{background:#f9f1d6;border:1px solid #e3d5aa;display:grid;gap:4px;margin:0 0 14px;}
+.pf-entry-alert{background:#fff5dd;border:1px solid #e3d5aa;display:grid;gap:4px;margin:0 0 14px;}
 .pf-entry-alert strong{font-size:1rem}
 .pf-entry-alert span,.pf-entry-alert small{font-size:.82rem;line-height:1.45;color:#645722;}
 .pf-primary,.pf-secondary,.pf-danger{display:block;width:100%;box-sizing:border-box;min-height:46px;padding:12px 14px;border-radius:14px;cursor:pointer;font:inherit;font-size:.9rem;font-weight:700;text-align:center;}
@@ -315,7 +315,7 @@ body[data-page=entry] #app {padding-bottom:var(--app-form-bottom);}
 .pf-account-ledger .pf-ledger-money>small{font-size:10px;line-height:1.2}
 .pf-account-ledger .pf-ledger-chips{display:flex;flex-wrap:wrap;gap:3px}
 .pf-ledger-chip{display:inline-flex;border-radius:6px;background:#e8eff8;padding:2px 5px;font-size:9px;color:#426590;font-weight:700}
-.pf-ledger-chip.pf-ledger-checked{background:#e0f1e7}.pf-ledger-chip.pf-ledger-favourite{background:#fbf0cf;color:#977b2e}
+.pf-ledger-chip.pf-ledger-checked{background:#e0f1e7}.pf-ledger-chip.pf-ledger-favourite{background:#fff4d4;color:#977b2e}
 @media(max-width:380px){
  .pf-account-ledger .pf-ledger-row{grid-template-columns:27px minmax(0,1fr) minmax(65px,29vw);gap:6px}
  .pf-account-ledger .pf-ledger-row .pf-ledger-icon{width:27px}.pf-ledger-icon svg{width:16px;height:16px}
@@ -339,7 +339,7 @@ body[data-page=entry] #app {padding-bottom:var(--app-form-bottom);}
 .pf-card-verification.unverified,.pf-card-verification.stale{color:#982d45}
 .pf-card-verification.verified{color:#215f42}
 .pf-account-ledger .pf-card-verification>small{font-size:9px;line-height:1.2;color:#38536e;overflow-wrap:anywhere}
-.pf-account-ledger .pf-ledger-action.transfer{background:#f6e2a0;border-color:#dcbf65;color:#79581a;box-shadow:0 2px 5px #977b2e18}
+.pf-account-ledger .pf-ledger-action.transfer{background:var(--finance-transfer-fill);border-color:var(--finance-transfer-border);color:var(--finance-transfer-ink);box-shadow:0 2px 5px #977b2e18}
 @media(max-width:380px){.pf-account-ledger .pf-account-detail{padding:12px 11px;gap:9px 6px}.pf-card-verification{max-width:105px}.pf-account-ledger .pf-card-verification>strong{font-size:10px}.pf-account-ledger .pf-card-verification>small{font-size:9px}}
 
 /* Approved matching account colours: no separate tint on the detail card. */
@@ -613,8 +613,8 @@ body[data-page=entry] #app {padding-bottom:var(--app-form-bottom);}
 .pf-redesigned-entry .pf-entry-action strong,.pf-redesigned-entry .pf-entry-action small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;display:block}
 .pf-redesigned-entry .pf-entry-action strong{font-size:12px}
 .pf-redesigned-entry .pf-entry-action small{font-size:10px;font-weight:400;color:#426590}
-.pf-redesigned-entry .pf-entry-action.filled,.pf-redesigned-entry .pf-subchips button.selected,.pf-redesigned-entry .pf-tag-chips button.selected,.pf-redesigned-entry .pf-payee-row.selected{background:#ffe49a;border-color:#dec27a;color:#294b76}
-.pf-option-count{font-size:10px;padding:3px 5px;border-radius:8px;background:#f0ce77;color:#294b76;flex:none}
+.pf-redesigned-entry .pf-entry-action.filled,.pf-redesigned-entry .pf-subchips button.selected,.pf-redesigned-entry .pf-tag-chips button.selected,.pf-redesigned-entry .pf-payee-row.selected{background:var(--finance-highlight-fill);border-color:var(--finance-highlight-border);color:#294b76}
+.pf-option-count{font-size:10px;padding:3px 5px;border-radius:8px;background:var(--finance-highlight-count);color:#294b76;flex:none}
 .pf-redesigned-entry .pf-inline-extras{padding:6px 10px;border-radius:17px}
 .pf-inline-amount{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:37px}
 .pf-inline-amount+.pf-inline-amount{border-top:1px solid #d9e4f0;padding-top:5px;margin-top:5px}
@@ -640,7 +640,7 @@ body[data-page=entry] #app {padding-bottom:var(--app-form-bottom);}
 .pf-redesigned-entry .pf-entry-popup .pf-tags-entry>h2{display:none}
 .pf-entry-popup textarea{resize:vertical;min-height:120px}
 .pf-entry-popup [data-note-count]{text-align:right;color:#5c6f8b;font-size:11px}
-.pf-redesigned-entry .pf-payee-dialog .pf-payee-row.selected{border:1px solid #dec27a}
+.pf-redesigned-entry .pf-payee-dialog .pf-payee-row.selected{border:1px solid var(--finance-highlight-border)}
 @media(max-width:600px){
  .pf-redesigned-entry{min-height:calc(100dvh - var(--app-page-top) - var(--app-form-bottom))}
  .pf-redesigned-entry>.pf-entry-form{flex:1 0 auto}
@@ -704,4 +704,14 @@ button.pf-verification-row:active{background:#eaf2fb}
 .pf-refund-source>span{min-width:0;display:grid;gap:3px}
 .pf-refund-source strong,.pf-refund-source small{overflow-wrap:anywhere}
 .pf-refund-source small{font-size:11px;color:#526780}
-.pf-refund-source.selected{background:#ffe49a;border-radius:10px}
+.pf-refund-source.selected{background:var(--finance-highlight-fill);border-radius:10px}
+
+/* Selection is conveyed by the shared pale yellow fill; the native checkbox
+   remains keyboard/screen-reader operable without a visible checkbox glyph. */
+.pf-redesigned-entry .pf-entry-action.pf-highlight-toggle,.pf-redesigned-entry .pf-inline-reimb{position:relative;cursor:pointer}
+.pf-redesigned-entry .pf-highlight-toggle>input[type=checkbox],.pf-redesigned-entry .pf-inline-reimb>input[type=checkbox]{position:absolute;width:1px;height:1px;opacity:0;margin:0;clip-path:inset(50%);overflow:hidden}
+.pf-redesigned-entry .pf-highlight-toggle:has(input:focus-visible),.pf-redesigned-entry .pf-inline-reimb:has(input:focus-visible){outline:3px solid #4975ae;outline-offset:2px}
+.pf-redesigned-entry .pf-inline-amount{border-radius:10px;padding-inline:5px;margin-inline:-4px}
+.pf-redesigned-entry .pf-inline-amount.filled{background:var(--finance-highlight-fill);box-shadow:inset 0 0 0 1px var(--finance-highlight-border);color:#294b76}
+.pf-redesigned-entry .pf-inline-amount.filled>input{background:#fff9e8;border-color:var(--finance-highlight-border);color:#294b76}
+.pf-redesigned-entry .pf-inline-reimb{flex:1;min-height:33px}
