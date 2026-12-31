@@ -787,3 +787,6 @@ button.pf-verification-row:active{background:#eaf2fb}
 /* Split and amount-dependent detail actions share the disabled treatment. */
 .pf-redesigned-entry [data-split-toggle]:disabled,.pf-redesigned-entry .pf-highlight-toggle:has(input:disabled),.pf-redesigned-entry .pf-transfer-fee:has(input[name=withTransferFee]:disabled){background:#e6eaf0;border-color:#c8d0da;color:#929dab;opacity:1;cursor:not-allowed}
 .pf-redesigned-entry .pf-transfer-fee:has(input[name=withTransferFee]:disabled) label{color:#929dab}
+
+/* Later split fields are inactive until previous rows leave a positive remainder. */
+.pf-detail-popup .pf-split-row :is(input,select,button):disabled,.pf-detail-popup :is([data-split-add],[data-payment-add]):disabled{background:#e6eaf0;border-color:#c8d0da;color:#929dab;opacity:1;cursor:not-allowed}

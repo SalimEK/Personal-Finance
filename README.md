@@ -149,3 +149,6 @@ Duplicate warnings now require the same date, amount, currency, transaction type
 
 ### Build 68 — remaining amount for category splits
 Every allocation after the first has the same Use remaining amount shortcut as split payments. It fills the total transaction amount minus all other allocations, supports any number of rows, and never commits the split before confirmation.
+
+### Build 69 — one remaining-amount action
+Show Use remaining amount only in the final allocation or payment row. Adding/removing a row moves the single shortcut automatically. Both split editors unlock rows sequentially only after a valid positive prior allocation leaves money remaining.

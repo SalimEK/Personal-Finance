@@ -156,6 +156,7 @@ test('remaining category allocation fills exactly the unallocated amount across 
  h.root.querySelector('[data-split-fill]').click();assert.equal(h.root.controls.splitAmount1.value,'60');
  h.root.set('splitAmount1','25');h.root.querySelector('[data-split-add]').click();
  h.root.set('splitCategory2','health');h.root.controls.splitCategory2.onchange();
+ assert.deepEqual(h.root.querySelectorAll('[data-split-fill]').map(b=>b.dataset.splitFill),['2']);
  h.root.querySelectorAll('[data-split-fill]').find(b=>b.dataset.splitFill==='2').click();
  assert.equal(h.root.controls.splitAmount2.value,'35');
  h.root.set('splitAmount0','45.17');h.root.querySelectorAll('[data-split-fill]').find(b=>b.dataset.splitFill==='2').click();
@@ -396,6 +397,18 @@ test('split payment entry and editing from the receiving account preserve one ex
  h.root.set('paymentAmount0','60');assert.equal(h.root.controls.paymentFx1.value,'89500');h.root.querySelector('[data-payment-fill]').click();assert.equal(h.root.controls.paymentAmount1.value,'3580000');h.root.submit();
  const t=h.state.transactions.at(-1);assert.equal(t.payments.length,2);assert.equal(h.state.transactions.length,n+1);assert.equal(C.accountBalances(h.state).find(a=>a.id==='lbp').balance,before.lbp-3580000);
  renderEntry(h.root,h.ctx,{transactionId:t.id});assert.match(h.root.innerHTML,/Split payment across accounts/);assert.equal(h.root.controls.paymentAmount0.value,'60');assert.equal(h.root.controls.paymentAmount1.value,'3580000');h.root.submit();assert.equal(h.state.transactions.length,n+1);
+});
+test('remaining payment shortcut moves to last of three payment rows',async()=>{
+ const C=await import('./core.js'),h=harness(demoState());
+ renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries',accountId:'bank'});
+ h.root.set('amount','100');h.root.controls.splitPayment.checked=true;h.root.controls.splitPayment.onchange();
+ assert.deepEqual(h.root.querySelectorAll('[data-payment-fill]').map(b=>b.dataset.paymentFill),['1']);
+ h.root.set('paymentAmount0','40');h.root.set('paymentAmount1','25');h.root.querySelector('[data-payment-add]').click();
+ assert.deepEqual(h.root.querySelectorAll('[data-payment-fill]').map(b=>b.dataset.paymentFill),['2']);
+ h.root.querySelector('[data-payment-fill]').click();assert.equal(h.root.controls.paymentAmount2.value,'35');
+ h.root.querySelectorAll('[data-payment-remove]').find(b=>b.dataset.paymentRemove==='2').click();
+ assert.deepEqual(h.root.querySelectorAll('[data-payment-fill]').map(b=>b.dataset.paymentFill),['1']);
+ h.root.querySelector('[data-payment-fill]').click();assert.equal(h.root.controls.paymentAmount1.value,'60');
 });
 test('star saved expense, open favourite, change amount and save as a new entry',async()=>{
  const C=await import('./core.js'),h=harness(demoState()),source=h.state.transactions.find(t=>t.type==='expense'&&!t.occurrenceId),before=structuredClone(source),count=h.state.transactions.length;

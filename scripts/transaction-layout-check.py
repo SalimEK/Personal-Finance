@@ -110,10 +110,26 @@ with sync_playwright() as p:
  paypopup.get_by_role('button',name='Done',exact=True).click()
  assert paypopup.count()==0 and 'filled' not in split.get_attribute('class') and pg.locator('[name=paymentAmount0]').count()==0
  split.click()
+ assert pg.locator('[name=paymentAccount1]').is_disabled() and pg.locator('[name=paymentAmount1]').is_disabled() and paypopup.locator('[data-payment-fill]').is_disabled() and paypopup.locator('[data-payment-add]').is_disabled()
  pg.locator('[name=paymentAmount0]').fill('8')
+ assert pg.locator('[name=paymentAccount1]').is_enabled() and pg.locator('[name=paymentAmount1]').is_enabled()
  paypopup.get_by_role('button',name='Done',exact=True).click()
  assert paypopup.evaluate('(e)=>e.open') and pg.locator('[data-detail-error="split-payment"]').is_visible()
- pg.locator('[name=paymentAmount1]').fill('12')
+ assert paypopup.locator('[data-payment-fill]').count()==1
+ pg.locator('[name=paymentAmount1]').fill('7')
+ paypopup.locator('[data-payment-add]').click()
+ assert pg.locator('[name=paymentAmount2]').is_enabled()
+ pg.locator('[name=paymentAmount1]').fill('')
+ assert pg.locator('[name=paymentAmount2]').is_disabled()
+ pg.locator('[name=paymentAmount1]').fill('7')
+ assert pg.locator('[name=paymentAmount2]').is_enabled()
+ assert paypopup.locator('[data-payment-fill]').count()==1 and paypopup.locator('[data-payment-fill]').get_attribute('data-payment-fill')=='2'
+ paypopup.locator('[data-payment-fill="2"]').click()
+ assert pg.locator('[name=paymentAmount2]').input_value()=='5'
+ paypopup.locator('[data-payment-remove="2"]').click()
+ assert paypopup.locator('[data-payment-fill]').count()==1 and paypopup.locator('[data-payment-fill]').get_attribute('data-payment-fill')=='1'
+ paypopup.locator('[data-payment-fill="1"]').click()
+ assert pg.locator('[name=paymentAmount1]').input_value()=='12'
  paypopup.get_by_role('button',name='Done',exact=True).click()
  assert not paypopup.evaluate('(e)=>e.open') and 'filled' in split.get_attribute('class')
  assert pg.locator('.pf-account-date .pf-field').first.locator('span').inner_text()=='Payment 1 account'
@@ -155,11 +171,22 @@ with sync_playwright() as p:
  pg.locator('[data-split-toggle]').click()
  pg.locator('[name=splitCategory0]').select_option('groceries')
  assert pg.locator('.pf-unified-category select[name=categoryId]').input_value()==''
- pg.locator('[name=splitCategory1]').select_option('home')
+ assert pg.locator('[name=splitCategory1]').is_disabled() and pg.locator('[name=splitAmount1]').is_disabled() and catpopup.locator('[data-split-fill]').is_disabled()
  pg.locator('[name=splitAmount0]').fill('17')
+ assert pg.locator('[name=splitCategory1]').is_enabled()
+ pg.locator('[name=splitCategory1]').select_option('home')
  pg.locator('[data-split-fill="1"]').click()
  assert pg.locator('[name=splitAmount1]').input_value()=='3'
  pg.locator('[name=splitAmount1]').fill('2')
+ catpopup.locator('[data-split-add]').click()
+ assert pg.locator('[name=splitCategory2]').is_enabled()
+ pg.locator('[name=splitAmount1]').fill('')
+ assert pg.locator('[name=splitCategory2]').is_disabled()
+ pg.locator('[name=splitAmount1]').fill('2')
+ pg.locator('[name=splitCategory2]').select_option('health')
+ assert catpopup.locator('[data-split-fill]').count()==1 and catpopup.locator('[data-split-fill]').get_attribute('data-split-fill')=='2'
+ catpopup.locator('[data-split-remove="2"]').click()
+ assert catpopup.locator('[data-split-fill]').count()==1 and catpopup.locator('[data-split-fill]').get_attribute('data-split-fill')=='1'
  catpopup.locator('[data-split-add]').click()
  pg.locator('[name=splitCategory2]').select_option('health')
  pg.locator('[data-split-fill="2"]').click()
