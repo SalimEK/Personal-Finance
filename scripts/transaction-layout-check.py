@@ -95,9 +95,17 @@ with sync_playwright() as p:
  pg.locator('[data-calc-key="2"]').click()
  pg.locator('[data-calc-key="0"]').click()
  assert split.locator('input').is_enabled() and pg.locator('[data-split-toggle]').is_enabled()
+ pg.locator('[data-split-toggle]').click()
+ selected_cat=pg.locator('[data-entry-popup="split-category"]')
+ assert pg.locator('.pf-unified-category select[name=categoryId]').input_value()=='groceries'
+ assert pg.locator('[name=splitCategory0]').input_value()=='groceries'
+ selected_cat.get_by_role('button',name='Done',exact=True).click()
+ assert selected_cat.count()==0 and pg.locator('.pf-unified-category select[name=categoryId]').input_value()=='groceries'
  split.click()
  paypopup=pg.locator('[data-entry-popup="split-payment"]')
  assert paypopup.evaluate('(e)=>e.open') and 'filled' not in split.get_attribute('class')
+ assert pg.locator('.pf-account-date .pf-field').first.locator('span').inner_text()=='Account'
+ assert pg.locator('[data-entry-recurrence]').count()==1
  popup_fits(paypopup)
  paypopup.get_by_role('button',name='Done',exact=True).click()
  assert paypopup.count()==0 and 'filled' not in split.get_attribute('class') and pg.locator('[name=paymentAmount0]').count()==0
@@ -108,6 +116,7 @@ with sync_playwright() as p:
  pg.locator('[name=paymentAmount1]').fill('12')
  paypopup.get_by_role('button',name='Done',exact=True).click()
  assert not paypopup.evaluate('(e)=>e.open') and 'filled' in split.get_attribute('class')
+ assert pg.locator('.pf-account-date .pf-field').first.locator('span').inner_text()=='Payment 1 account'
  assert report('split-payment-closed')['anchors'][:3]==first['anchors'][:3]
  split.click()
  assert paypopup.evaluate('(e)=>e.open') and pg.locator('[name=paymentAmount0]').input_value()=='8'
@@ -138,16 +147,20 @@ with sync_playwright() as p:
  pg.locator('[data-split-toggle]').click()
  catpopup=pg.locator('[data-entry-popup="split-category"]')
  assert catpopup.evaluate('(e)=>e.open') and 'filled' not in pg.locator('[data-split-toggle]').get_attribute('class')
+ assert pg.locator('.pf-unified-category select[name=categoryId]').input_value()==''
+ assert pg.locator('.pf-unified-category .pf-entry-readonly').count()==0
  popup_fits(catpopup)
  catpopup.get_by_role('button',name='Done',exact=True).click()
  assert catpopup.count()==0 and pg.locator('select[name=categoryId]').input_value()==''
  pg.locator('[data-split-toggle]').click()
  pg.locator('[name=splitCategory0]').select_option('groceries')
+ assert pg.locator('.pf-unified-category select[name=categoryId]').input_value()==''
  pg.locator('[name=splitCategory1]').select_option('home')
  pg.locator('[name=splitAmount0]').fill('17')
  pg.locator('[name=splitAmount1]').fill('3')
  catpopup.get_by_role('button',name='Done',exact=True).click()
  assert not catpopup.evaluate('(e)=>e.open') and 'filled' in pg.locator('[data-split-toggle]').get_attribute('class')
+ assert pg.locator('.pf-unified-category .pf-entry-readonly').inner_text()=='Split allocations'
  pg.locator('[data-split-toggle]').click()
  assert pg.locator('[name=splitAmount1]').input_value()=='3'
  catpopup.get_by_role('button',name='Remove split').click()

@@ -140,3 +140,6 @@ The currency key opens a currency and exchange-rate dialog instead of cycling cu
 
 ### Build 65 — staged split options
 Split category, split payment, LBP change and transfer fee controls require a positive main amount. Opening a popup does not commit it: closing a new empty setup restores the original transaction, X cancels edits, and Done accepts only valid amounts and selections. Existing completed options remain highlighted and are removable explicitly.
+
+### Build 66 — stable main category and account while editing splits
+The transaction's original category and Account label remain in place behind an unconfirmed split dialog. The normal Recurring action and other controls remain unchanged until a valid split is accepted. Empty or cancelled dialogs leave the initial layout and values alone.
