@@ -460,3 +460,109 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
  .pf-compact-entry .pf-calculator{gap:3px}
  .pf-compact-entry .pf-calc-header{margin-bottom:1px}
 }
+
+/* Mobile account screens: keep the title below the iOS status-bar fade,
+   then give the content the remaining viewport height. The minimum height
+   grows with content, so expanded data and long lists never get clipped. */
+@media(max-width:600px){
+ body:has(:is(.pf-calculator-entry,.pf-account-editor,.pf-account-reconcile)) #app{
+  --finance-page-top:max(86px,calc(max(8px,var(--finance-form-top,env(safe-area-inset-top))) + 30px));
+  --finance-page-bottom:max(16px,var(--finance-form-bottom,env(safe-area-inset-bottom)));
+  padding:var(--finance-page-top) 14px var(--finance-page-bottom);
+ }
+ body:has(.pf-account-ledger) #app{
+  padding-top:max(86px,calc(max(8px,var(--finance-form-top,env(safe-area-inset-top))) + 30px));
+ }
+ .pf-calculator-entry,.pf-account-editor,.pf-account-reconcile{
+  display:flex;flex-direction:column;
+  min-height:calc(100dvh - var(--finance-page-top) - var(--finance-page-bottom));
+ }
+ .pf-calculator-entry>.pf-entry-form,.pf-account-editor>.pf-entry-form,.pf-account-reconcile>.pf-entry-form{flex:1 0 auto}
+ .pf-calculator-entry>.pf-entry-form{align-content:space-between}
+ .pf-account-editor .pf-entry-head,.pf-account-reconcile .pf-entry-head,.pf-calculator-entry .pf-entry-head{
+  margin-bottom:12px
+ }
+ .pf-calculator-entry .pf-calc-header{margin-bottom:6px}
+ /* This generic hint duplicates the amount label. Category budget and
+    transfer/refund guidance remain visible in full. */
+ .pf-new-expense:not(.pf-compact-entry) .pf-calc-amount p{display:none}
+ .pf-account-reconcile:not(.pf-account-verification)>.pf-entry-form{display:flex;flex-direction:column;gap:12px}
+ .pf-account-reconcile:not(.pf-account-verification) .pf-form-card{
+  flex:1 0 auto;display:flex;flex-direction:column;justify-content:space-between;gap:12px;padding:16px
+ }
+ .pf-account-reconcile:not(.pf-account-verification) .pf-form-card>*{margin:0}
+ .pf-account-reconcile:not(.pf-account-verification) .pf-reconcile-current{padding:16px;gap:6px}
+ .pf-account-reconcile:not(.pf-account-verification) .pf-field textarea{min-height:72px}
+ .pf-account-reconcile:not(.pf-account-verification) .pf-primary{min-height:48px}
+ .pf-account-verification>.pf-entry-form{align-content:space-between;gap:10px}
+ .pf-account-verification .pf-form-card:first-child{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  align-items:start;gap:9px; padding:12px
+ }
+ .pf-account-verification .pf-form-card:first-child>*{grid-column:1/-1;margin:0}
+ .pf-account-verification .pf-form-card:first-child>.pf-field:has([name=statementDate]),
+ .pf-account-verification .pf-form-card:first-child>.pf-reconcile-current{grid-column:auto;min-width:0}
+ .pf-account-verification .pf-reconcile-current{padding:9px;gap:3px}
+ .pf-account-verification .pf-reconcile-current strong{font-size:clamp(18px,5.5vw,28px);overflow-wrap:anywhere}
+ .pf-account-verification .pf-reconcile-current span{font-size:12px}
+ .pf-account-verification .pf-verification-rows{max-height:clamp(125px,20dvh,215px)}
+}
+@media(max-width:600px) and (min-height:876px){
+ .pf-calculator-entry .pf-entry-form{gap:8px}
+ .pf-calculator-entry .pf-kind-tabs{margin-top:4px;margin-bottom:8px}
+ .pf-calculator-entry .pf-form-card{padding:9px 11px}
+ .pf-calculator-entry .pf-reimbursement-card:not(:has([name=reimbursable]:checked)),
+ .pf-calculator-entry .pf-cash-change:not(.expanded){padding:0 8px}
+ .pf-calculator-entry .pf-calculator>button{min-height:44px}
+ .pf-account-editor>.pf-entry-form{display:flex;flex-direction:column;gap:11px}
+ .pf-account-editor .pf-form-card{flex:1 0 auto;align-content:space-between;gap:9px 12px;padding:14px}
+ .pf-account-editor .pf-primary,.pf-account-editor .pf-secondary,.pf-account-editor .pf-danger{min-height:46px}
+}
+@media(max-width:600px) and (max-height:875px){
+ body:has(:is(.pf-calculator-entry,.pf-account-editor,.pf-account-reconcile)) #app{
+  --finance-page-top:max(74px,calc(max(8px,var(--finance-form-top,env(safe-area-inset-top))) + 22px));
+ }
+ .pf-account-editor>.pf-entry-form{align-content:space-between}
+ .pf-account-editor .pf-form-card{align-content:space-between;gap:8px 10px}
+}
+@media(max-width:600px){
+ /* Keep associated controls together, instead of leaving a very long white
+    card with large blank areas between unrelated fields. */
+ .pf-account-reconcile:not(.pf-account-verification) .pf-form-card{
+  justify-content:center;gap:12px;padding:13px 15px
+ }
+ .pf-account-reconcile:not(.pf-account-verification) .pf-adjust-recorded{
+  flex-grow:1;background:#eaf2fb;border:1px solid #c9dbef;padding:0
+ }
+ .pf-account-reconcile:not(.pf-account-verification) .pf-adjust-recorded .pf-reconcile-current{padding:14px 16px;background:transparent}
+ .pf-account-reconcile:not(.pf-account-verification) .pf-adjust-actual{flex-grow:2;justify-content:center}
+ .pf-account-reconcile:not(.pf-account-verification) .pf-adjust-reason{flex-grow:2;justify-content:center}
+ .pf-account-reconcile:not(.pf-account-verification) .pf-reconcile-preview{border:1px solid #d4e3f4;background:#eef5fc;padding:9px 10px;border-radius:10px}
+ .pf-account-reconcile:not(.pf-account-verification) .pf-field textarea{min-height:72px}
+ .pf-account-verification .pf-verification-rows{max-height:clamp(118px,16dvh,215px)}
+}
+@media(max-width:600px) and (min-height:876px){
+ .pf-account-editor>.pf-entry-form:has([data-account-fx]:not([hidden])):has(.pf-entry-actions):not(:has([data-delete-account])){
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(min-content,1fr) auto;align-content:start
+ }
+ .pf-account-editor>.pf-entry-form:has([data-account-fx]:not([hidden])):has(.pf-entry-actions):not(:has([data-delete-account]))>*{grid-column:1/-1}
+ .pf-account-editor>.pf-entry-form:has([data-account-fx]:not([hidden])):has(.pf-entry-actions):not(:has([data-delete-account]))>:is(.pf-primary,.pf-entry-actions){grid-column:auto}
+}
+/* Three short disclosure actions and two payment switches share two rows
+   in their collapsed state; opened options regain their full usable width. */
+@media(max-width:600px) and (min-width:355px){
+ .pf-calculator-entry:has(.pf-entry-recurring):has(.pf-reimbursement-card):has(.pf-cash-change:not(.expanded)):not(:has(.pf-entry-note-toggle[open],.pf-entry-more[open],[name=reimbursable]:checked))>.pf-entry-form{
+  grid-template-columns:repeat(6,minmax(0,1fr))
+ }
+ .pf-calculator-entry:has(.pf-entry-recurring):has(.pf-reimbursement-card):has(.pf-cash-change:not(.expanded)):not(:has(.pf-entry-note-toggle[open],.pf-entry-more[open],[name=reimbursable]:checked))>.pf-entry-form>:is(.pf-entry-note-toggle,.pf-entry-more,.pf-entry-recurring){grid-column:span 2;min-width:0}
+ .pf-calculator-entry:has(.pf-entry-recurring):has(.pf-reimbursement-card):has(.pf-cash-change:not(.expanded)):not(:has(.pf-entry-note-toggle[open],.pf-entry-more[open],[name=reimbursable]:checked))>.pf-entry-form>:is(.pf-reimbursement-card,.pf-cash-change){grid-column:span 3;min-width:0}
+ .pf-calculator-entry:has(.pf-entry-recurring):has(.pf-reimbursement-card):has(.pf-cash-change:not(.expanded)):not(:has(.pf-entry-note-toggle[open],.pf-entry-more[open],[name=reimbursable]:checked))>.pf-entry-form>.pf-category-fields:not(:has(.pf-subhead)),
+ .pf-compact-entry:has(.pf-entry-recurring):has(.pf-reimbursement-card):has(.pf-cash-change:not(.expanded)):not(:has(.pf-entry-note-toggle[open],.pf-entry-more[open],[name=reimbursable]:checked))>.pf-entry-form>.pf-category-fields,
+ .pf-calculator-entry:has(.pf-entry-recurring):has(.pf-reimbursement-card):has(.pf-cash-change:not(.expanded)):not(:has(.pf-entry-note-toggle[open],.pf-entry-more[open],[name=reimbursable]:checked))>.pf-entry-form>.pf-category-fields+.pf-payee-card{grid-column:span 3;min-width:0}
+ .pf-calculator-entry:has(.pf-entry-recurring):has(.pf-reimbursement-card):has(.pf-cash-change:not(.expanded)):not(:has(.pf-entry-note-toggle[open],.pf-entry-more[open],[name=reimbursable]:checked)) .pf-entry-note-toggle summary,
+ .pf-calculator-entry:has(.pf-entry-recurring):has(.pf-reimbursement-card):has(.pf-cash-change:not(.expanded)):not(:has(.pf-entry-note-toggle[open],.pf-entry-more[open],[name=reimbursable]:checked)) .pf-entry-more summary,
+ .pf-calculator-entry:has(.pf-entry-recurring):has(.pf-reimbursement-card):has(.pf-cash-change:not(.expanded)):not(:has(.pf-entry-note-toggle[open],.pf-entry-more[open],[name=reimbursable]:checked)) .pf-entry-recurring{font-size:13px;padding-inline:8px}
+}
+@media(max-width:600px){
+ html:has(.pf-calculator-entry,.pf-account-editor,.pf-account-reconcile,.pf-account-ledger){scroll-padding-top:max(76px,calc(env(safe-area-inset-top) + 18px))}
+}

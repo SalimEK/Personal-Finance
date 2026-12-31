@@ -80,3 +80,6 @@ Buttercream replaces Apricot for all Transfer action controls. IN and OUT labels
 
 ### Build 46 — Mobile account forms
 The new transaction, account editor and balance adjustment screens consolidate rows and preserve readable controls, with optional expanded forms allowed to scroll. Transfer keeps Buttercream with the same navy text and arrow colour as the other actions.
+
+### Build 47 — Balanced account screen spacing
+Account screens reserve clear top status-bar space and distribute controls through the available viewport. Verification keeps transaction checks in a scrollable area; expanded forms remain scrollable.
