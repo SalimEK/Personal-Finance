@@ -12,7 +12,7 @@ import {renderTags} from './tags.js';
 import {renderEntry,renderAccounts} from './entry.js';
 import {renderLegal} from './legal.js';
 import {createDraftGuard,isFinanceStorageEvent} from './drafts.js';
-const VERSION='1.0.49';
+const VERSION='1.0.50';
 const app=document.querySelector('#app'), nav=document.querySelector('#nav'), toastEl=document.querySelector('#toast');
 let store;
 try{store=createStore({storage:localStorage,makeEmpty:createState,makeDemo:demoState,validate:validateState});}
@@ -75,11 +75,17 @@ function navigate(name,params={},replace=false){
  if(!routes.has(name))name='home';
  if(name==='entry'){openEntry(params);return;}
  if(!drafts.discard())return;
- route={name,...params};if(replace)history.replaceState(route,'',location.pathname+location.search+'#'+name);else history.pushState(route,'',location.pathname+location.search+'#'+name);render();if(!route.focusSection)window.scrollTo(0,0)
+ route={name,...params};const {verifyActual,...historyRoute}=route;if(replace)history.replaceState(historyRoute,'',location.pathname+location.search+'#'+name);else history.pushState(historyRoute,'',location.pathname+location.search+'#'+name);render();if(!route.focusSection)window.scrollTo(0,0)
 }
-function openEntry(options={}){
- if(!drafts.discard())return;
- if(route.name!=='entry')entryReturn={...route};route={name:'entry',options};history.pushState(route,'',location.pathname+location.search+'#entry');render();window.scrollTo(0,0)
+function openEntry(options={},reviewReturn=null){
+ if(reviewReturn&&route.name==='accounts'&&app.querySelector('.pf-account-verification')){
+  if(drafts.stale){announce('Records changed. Reopen this review before editing.');return;}
+  // The statement input is a temporary comparison, not a financial record.
+  // Preserve it in memory when navigating intentionally to an entry.
+  drafts.clear();entryReturn={...reviewReturn};
+  const {verifyActual,...historyRoute}=reviewReturn;history.replaceState(historyRoute,'',location.pathname+location.search+'#accounts');
+ }else{if(!drafts.discard())return;if(route.name!=='entry')entryReturn={...route};}
+ route={name:'entry',options};history.pushState(route,'',location.pathname+location.search+'#entry');render();window.scrollTo(0,0)
 }
 function closeEntry(){navigate(entryReturn.name,entryReturn,true)}
 function commitEntryList(nextState){drafts.setAction(app.querySelector("form"));if(!beforeCommit())throw Error("Save cancelled. Your unsaved transaction remains.");store.save(nextState);}
@@ -208,7 +214,7 @@ function render(preserve=false){
   else if(route.name==='payees')renderPayees(app,ctx,route.payeeKey);
   else if(route.name==='favourites')renderFavourites(app,ctx);
   else if(route.name==='tags')renderTags(app,ctx,route.tagKey,route.tagYear);
-  else if(route.name==='accounts')renderAccounts(app,ctx,route.accountId);
+  else if(route.name==='accounts')renderAccounts(app,ctx,route.accountId,route);
   else if(route.name==='entry')renderEntry(app,ctx,route.options||{});
   else {renderView(route.name,app,{...ctx,selectedDate:route.selectedDate,categoryId:route.categoryId});delete route.selectedDate;}
   renderNav();if(preserve)requestAnimationFrame(()=>window.scrollTo(0,top))

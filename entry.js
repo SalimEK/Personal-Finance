@@ -629,7 +629,7 @@ export function renderEntry(root,ctx,opts={}){
  }
  draw();
 }
-export function renderAccounts(root,ctx,accountId){
+export function renderAccounts(root,ctx,accountId,resume={}){
  const s=ctx.state, asof=today(ctx), bals=core.accountBalances(s,asof);
  const balances=Array.isArray(bals)?Object.fromEntries(bals.map(a=>[a.id,a.balance])):bals;
  let selected=accountId?s.accounts.find(a=>a.id===accountId):null, grouping='day';
@@ -649,8 +649,7 @@ export function renderAccounts(root,ctx,accountId){
  }
  function detail(a){
   if(!a)return list();selected=a;
-  const review=core.accountVerificationReview(s,a.id,asof),verification=core.accountVerificationStatus(s,a.id);
-  const checked=new Set(review.rows.filter(r=>r.checked).map(r=>r.transaction.id));
+  const verification=core.accountVerificationStatus(s,a.id);
   const [bg,fg]=core.accountColors(a,s.accounts.findIndex(x=>x.id===a.id));const rows=core.accountLedger(s,a.id,asof).reverse(), groups=new Map();
   for(const row of rows){const key=grouping==='month'?row.transaction.date.slice(0,7):row.transaction.date;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}
   const headingDate=key=>new Date((key.length===7?key+'-01':key)+'T12:00:00').toLocaleDateString('en-GB',grouping==='month'?{month:'long',year:'numeric'}:{weekday:'short',day:'numeric',month:'short',year:'numeric'});
@@ -674,7 +673,7 @@ export function renderAccounts(root,ctx,accountId){
   const ledgerRow=({transaction:t,delta,balance:running})=>{
    const x=ledgerPresentation(t);
    const meta=[grouping==='month'?t.date:'',x.subcategory].filter(Boolean).map(esc).join(' · ');
-   const badges=(t.occurrenceId?'<span class="pf-ledger-chip">↻ Recurring</span>':'')+(checked.has(t.id)?'<span class="pf-ledger-chip pf-ledger-checked">✓ Checked</span>':'')+(core.favouriteFor(s,t.id)?'<span class="pf-ledger-chip pf-ledger-favourite">★ Favourite</span>':'');
+   const badges=(t.occurrenceId?'<span class="pf-ledger-chip">↻ Recurring</span>':'')+(core.favouriteFor(s,t.id)?'<span class="pf-ledger-chip pf-ledger-favourite">★ Favourite</span>':'');
    return '<button class="pf-account-row pf-ledger-row" type="button" data-tx="'+esc(t.id)+'"><span class="pf-ledger-icon" style="--ledger-bg:'+x.bg+';--ledger-ink:'+x.fg+'">'+categoryIcon(x.glyph)+'</span><span class="pf-ledger-info"><strong>'+esc(x.name)+'</strong>'+((meta||x.payee)?'<small class="pf-ledger-meta">'+meta+(meta&&x.payee?' · ':'')+(x.payee?'<span class="pf-ledger-payee">'+esc(x.payee)+'</span>':'')+'</small>':'')+(x.extras.length?'<small class="pf-ledger-extra">'+esc(x.extras.filter(Boolean).join(' · '))+'</small>':'')+(badges?'<span class="pf-ledger-chips">'+badges+'</span>':'')+'</span><span class="pf-ledger-money"><strong class="'+(delta>0?'pf-positive':'pf-negative')+'">'+(ctx.privacy?'••••':(delta>0?'+':'−')+esc(precise(Math.abs(delta),a.currency)))+'</strong><small>Balance '+esc(precise(running,a.currency))+'</small></span></button>';
   };
   const closed=a.archived||a.active===false;
@@ -697,25 +696,20 @@ export function renderAccounts(root,ctx,accountId){
  }
  function verify(a){
   const c=a.currency;
-  let draftChecks=new Map();
   function draw(date=asof,actual=''){
    const review=core.accountVerificationReview(s,a.id,date);
    const reviewRows=[...review.rows].reverse();
-   const isChecked=r=>draftChecks.has(r.transaction.id)?draftChecks.get(r.transaction.id):r.checked;
    const rowName=t=>t.transferFeeOf?'Transfer fee':t.cashChange?.accountId===a.id?'Change received':t.type==='transfer'?'Transfer':t.type==='adjustment'?'Balance adjustment':txLabel(t);
    root.innerHTML='<section class="pf-entry pf-account-reconcile pf-account-verification">'+heading('Verify balance',a.name+' · '+c,'Back')+
    '<form class="pf-entry-form" novalidate><div class="pf-form-card">'+label('Statement / count date','<input name="statementDate" type="date" required max="'+esc(asof)+'" value="'+esc(date)+'">','Use the statement closing date.')+
    '<div class="pf-reconcile-current"><span>Recorded balance on<time datetime="'+esc(date)+'">'+esc(new Date(date+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}))+'</time></span><strong>'+esc(core.formatMoney(review.balance,c,{compact:false}))+'</strong></div>'+
    label('Actual statement / counted balance','<input name="statementBalance" type="text" inputmode="decimal" required placeholder="Enter actual amount" value="'+esc(actual)+'">','Use a minus sign if you owe money.')+
    '<p class="pf-reconcile-preview" data-verification-preview aria-live="polite">Enter the actual balance to compare.</p><p class="pf-entry-note">Verification only reviews records; it never changes transactions or balances.</p></div>'+
-   '<div class="pf-form-card"><div class="pf-verification-heading"><h2>Check transactions against statement</h2><small data-verification-count></small></div><p class="pf-entry-note">Tick checked entries. Optional for cash counts; unticked entries stay unchecked.</p>'+
-   '<div class="pf-verification-rows">'+(reviewRows.length?reviewRows.map((r,i)=>'<label class="pf-verification-row"><input type="checkbox" name="checkedMovement'+i+'" value="'+esc(r.transaction.id)+'" '+(isChecked(r)?'checked':'')+'><span><strong>'+esc(rowName(r.transaction))+'</strong><small>'+esc(r.transaction.date)+'</small></span><b class="'+(r.delta>0?'pf-positive':'pf-negative')+'">'+(r.delta>=0?'+':'−')+esc(core.formatMoney(Math.abs(r.delta),c,{compact:false}))+'</b></label>').join(''):'<p class="pf-entry-note">No transactions through this date.</p>')+'</div></div>'+
-   '<div class="pf-entry-error" role="alert" hidden></div><button type="submit" class="pf-primary" data-verify-submit disabled>Mark balance verified</button><button type="button" class="pf-secondary" data-save-checks>Save checked transactions only</button><p class="pf-entry-note">If balances differ, save the checks, correct the discrepancy, then return to verify.</p></form></section>';
-   const f=root.querySelector('form'),err=root.querySelector('.pf-entry-error'),preview=root.querySelector('[data-verification-preview]'),count=root.querySelector('[data-verification-count]'),submit=root.querySelector('[data-verify-submit]');
-   const checkedInputs=()=>Array.from(f.elements).filter(el=>el.name?.startsWith('checkedMovement'));
-   const checkedIds=()=>checkedInputs().filter(el=>el.checked).map(el=>el.value);
+   '<div class="pf-form-card"><div class="pf-verification-heading"><h2>Review transactions</h2>'+(!(a.archived||a.active===false)?'<button type="button" class="pf-secondary pf-review-add" data-review-add>+ Add transaction</button>':'')+'</div><p class="pf-entry-note">Tap any entry to edit or delete it. Add missing transactions if needed.</p>'+
+   '<div class="pf-verification-rows">'+(reviewRows.length?reviewRows.map(r=>'<button type="button" class="pf-verification-row" data-tx="'+esc(r.transaction.id)+'"><span><strong>'+esc(rowName(r.transaction))+'</strong><small>'+esc(new Date(r.transaction.date+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}))+'</small></span><b class="'+(r.delta>0?'pf-positive':'pf-negative')+'">'+(r.delta>=0?'+':'−')+esc(core.formatMoney(Math.abs(r.delta),c,{compact:false}))+'</b><span class="pf-review-chevron" aria-hidden="true">›</span></button>').join(''):'<p class="pf-entry-note">No transactions through this date.</p>')+'</div></div>'+
+   '<div class="pf-entry-error" role="alert" hidden></div><button type="submit" class="pf-primary" data-verify-submit disabled>Mark balance verified</button><p class="pf-entry-note">Correct any discrepancy before marking the balance verified.</p></form></section>';
+   const f=root.querySelector('form'),err=root.querySelector('.pf-entry-error'),preview=root.querySelector('[data-verification-preview]'),submit=root.querySelector('[data-verify-submit]');
    const target=()=>{const raw=f.statementBalance.value.trim(),negative=raw.startsWith('-');return core.parseMoney(negative?raw.slice(1):raw,c)*(negative?-1:1)};
-   const refreshCount=()=>{count.textContent=checkedIds().length+' of '+reviewRows.length+' checked';};
    const refreshBalance=()=>{submit.disabled=true;try{
      if(!f.statementBalance.value.trim()){preview.textContent='Enter the actual balance to compare.';preview.classList?.remove('match','mismatch');return;}
      const difference=target()-review.balance;if(!Number.isSafeInteger(difference))throw Error('Balance difference is too large.');
@@ -723,23 +717,21 @@ export function renderAccounts(root,ctx,accountId){
      preview.classList?.toggle('match',difference===0);preview.classList?.toggle('mismatch',difference!==0);submit.disabled=difference!==0;
    }catch(e){preview.textContent=e.message;preview.classList?.remove('match','mismatch');}};
    f.statementBalance.oninput=refreshBalance;
-   checkedInputs().forEach(el=>el.onchange=refreshCount);
+   const openReviewEntry=options=>ctx.openEntry(options,{name:'accounts',accountId:a.id,verifyDate:date,verifyActual:f.statementBalance.value});
+   root.querySelectorAll('[data-tx]').forEach(b=>b.onclick=()=>openReviewEntry({transactionId:b.dataset.tx}));
+   root.querySelector('[data-review-add]')?.addEventListener('click',()=>openReviewEntry({type:'expense',accountId:a.id,date}));
    f.statementDate.onchange=()=>{try{
      const nextDate=f.statementDate.value;core.accountVerificationReview(s,a.id,nextDate);
-     for(const el of checkedInputs())draftChecks.set(el.value,el.checked);
      draw(nextDate,f.statementBalance.value);
    }catch(e){f.statementDate.value=date;error(err,e.message);}};
-   root.querySelector('[data-entry-back]').onclick=()=>{if(ctx.confirmDiscard?.()!==false)detail(a);};
-   root.querySelector('[data-save-checks]').onclick=()=>{try{
-     const next=copy(s);core.saveAccountChecks(next,a.id,date,checkedIds());ctx.onChange(next);ctx.announce?.('Checked transactions saved. No balance was adjusted.');
-   }catch(e){error(err,e.message);}};
+   root.querySelector('[data-entry-back]').onclick=()=>{if(ctx.confirmDiscard?.()!==false){if(resume.verifyDate)ctx.navigate('accounts',{accountId:a.id},true);else detail(a);}};
    f.onsubmit=e=>{e.preventDefault();try{
      if(!f.reportValidity())return;
-     const next=copy(s);core.verifyAccountBalance(next,a.id,date,target(),checkedIds());ctx.onChange(next);ctx.announce?.('Balance verified for '+date+'. No balance was adjusted.');
+     const next=copy(s);core.verifyAccountBalance(next,a.id,date,target(),review.rows.filter(r=>r.checked).map(r=>r.transaction.id));ctx.onChange(next);if(resume.verifyDate)ctx.navigate('accounts',{accountId:a.id},true);ctx.announce?.('Balance verified for '+date+'. No balance was adjusted.');
    }catch(e){error(err,e.message);}};
-   refreshBalance();refreshCount();
+   refreshBalance();
   }
-  draw();
+  draw(resume.verifyDate||asof,resume.verifyActual||'');
  }
  function adjust(a){
   const current=balance(a),c=a.currency;
@@ -787,5 +779,5 @@ export function renderAccounts(root,ctx,accountId){
   root.querySelector('[data-restore-account]')?.addEventListener('click',()=>retire(false));
   root.querySelector('[data-delete-account]')?.addEventListener('click',()=>{if(!canDelete)return;if(!confirm('Permanently delete this unused zero-balance account?'))return;try{const next=copy(s);next.accounts=next.accounts.filter(x=>x.id!==a.id);if(next.settings.defaultAccountId===a.id)delete next.settings.defaultAccountId;for(const cat of [...next.categories,...core.incomeCategories(next)])if(cat.defaultAccountId===a.id)delete cat.defaultAccountId;core.assertAccountChangesAllowed(s,next);ctx.onChange(next);}catch(e){error(err,e.message);}});
  }
- if(selected)detail(selected);else list();
+ if(selected&&resume.verifyDate)verify(selected);else if(selected)detail(selected);else list();
 }

@@ -95,3 +95,6 @@ Expense, income and refund share the same transaction header, three type tabs, a
 
 ### Build 50 — statement date readability
 The recorded-balance card shows the full statement date on its own line in day–month–year format, without changing the selected date or verification logic.
+
+### Build 51 — simple personal balance review
+The verification screen lists transactions through the selected date with direct edit/delete and Add transaction. No individual checks or flags are required. Returning from entry preserves the selected statement date and comparison amount in memory; the recorded balance is recalculated. Matching the actual balance is required to verify, and verification never changes financial entries. Legacy check metadata remains compatible with existing backups.

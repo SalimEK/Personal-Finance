@@ -676,3 +676,10 @@ body[data-page=entry] #app {padding-bottom:var(--app-form-bottom);}
 
 /* Keep the verification statement date on one dedicated line. */
 .pf-account-verification .pf-reconcile-current time{display:block;white-space:nowrap}
+
+/* Personal balance review: tappable transaction rows instead of checkboxes. */
+.pf-verification-heading h2{flex:1 1 auto}
+.pf-review-add{min-height:38px!important;padding:6px 10px!important;font-size:12px!important;white-space:nowrap}
+button.pf-verification-row{width:100%;background:transparent;border:0;border-top:1px solid #dce8f4;border-radius:0;grid-template-columns:minmax(0,1fr) auto 10px;text-align:left;color:inherit}
+button.pf-verification-row .pf-review-chevron{font-size:20px;color:#426590;line-height:1}
+button.pf-verification-row:active{background:#eaf2fb}

@@ -29,7 +29,7 @@ class Root {
  this.form=form;
  }
  this.err=new Node();this.err.hidden=true;
- const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','favourite-entry','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','account-verify','verification-preview','verification-count','verify-submit','save-checks','reconcile-preview','change-preview','change-calculate','fee-preview','income-category-new','income-subcategory-new','payment-add','payment-total','tag-add','archive-account','restore-account','delete-account','account-fx'];
+ const dnames=['entry-back','reveal-entry','link-existing','unlink-bill','refund','reimbursement','split-toggle','split-add','split-total','duplicate','favourite-entry','payee-picker','sub-manager','entry-history','calc-currency','entry-recurrence','save-another','delete','create-account','new-account','edit-account','account-expense','account-transfer','account-adjustment','account-verify','verification-preview','verification-count','verify-submit','save-checks','review-add','reconcile-preview','change-preview','change-calculate','fee-preview','income-category-new','income-subcategory-new','payment-add','payment-total','tag-add','archive-account','restore-account','delete-account','account-fx'];
  for(const name of dnames){if(html.includes('data-'+name))this.buttons['[data-'+name+']']=new Node();}
  for(const m of html.matchAll(/data-(kind|recent|account|tx|calc-key|sub-chip|ledger-group|payment-fill|payment-remove|tag-pick|tag-remove)="([^"]+)"/g)){const n=new Node();n.dataset[m[1].replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=unesc(m[2]);(this.buttons['[data-'+m[1]+']']??=[]).push(n);}
  }
@@ -417,8 +417,9 @@ test('favourite split payment opens a new expense, never silently charges the fu
  globalThis.window={confirm:msg=>{assert.match(msg,/Possible duplicate/);return true;}};try{h.root.submit()}finally{delete globalThis.window}
  assert.equal(h.state.transactions.length,n+1);assert.notEqual(h.state.transactions.at(-1).id,t.id);assert.deepEqual(h.state.transactions.at(-1).payments,t.payments);
 });
-test('account verification screen compares statement date and saves independent checks, then confirms exact balance',async()=>{
+test('personal balance review opens existing or missing entries, preserves comparison, and confirms only an exact balance',async()=>{
  const C=await import('./core.js'),h=harness(demoState()),id='bank',date='2026-12-28',v=C.accountVerificationReview(h.state,id,date);
+ const calls=[];h.ctx.openEntry=(opts,resume)=>calls.push({opts,resume});
  renderAccounts(h.root,h.ctx,id);
  assert.match(h.root.innerHTML,/pf-card-verification unverified[^>]*><strong>○ Not yet verified/);
  h.root.querySelector('[data-account-verify]').click();
@@ -426,13 +427,15 @@ test('account verification screen compares statement date and saves independent 
  h.root.set('statementBalance',String(v.balance/100-2));h.root.controls.statementBalance.oninput();
  assert.match(h.root.querySelector('[data-verification-preview]').textContent,/Discrepancy.*lower/);
  assert.equal(h.root.querySelector('[data-verify-submit]').disabled,true);
- h.root.controls.checkedMovement0.checked=true;h.root.controls.checkedMovement0.onchange();
- assert.match(h.root.querySelector('[data-verification-count]').textContent,/1 of /);
- h.root.querySelector('[data-save-checks]').click();
- assert.equal(C.accountVerificationReview(h.state,id,date).rows.filter(x=>x.checked).length,1);
+ assert.doesNotMatch(h.root.innerHTML,/checkedMovement|Save checked transactions|type="checkbox"/);
+ h.root.querySelectorAll('[data-tx]')[0].click();
+ assert.deepEqual(calls[0].opts,{transactionId:v.rows.at(-1).transaction.id});
+ h.root.querySelector('[data-review-add]').click();
+ assert.deepEqual(calls[1].opts,{type:'expense',accountId:id,date});
+ assert.equal(calls[1].resume.verifyActual,String(v.balance/100-2));
+ renderAccounts(h.root,h.ctx,id,calls[1].resume);
+ assert.equal(h.root.controls.statementBalance.value,String(v.balance/100-2));
  assert.equal(C.accountVerificationStatus(h.state,id),null);
- renderAccounts(h.root,h.ctx,id);h.root.querySelector('[data-account-verify]').click();
- assert.equal(h.root.controls.checkedMovement0.checked,true);
  h.root.set('statementBalance',String(v.balance/100));h.root.controls.statementBalance.oninput();
  assert.equal(h.root.querySelector('[data-verify-submit]').disabled,false);
  assert.match(h.root.querySelector('[data-verification-preview]').textContent,/Balances match/);
@@ -441,7 +444,7 @@ test('account verification screen compares statement date and saves independent 
  assert.equal(C.accountVerificationStatus(h.state,id).stale,false);
  renderAccounts(h.root,h.ctx,id);
  assert.match(h.root.innerHTML,/pf-card-verification verified[^>]*><strong>✓ Verified/);assert.match(h.root.innerHTML,/Last verified 2026-12-28/);
- assert.match(h.root.innerHTML,/✓ Checked/);
+ assert.doesNotMatch(h.root.innerHTML,/✓ Checked/);
  h.ctx.privacy=true;renderAccounts(h.root,h.ctx,id);
  assert.match(h.root.innerHTML,/Reveal &amp; verify balance/);
  assert.ok(!h.root.innerHTML.includes(C.formatMoney(v.balance,'USD',{compact:false})));

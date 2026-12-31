@@ -36,10 +36,52 @@ with sync_playwright() as p:
   inspect('verify-discrepancy',True,True)
   assert 'Discrepancy:' in page.locator('[data-verification-preview]').inner_text()
 
-  page.locator('.pf-verification-row input').first.check()
-  assert page.locator('[data-verification-count]').inner_text().startswith('1 of')
+  assert page.locator('.pf-verification-row input').count()==0
+  page.locator('.pf-verification-row').first.click()
+  assert page.locator('[data-delete]').count()==1
+  page.locator('[data-entry-back]').click()
+  assert page.locator('[name=statementBalance]').input_value()=='1650'
+  page.locator('[data-review-add]').click()
+  assert page.locator('[name=accountId]').input_value()=='bank'
+  page.locator('[data-entry-back]').click()
+  assert page.locator('[name=statementBalance]').input_value()=='1650'
   page.locator('.pf-verification-rows').evaluate('(e)=>e.scrollTop=e.scrollHeight')
   assert page.locator('.pf-verification-rows').evaluate('(e)=>e.scrollTop')>0
   page.locator('[data-entry-back]').click()
   inspect('ledger-return')
+ # End-to-end personal review: add $50 to resolve the discrepancy, edit,
+ # delete, and check the updated comparison on each return.
+ route('accounts',{'accountId':'bank'})
+ page.locator('[data-account-verify]').click()
+ from decimal import Decimal
+ recorded=Decimal(page.locator('.pf-reconcile-current strong').inner_text().replace('$','').replace(',',''))
+ target=str(recorded+50)
+ page.locator('[name=statementBalance]').fill(target)
+ page.locator('[data-review-add]').click()
+ page.locator('[data-kind="income"]').click()
+ page.locator('select[name=incomeCategoryId]').select_option('demo-salary')
+ page.locator("[data-payee-picker]").click()
+ page.locator("[data-payee-value]").first.click()
+ page.locator('[data-calc-key="5"]').click()
+ page.locator('[data-calc-key="0"]').click()
+ page.locator('.pf-calc-save').click()
+ page.locator('.pf-account-verification').wait_for()
+ assert page.locator('[name=statementBalance]').input_value()==target
+ assert page.locator('[data-verify-submit]').is_enabled()
+ page.locator('.pf-verification-row').first.click()
+ page.locator('[data-calc-key="C"]').click()
+ page.locator('[data-calc-key="2"]').click()
+ page.locator('[data-calc-key="5"]').click()
+ page.locator('.pf-calc-save').click()
+ page.locator('.pf-account-verification').wait_for()
+ assert '$25.00 higher' in page.locator('[data-verification-preview]').inner_text()
+ page.locator('.pf-verification-row').first.click()
+ page.locator('[data-delete]').click()
+ page.locator('.pf-account-verification').wait_for()
+ assert '$50.00 higher' in page.locator('[data-verification-preview]').inner_text()
+ page.locator('[name=statementBalance]').fill(str(recorded))
+ page.locator('[data-verify-submit]').click()
+ page.locator('.pf-account-ledger').wait_for()
+ assert 'Verified' in page.locator('.pf-card-verification').inner_text()
+ print('add, edit, delete, verify: passed',flush=True)
  b.close()
