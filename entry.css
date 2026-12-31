@@ -769,3 +769,17 @@ button.pf-verification-row:active{background:#eaf2fb}
 .pf-redesigned-entry [data-transaction-error]{padding:7px 10px;font-size:12px;line-height:1.3;flex:none}
 
 .pf-redesigned-entry .pf-inline-amount.amount-disabled>button{color:#929dab;opacity:1;cursor:not-allowed}
+
+/* Extra entry details use centered, safe-area-bound dialogs, never inline expansion. */
+.pf-entry-popup.pf-detail-popup{box-sizing:border-box;inset:var(--app-page-top) 0 var(--app-form-bottom);margin:auto;width:min(calc(100% - 28px),520px);height:fit-content;max-height:calc(100dvh - var(--app-page-top) - var(--app-form-bottom));padding:15px;border-radius:24px;overflow:hidden;background:#edf4fd}
+.pf-entry-popup.pf-detail-popup[open]{display:flex;flex-direction:column;gap:12px}
+.pf-detail-popup header,.pf-detail-popup footer{flex:none}
+.pf-detail-popup .pf-detail-popup-body{min-height:0;display:grid;gap:8px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.pf-detail-popup .pf-field{margin:0 0 5px;font-size:13px}
+.pf-detail-popup .pf-field :is(input,select){font-size:16px;min-height:44px}
+.pf-detail-popup .pf-form-card{background:transparent;padding:0;box-shadow:none}
+.pf-detail-popup .pf-split-row{margin:6px 0;padding:10px;background:#f8fbff}
+.pf-detail-popup .pf-entry-note,.pf-detail-popup .pf-inline-note{font-size:12px;line-height:1.4;margin:0}
+.pf-entry-popup.pf-detail-popup footer{display:flex;gap:8px}
+.pf-detail-popup footer button{flex:1;min-width:0;padding-inline:8px;min-height:44px}
+.pf-redesigned-entry .pf-calculator>[data-calc-currency].filled{background:var(--finance-highlight-fill);border-color:var(--finance-highlight-border);color:#294b76}

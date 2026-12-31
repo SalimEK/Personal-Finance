@@ -134,3 +134,6 @@ Tip included is greyed out until a positive expense amount exists; the Optional 
 
 ### Build 63 — matching optional amount availability
 Both Tip included and Reimbursable are greyed out and their inputs unavailable until the expense amount is positive. Reimbursement autofill and manual editing become available together; clearing the expense disables both controls again. Existing draft values are retained for review.
+
+### Build 64 — stable transaction form and detail popups
+The currency key opens a currency and exchange-rate dialog instead of cycling currencies and expanding the form. Split categories, split payments, LBP change and optional transfer fees use bounded dialogs with Done and Remove actions. Existing settings remain in the transaction draft, selected options are highlighted, and required missing popup fields reopen visibly on Save.

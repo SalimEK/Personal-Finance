@@ -20,6 +20,9 @@ with sync_playwright() as p:
  def viewport(h,t,bot):
   pg.set_viewport_size({'width':430,'height':h})
   pg.evaluate('([t,b])=>{document.documentElement.style.setProperty("--finance-form-top",t+"px");document.documentElement.style.setProperty("--finance-form-bottom",b+"px")}',[t,bot])
+ def popup_fits(d):
+  box=d.evaluate("e=>{const r=e.getBoundingClientRect(),f=e.querySelector('footer').getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,footerBottom:f.bottom,vh:innerHeight,vw:innerWidth}}")
+  assert box['top']>=0 and box['bottom']<=box['vh'] and box['left']>=0 and box['right']<=box['vw'] and box['footerBottom']<=box['bottom'],box
  def report(name):
   pg.wait_for_timeout(80)
   a=pg.evaluate('''()=>({height:document.documentElement.scrollHeight,viewport:innerHeight,width:document.documentElement.scrollWidth,anchors:[...document.querySelectorAll(".pf-calc-amount,.pf-unified-category,.pf-account-fields,.pf-calculator,.pf-entry-option-actions")].map(e=>{const r=e.getBoundingClientRect();return [e.className,Math.round(r.top),Math.round(r.height),Math.round(r.bottom)]}),overflow:[...document.querySelectorAll("form input,form select,form button")].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&(r.right>innerWidth+1||r.x<-1)}).map(e=>e.name||e.textContent)})''')
@@ -90,9 +93,55 @@ with sync_playwright() as p:
  split.click()
  assert 'filled' in split.get_attribute('class')
  assert pg.locator('[name=paymentAmount0]').count()==1
+ paypopup=pg.locator('[data-entry-popup="split-payment"]')
+ assert paypopup.evaluate('(e)=>e.open')
+ popup_fits(paypopup)
+ pg.locator('[name=paymentAmount0]').fill('8')
+ paypopup.get_by_role('button',name='Done',exact=True).click()
+ assert not paypopup.evaluate('(e)=>e.open')
+ assert report('split-payment-closed')['anchors'][:3]==first['anchors'][:3]
  split.click()
+ assert paypopup.evaluate('(e)=>e.open') and pg.locator('[name=paymentAmount0]').input_value()=='8'
+ paypopup.get_by_role('button',name='Remove split').click()
  assert 'filled' not in split.get_attribute('class')
  assert pg.locator('[name=paymentAmount0]').count()==0
+ # Currency stays where it was until explicitly chosen; changing it never expands the main form.
+ pg.locator('[data-calc-currency]').click()
+ curpopup=pg.locator('[data-entry-popup="currency"]')
+ assert curpopup.evaluate('(e)=>e.open') and pg.locator('[name=currency]').input_value()=='USD'
+ pg.locator('[name=currency]').select_option('LBP')
+ assert curpopup.evaluate('(e)=>e.open') and pg.locator('[name=accountAmount]').is_visible()
+ popup_fits(curpopup)
+ curpopup.get_by_role('button',name='Done',exact=True).click()
+ assert not curpopup.evaluate('(e)=>e.open') and not pg.locator('[name=accountAmount]').is_visible()
+ assert report('currency-closed')['anchors'][:3]==first['anchors'][:3]
+ pg.locator('[data-calc-currency]').click()
+ pg.locator('[name=currency]').select_option('USD')
+ curpopup.get_by_role('button',name='Done',exact=True).click()
+ pg.locator('[data-split-toggle]').click()
+ catpopup=pg.locator('[data-entry-popup="split-category"]')
+ assert catpopup.evaluate('(e)=>e.open')
+ popup_fits(catpopup)
+ pg.locator('[name=splitCategory1]').select_option('home')
+ assert catpopup.evaluate('(e)=>e.open')
+ pg.locator('[name=splitAmount1]').fill('3')
+ catpopup.get_by_role('button',name='Done',exact=True).click()
+ assert not catpopup.evaluate('(e)=>e.open')
+ pg.locator('[data-split-toggle]').click()
+ assert pg.locator('[name=splitAmount1]').input_value()=='3'
+ catpopup.get_by_role('button',name='Remove split').click()
+ change=pg.locator('.pf-highlight-toggle').filter(has=pg.locator('[name=cashChange]'))
+ if change.count():
+  change.click()
+  chpopup=pg.locator('[data-entry-popup="cash-change"]')
+  assert chpopup.evaluate('(e)=>e.open')
+  popup_fits(chpopup)
+  pg.locator('[name=changeTender]').fill('20')
+  chpopup.get_by_role('button',name='Done',exact=True).click()
+  assert not chpopup.evaluate('(e)=>e.open')
+  change.click()
+  assert chpopup.evaluate('(e)=>e.open') and pg.locator('[name=changeTender]').input_value()=='20'
+  chpopup.get_by_role('button',name='Remove change').click()
 
  pg.locator('[data-sub-picker]').click()
  assert pg.locator('[data-entry-popup="subs"]').evaluate('(e)=>e.open')
@@ -276,4 +325,36 @@ with sync_playwright() as p:
  save.click()
  pg.locator('.pf-account-ledger').wait_for()
  print('optional payee, Save & add another, category gates, preserved date and no extra draft warning passed',flush=True)
+ pg.locator('[data-account-expense]').click()
+ pg.locator('select[name=categoryId]').select_option('groceries')
+ pg.locator('[data-calc-currency]').click()
+ pg.locator('[name=currency]').select_option('LBP')
+ curpopup.get_by_role('button',name='Done',exact=True).click()
+ pg.locator('[name=amount]').fill('895000')
+ pg.locator('.pf-calc-save').click()
+ assert curpopup.evaluate('(e)=>e.open'), 'Missing currency details should reopen popup on save'
+ pg.locator('[name=accountAmount]').fill('10')
+ pg.locator('[name=fx]').fill('89500')
+ curpopup.get_by_role('button',name='Done',exact=True).click()
+ pg.locator('.pf-calc-save').click()
+ pg.locator('.pf-account-ledger').wait_for()
+ print('cross-currency save through popup passed',flush=True)
+ pg.locator('[data-account-transfer]').click()
+ pg.locator('[name=toAccountId]').select_option('cash')
+ pg.locator('[name=amount]').fill('5')
+ pg.locator('[name=withTransferFee]').check()
+ fee=pg.locator('[data-entry-popup="transfer-fee"]')
+ assert fee.evaluate('(e)=>e.open')
+ popup_fits(fee)
+ pg.locator('[name=feeAmount]').fill('1')
+ pg.locator('[name=feeCategoryId]').select_option('bills')
+ assert fee.evaluate('(e)=>e.open')
+ fee.get_by_role('button',name='Done',exact=True).click()
+ assert not fee.evaluate('(e)=>e.open')
+ pg.locator('[name=withTransferFee]').click()
+ assert fee.evaluate('(e)=>e.open') and pg.locator('[name=feeAmount]').input_value()=='1'
+ fee.get_by_role('button',name='Done',exact=True).click()
+ pg.locator('.pf-calc-save').click()
+ pg.locator('.pf-account-ledger').wait_for()
+ print('transfer fee popup save passed',flush=True)
  b.close()
