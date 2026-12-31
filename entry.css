@@ -736,3 +736,21 @@ button.pf-verification-row:active{background:#eaf2fb}
 /* Both inline amount rows have identical vertical insets and borders. */
 .pf-redesigned-entry .pf-inline-amount{padding-block:2px;min-height:37px}
 .pf-redesigned-entry .pf-inline-amount+.pf-inline-amount{padding-block:2px;border-top:0;margin-top:5px}
+
+/* A content-sized recurrence popup, centred inside the usable safe area.
+   Only longer forms (installments / very short screens) scroll internally. */
+.pf-payee-dialog.pf-recurrence-dialog{box-sizing:border-box;inset:var(--app-page-top) 0 var(--app-form-bottom);margin:auto;width:min(calc(100% - 28px),520px);height:fit-content;max-height:calc(100dvh - var(--app-page-top) - var(--app-form-bottom));padding:15px;border:1px solid #bed2e9;border-radius:24px;overflow:hidden}
+.pf-recurrence-dialog .v-form{display:flex;flex-direction:column;gap:12px;min-height:0;margin:0}
+.pf-recurrence-dialog header,.pf-recurrence-dialog footer{flex:none}
+.pf-recurrence-dialog .pf-recurrence-body{display:grid;gap:10px;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.pf-recurrence-dialog .pf-recurrence-fields{gap:10px;min-width:0}
+.pf-recurrence-dialog .v-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-items:end}
+.pf-recurrence-dialog .pf-field{margin:0;min-width:0;font-size:14px;line-height:1.25}
+.pf-recurrence-dialog .pf-field>span{margin:0 0 5px}
+.pf-recurrence-dialog .pf-field :is(input,select){font-size:16px;min-height:44px;height:44px;padding:8px 10px;min-width:0}
+.pf-recurrence-dialog .pf-inline-note{font-size:12px;line-height:1.35;margin:0}
+.pf-recurrence-dialog [data-error]{margin:0;font-size:13px;line-height:1.35}
+.pf-recurrence-dialog :is([data-error],[data-installment-preview]):empty{display:none}
+.pf-recurrence-dialog footer{display:flex;gap:8px}
+.pf-recurrence-dialog footer button{flex:1;min-width:0;padding:10px 8px;min-height:44px}
+.pf-recurrence-dialog [data-installment-fields] .pf-secondary{margin-top:8px;min-height:44px;padding:8px}

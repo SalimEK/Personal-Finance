@@ -122,3 +122,6 @@ Only a positive valid transaction amount and expense category are required to op
 
 ### Build 59 — reimbursement toggle and consistent amount spacing
 Tap Reimbursable to fill the full expense, tap again to clear the optional amount and restore the neutral row. Manual editing remains available and the placeholder is removed. Tip and reimbursement amount fields have matching vertical insets.
+
+### Build 60 — recurring payment popup
+The custom interval appears immediately after Frequency in both recurrence editors. The quick-entry popup places Recurrence type after Bill name beside the first due date, fits within the safe area, and keeps actions accessible with internal scrolling for unusually long installment forms. All editable controls remain at least 16px.

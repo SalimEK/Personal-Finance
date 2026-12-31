@@ -42,9 +42,36 @@ with sync_playwright() as p:
  assert pg.locator('[name=subcategory]').input_value()==''
  assert pg.locator('[data-entry-recurrence]').is_enabled()
  pg.locator('[data-entry-recurrence]').click()
+ # Verify the visible order and entire custom-interval popup on real mobile-sized layouts.
+ modal=pg.locator('.pf-recurrence-dialog')
+ modal.locator('[name=frequency]').select_option('custom')
+ modal.locator('[name=intervalCount]').fill('3')
+ modal.locator('[name=intervalUnit]').select_option('months')
+ for h,t,bot in [(932,59,34),(873,0,34),(873,0,0)]:
+  viewport(h,t,bot)
+  geometry=modal.evaluate('''e=>{const r=e.getBoundingClientRect(),b=e.querySelector('.pf-recurrence-body'),control=n=>e.querySelector('[name="'+n+'"]').getBoundingClientRect(),f=e.querySelector('footer').getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,scroll:b.scrollHeight-b.clientHeight,order:[...e.querySelectorAll('input,select')].slice(0,7).map(x=>x.name),frequencyBottom:control('frequency').bottom,intervalTop:control('intervalCount').top,intervalBottom:control('intervalCount').bottom,recordingTop:control('mode').top,footerBottom:f.bottom,fonts:[...e.querySelectorAll('input,select')].filter(x=>x.getBoundingClientRect().width>0).map(x=>parseFloat(getComputedStyle(x).fontSize))}}''')
+  print('recurrence custom',h,t,bot,geometry,flush=True)
+  assert geometry['top']>=max(5,t)+26-1 and geometry['bottom']<=h-max(16,bot)+1 and geometry['left']>=0 and geometry['right']<=430,geometry
+  assert geometry['scroll']<=1 and geometry['footerBottom']<=geometry['bottom'] and min(geometry['fonts'])>=16,geometry
+  assert geometry['order']==['recurringName','kind','dueDate','frequency','intervalCount','intervalUnit','mode'],geometry
+  assert geometry['frequencyBottom']<geometry['intervalTop'] and geometry['intervalBottom']<geometry['recordingTop'],geometry
+ viewport(932,59,34)
+ if os.environ.get('FINANCE_TEST_SCREENSHOTS'): pg.screenshot(path=os.path.join(os.environ['FINANCE_TEST_SCREENSHOTS'],'recurring-custom.png'))
  pg.get_by_role('button',name='Use recurring setup').click()
  assert 'filled' in pg.locator('[data-entry-recurrence]').get_attribute('class')
  pg.locator('[data-entry-recurrence]').click()
+ assert modal.locator('[name=frequency]').input_value()=='custom'
+ assert modal.locator('[name=intervalCount]').input_value()=='3'
+ assert modal.locator('[name=intervalUnit]').input_value()=='months'
+ modal.locator('[name=kind]').select_option('installment')
+ modal.locator('[name=installmentTotal]').fill('10')
+ modal.locator('[name=installmentCount]').fill('4')
+ modal.locator('[data-installment-calc]').click()
+ assert modal.locator('[name=installmentRegular]').input_value()=='2.00'
+ geometry=modal.evaluate('''e=>{const r=e.getBoundingClientRect(),f=e.querySelector('footer').getBoundingClientRect(),b=e.querySelector('.pf-recurrence-body');return {top:r.top,bottom:r.bottom,footerBottom:f.bottom,scroll:b.scrollHeight-b.clientHeight}}''')
+ print('recurrence installment',geometry,flush=True)
+ assert geometry['top']>=85-1 and geometry['bottom']<=898+1 and geometry['footerBottom']<=geometry['bottom'],geometry
+ modal.locator('[name=kind]').select_option('repeat')
  pg.get_by_role('button',name='Do not repeat').click()
  pg.locator('select[name=categoryId]').select_option('')
  assert pg.locator('[data-entry-recurrence]').is_disabled()

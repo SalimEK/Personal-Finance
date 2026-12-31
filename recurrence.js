@@ -6,15 +6,16 @@ const money=(amount,currency)=>amount===undefined||amount===null?'':currencyInpu
 const limits={days:366,weeks:52,months:120,years:10};
 const field=(title,html)=>'<label class="pf-field"><span>'+e(title)+'</span>'+html+'</label>';
 export const recurrenceLabel=kind=>({repeat:'Repeat',subscription:'Subscription',installment:'Installments'}[kind||'repeat']||'Repeat');
-export function recurrenceFields(defaults={}, {currency='USD',amount=0,lockedFirst=false,legacy=false}={}){
+export function recurrenceFields(defaults={}, {currency='USD',amount=0,lockedFirst=false,legacy=false,dueDate=null}={}){
  const p=defaults.installmentPlan??{};
  const first=lockedFirst?amount:p.firstAmount??amount;
  const mode=defaults.mode==='auto'&&!defaults.autoRecordFrom&&legacy?'legacy':defaults.mode||'manual';
- return '<div class="pf-recurrence-fields"><div class="v-grid2">'+field('Recurrence type','<select name="kind">'+opt([['repeat','Repeat'],['subscription','Subscription'],['installment','Installments']],defaults.kind??'repeat')+'</select>')+
- field('Frequency','<select name="frequency">'+opt([['monthly','Monthly'],['weekly','Weekly'],['yearly','Yearly'],['custom','Custom interval']],defaults.frequency??'monthly')+'</select>')+
- field('Recording','<select name="mode">'+opt([['manual','Manual · confirm actual payment'],['auto','Automatic · record on due date'],...(legacy?[['legacy','Bank automatic · verify payment']]:[])],mode)+'</select>')+'</div>'+
+ return '<div class="pf-recurrence-fields"><div class="v-grid2 pf-recurrence-kind">'+field('Recurrence type','<select name="kind">'+opt([['repeat','Repeat'],['subscription','Subscription'],['installment','Installments']],defaults.kind??'repeat')+'</select>')+
+ (dueDate!==null?field('First due date','<input name="dueDate" type="date" required value="'+e(dueDate)+'">')+'</div>':'')+
+ field('Frequency','<select name="frequency">'+opt([['monthly','Monthly'],['weekly','Weekly'],['yearly','Yearly'],['custom','Custom interval']],defaults.frequency??'monthly')+'</select>')+(dueDate===null?'</div>':'')+
  '<div data-custom-interval class="v-grid2"'+(defaults.frequency==='custom'?'':' hidden')+'>'+field('Every','<input name="intervalCount" type="number" inputmode="numeric" min="1" max="'+(limits[defaults.interval?.unit]||52)+'" step="1" value="'+e(defaults.interval?.count??2)+'">')+field('Interval unit','<select name="intervalUnit">'+opt([['days','Days'],['weeks','Weeks'],['months','Months'],['years','Years']],defaults.interval?.unit??'weeks')+'</select>')+'</div>'+
- '<p class="pf-inline-note">Manual: confirm the amount when paid. Automatic: the app records an expense on its scheduled date (or catches up when reopened), without contacting your bank. You can edit the posted amount later.</p>'+
+ field('Recording','<select name="mode">'+opt([['manual','Manual · confirm actual payment'],['auto','Automatic · record on due date'],...(legacy?[['legacy','Bank automatic · verify payment']]:[])],mode)+'</select>')+
+ '<p class="pf-inline-note">'+(lockedFirst?'Manual: confirm actual payment. Automatic: record on the due date or when reopened. No bank connection; posted amounts remain editable.':'Manual: confirm the amount when paid. Automatic: the app records an expense on its scheduled date (or catches up when reopened), without contacting your bank. You can edit the posted amount later.')+'</p>'+
  '<div data-installment-fields hidden><h3>Installment plan</h3><div class="v-grid2">'+
  field('Total purchase amount','<input name="installmentTotal" inputmode="decimal" value="'+e(money(p.total,currency))+'">')+
  field(lockedFirst?'First payment (this expense)':'First payment / deposit','<input name="installmentFirst" inputmode="decimal" value="'+e(money(first,currency))+'" '+(lockedFirst?'readonly':'')+'>')+
@@ -73,10 +74,8 @@ export function chooseRecurrence(root,{date,amount,currency,payee,defaults,onSel
  const d=document.createElement('dialog');d.className='pf-payee-dialog pf-recurrence-dialog';d.setAttribute('aria-labelledby','recurrence-title');
  const chosen=defaults||{name:payee,kind:'repeat',mode:'manual',frequency:'monthly',dueDate:date};
  d.innerHTML='<form class="v-form" data-recurrence-setup><header><h2 id="recurrence-title">Recurring payment</h2><button type="button" data-close aria-label="Close">×</button></header>'+
- field('Bill name','<input name="recurringName" maxlength="120" placeholder="Bill name" value="'+e(chosen.name??payee)+'">')+
- field('First scheduled due date','<input name="dueDate" type="date" required value="'+e(chosen.dueDate||date)+'">')+
- '<p class="pf-inline-note">The current transaction settles this first occurrence. Future payments follow the selected schedule.</p>'+
- recurrenceFields(chosen,{currency,amount,lockedFirst:true})+'<p role="alert" data-error></p>'+
+ '<div class="pf-recurrence-body">'+field('Bill name','<input name="recurringName" maxlength="120" placeholder="Bill name" value="'+e(chosen.name??payee)+'">')+
+ recurrenceFields(chosen,{currency,amount,lockedFirst:true,dueDate:chosen.dueDate||date})+'<p class="pf-inline-note">This transaction pays the first occurrence. Future payments follow this schedule.</p><p role="alert" data-error></p></div>'+
  '<footer><button type="submit" class="pf-primary">Use recurring setup</button>'+(defaults?'<button type="button" class="pf-secondary" data-remove>Do not repeat</button>':'')+'</footer></form>';
  root.append(d);
  const form=d.querySelector('form');wireRecurrenceFields(form,()=>currency);
