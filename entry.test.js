@@ -333,6 +333,28 @@ test('cash change rejects nonpositive change and invalid tender; historical rece
  const {exportTransactionsCSV,previewCSV}=await import('./settings.js');const empty=structuredClone(s);empty.transactions=[];
  const result=previewCSV(exportTransactionsCSV(s),empty);assert.equal(result.state.transactions[0].cashChange.fx,'89500');assert.deepEqual(C.accountBalances(result.state,'2026-12-28').map(a=>a.balance),[8000,537000]);
 });
+test('change received supports USD, EUR and LBP account pairs, actual rates, search, favourites and CSV',async()=>{
+ const C=await import('./core.js'),s=createState();
+ s.accounts.push({id:'usd',name:'Cash USD',kind:'cash',currency:'USD',opening:10000},{id:'eur',name:'Cash EUR',kind:'cash',currency:'EUR',opening:10000},{id:'lbp',name:'Cash LBP',kind:'cash',currency:'LBP',opening:8950000},{id:'usd2',name:'Second USD',kind:'bank',currency:'USD',opening:0});
+ C.setDefaultExchangeRate(s,'89500');C.setCurrencyRate(s,'EUR','0.9');
+ const h=harness(s);renderEntry(h.root,h.ctx,{type:'expense',accountId:'usd',categoryId:'home'});h.root.set('amount','14');h.root.controls.cashChange.checked=true;h.root.controls.cashChange.onchange();
+ assert.match(h.root.innerHTML,/> Change received/);
+ h.root.set('changeAccountId','eur');h.root.controls.changeAccountId.onchange();
+ assert.equal(h.root.controls.changeRate.value,'0.9');h.root.set('changeTender','20');h.root.querySelector('[data-change-calculate]').click();assert.equal(h.root.controls.changeReceived.value,'5.4');h.root.submit();
+ const usd=h.state.transactions[0];assert.equal(usd.cashChange.receivingCurrency,'EUR');assert.equal(usd.cashChange.receivedAmount,540);assert.equal(usd.cashChange.fx,'0.9');
+ renderEntry(h.root,h.ctx,{type:'expense',accountId:'lbp',categoryId:'groceries'});h.root.set('amount','1253000');h.root.controls.cashChange.checked=true;h.root.controls.cashChange.onchange();
+ h.root.set('changeAccountId','usd');h.root.controls.changeAccountId.onchange();h.root.set('changeTender','1790000');h.root.querySelector('[data-change-calculate]').click();assert.equal(h.root.controls.changeReceived.value,'6');h.root.submit();
+ const lbp=h.state.transactions[1];assert.equal(lbp.cashChange.receivingCurrency,'USD');assert.equal(lbp.cashChange.receivedAmount,600);assert.equal(lbp.usdMinor,1400);
+ renderEntry(h.root,h.ctx,{type:'expense',accountId:'eur',categoryId:'personal'});h.root.set('amount','9');h.root.controls.cashChange.checked=true;h.root.controls.cashChange.onchange();h.root.set('changeAccountId','lbp');h.root.controls.changeAccountId.onchange();h.root.set('changeTender','18');h.root.querySelector('[data-change-calculate]').click();assert.equal(h.root.controls.changeReceived.value,'895000');h.root.submit();
+ const eur=h.state.transactions[2];assert.equal(eur.cashChange.receivingCurrency,'LBP');assert.equal(eur.usdMinor,1000);
+ assert.deepEqual(Object.fromEntries(C.accountBalances(h.state,h.ctx.date).map(a=>[a.id,a.balance])),{usd:8600,eur:8740,lbp:8055000,usd2:0});assert.equal(C.derive(h.state,h.ctx.date).expenses,3800);assert.equal(C.derive(h.state,h.ctx.date).income,0);
+ assert.equal(C.validateState(h.state),true);C.toggleFavourite(h.state,usd.id);C.toggleFavourite(h.state,lbp.id);C.toggleFavourite(h.state,eur.id);assert.equal(C.validateState(h.state),true);
+ const {searchTransactions}=await import('./views.js');assert.ok(searchTransactions(h.state,{query:'EUR 5.4'}).some(x=>x.id===usd.id));
+ const {exportTransactionsCSV,previewCSV}=await import('./settings.js');const blank=structuredClone(h.state);blank.transactions=[];
+ assert.deepEqual(previewCSV(exportTransactionsCSV(h.state),blank).state.transactions,JSON.parse(JSON.stringify(h.state.transactions)));
+ assert.throws(()=>C.addTransaction(h.state,{type:'expense',date:h.ctx.date,amount:100,currency:'USD',accountId:'usd',categoryId:'home',cashChange:{accountId:'usd2',tenderedAmount:200,receivedAmount:100}}),/different currency/);
+ renderEntry(h.root,h.ctx,{transactionId:eur.id});assert.equal(h.root.controls.changeTender.value,'18');assert.equal(h.root.controls.changeReceived.value,'895000');C.deleteTransaction(h.state,eur.id);assert.equal(C.derive(h.state,h.ctx.date).expenses,2800);
+});
 test('included tip is optional, never increases total, and last payee tip is a non-prefilled reminder',async()=>{
  const C=await import('./core.js'),s=createState();s.accounts.push({id:'cash',name:'Cash',kind:'cash',currency:'USD',opening:10000});
  const h=harness(s);renderEntry(h.root,h.ctx,{type:'expense',accountId:'cash',categoryId:'personal'});h.root.set('payee','Test barber');h.root.set('amount','20');h.root.set('tipAmount','3');h.root.submit();

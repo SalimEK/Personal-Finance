@@ -122,7 +122,7 @@ function validateFavourites(list){
   if(t.type==='expense')nonempty(t.categoryId,'Favourite category');
   if(t.type==='transfer'){nonempty(t.toAccountId,'Favourite destination');ensure(t.accountId!==t.toAccountId,'Invalid favourite transfer.')}
   if(t.allocations!==undefined){ensure(t.type==='expense'&&Array.isArray(t.allocations)&&t.allocations.length>=2&&t.allocations.length<=100,'Invalid favourite allocations.');for(const a of t.allocations){ensure(a&&typeof a==='object','Invalid favourite allocation.');nonempty(a.categoryId,'Favourite category');if(a.subcategory!==undefined)string(a.subcategory,'subcategory');positive(a.amount)}ensure(sum(t.allocations.map(a=>a.amount))===t.amount,'Favourite allocations do not match total.')}
-  if(t.cashChange!==undefined){const c=t.cashChange;ensure(t.type==='expense'&&t.currency==='USD'&&c&&typeof c==='object','Invalid favourite change.');nonempty(c.accountId,'Favourite change account');cashChangeDetails(t.amount,c.tenderedAmount,c.receivedAmount);}
+  if(t.cashChange!==undefined){const c=t.cashChange;ensure(t.type==='expense'&&c&&typeof c==='object','Invalid favourite change.');nonempty(c.accountId,'Favourite change account');cashChangeDetails(t.amount,c.tenderedAmount,c.receivedAmount,t.currency,c.receivingCurrency||'LBP');}
   validateTags(t.tags);
   if(t.payments!==undefined){
     ensure(t.type==='expense'&&!t.cashChange&&Array.isArray(t.payments)&&t.payments.length>=2&&t.payments.length<=100,'Invalid favourite payments.');
@@ -243,16 +243,42 @@ function validateSplitReturns(original,returns){
   const n=int((used.get(k)||0)+a.usdMinor,'Returned allocation');ensure(n<=limits.get(k),'A return exceeds the remaining amount in an original split allocation.');used.set(k,n);
  }
 }
-// A USD expense with LBP change is a single atomic record: debit the tendered
-// USD, credit the actual LBP received, and classify only the cost as spending.
-export function cashChangeDetails(expenseAmount,tenderedAmount,receivedAmount){
-  int(expenseAmount,'Expense amount');int(tenderedAmount,'Cash tendered');int(receivedAmount,'LBP change');
-  ensure(expenseAmount>0&&tenderedAmount>expenseAmount&&receivedAmount>0,'Cash tendered must exceed the expense, and change must be positive.');
-  const difference=tenderedAmount-expenseAmount,den=BigInt(difference),scale=100000000n;
-  const ratio=(BigInt(receivedAmount)*100n*scale*2n+den)/(2n*den);
+// One expense, actual tender debit, and actual change credit. The change rate
+// is receiving-currency major units per one paying-currency major unit.
+// Retain the legacy USD/LBP eight-decimal rate format exactly. Inverse and
+// other pairs need extra precision because LBP can be the source currency.
+function changePairRate(n,d,from,to){
+  const digits=from==='USD'&&to==='LBP'?8:16,scale=10n**BigInt(digits);
+  const ratio=(n*scale*2n+d)/(2n*d);
   ensure(ratio>0n,'The implied exchange rate is too small.');
-  const rate=String(ratio/scale)+(ratio%scale?'.'+String(ratio%scale).padStart(8,'0').replace(/0+$/,''):'');
-  ensure(convertMoney(receivedAmount,'LBP','USD',rate)===difference,'The change and tendered cash cannot be reconciled at the supported exchange-rate precision.');
+  return String(ratio/scale)+(ratio%scale?'.'+String(ratio%scale).padStart(digits,'0').replace(/0+$/,''):'');
+}
+function changeRateRatio(rate){
+  const value=String(rate??'').trim().replace(/,/g,'');
+  ensure(/^\d{1,15}(?:\.\d{1,16})?$/.test(value)&&Number(value)>0,'Enter a positive exchange rate for the selected currency pair.');
+  const [whole,frac='']=value.split('.');return [BigInt(whole+frac),10n**BigInt(frac.length)];
+}
+export function cashChangeDefaultRate(s,from,to,...accountIds){
+  curr(from);curr(to);ensure(from!==to,'Choose a different currency for change.');
+  try{
+    const [fn,fd]=rateRatio(currencyRate(s,from,...accountIds),from);
+    const [tn,td]=rateRatio(currencyRate(s,to,...accountIds),to);
+    return changePairRate(tn*fd,td*fn,from,to);
+  }catch{return '';}
+}
+export function cashChangeConvert(amount,from,to,rate){
+  curr(from);curr(to);int(amount,'Change amount');
+  const [n,d]=changeRateRatio(rate);
+  return roundRatio(BigInt(amount)*BigInt(currencyScale(to))*n,BigInt(currencyScale(from))*d);
+}
+export function cashChangeDetails(expenseAmount,tenderedAmount,receivedAmount,from='USD',to='LBP'){
+  curr(from);curr(to);ensure(from!==to,'Choose a different currency for change.');
+  int(expenseAmount,'Expense amount');int(tenderedAmount,'Cash tendered');int(receivedAmount,'Change received');
+  ensure(expenseAmount>0&&tenderedAmount>expenseAmount&&receivedAmount>0,'Cash tendered must exceed the expense, and change must be positive.');
+  const difference=tenderedAmount-expenseAmount;
+  const rate=changePairRate(BigInt(receivedAmount)*BigInt(currencyScale(from)),BigInt(difference)*BigInt(currencyScale(to)),from,to);
+  const [n,d]=changeRateRatio(rate);
+  ensure(roundRatio(BigInt(receivedAmount)*BigInt(currencyScale(from))*d,BigInt(currencyScale(to))*n)===difference,'The change and tendered cash cannot be reconciled at the supported exchange-rate precision.');
   return {tenderedAmount,receivedAmount,fx:rate};
 }
 // Split payments are native debits on a single expense, not separate expenses.
@@ -370,14 +396,15 @@ function normaliseEntry(s,input,existing={}){
   const converted=paymentAmount??convertMoney(e.amount,e.currency,account.currency,e.fx);
   let accountAmount=paymentAmount??e.accountAmount??converted;
   if(e.cashChange!==undefined&&e.cashChange!==null){
-    ensure(e.type==='expense'&&e.currency==='USD'&&account.currency==='USD','Change received is available for USD expenses from a USD account.');
+    ensure(e.type==='expense'&&e.currency===account.currency,'Enter the expense in the paying account currency to record change received.');
     ensure(typeof e.cashChange==='object'&&!Array.isArray(e.cashChange),'Invalid cash change details.');
-    const target=findAcc(s,e.cashChange.accountId);ensure(target.currency==='LBP'&&target.id!==account.id,'Choose an LBP receiving account.');
+    const target=findAcc(s,e.cashChange.accountId);ensure(target.currency!==account.currency&&target.id!==account.id,'Choose a receiving account in a different currency.');
+    if(e.cashChange.receivingCurrency!==undefined)ensure(e.cashChange.receivingCurrency===target.currency,'Change receiving currency must match the account.');
     const oldTarget=existing.cashChange?.accountId;
     ensure((!target.archived&&target.active!==false)||target.id===oldTarget,'Choose an active account for change received.');
-    const detail=cashChangeDetails(e.amount,e.cashChange.tenderedAmount,e.cashChange.receivedAmount);
+    const detail=cashChangeDetails(e.amount,e.cashChange.tenderedAmount,e.cashChange.receivedAmount,account.currency,target.currency);
     if(e.accountAmount!==undefined)ensure(e.accountAmount===detail.tenderedAmount,'Cash debit must equal the tendered amount.');
-    e.cashChange={accountId:target.id,...detail};accountAmount=detail.tenderedAmount;
+    e.cashChange={accountId:target.id,...(account.currency==='USD'&&target.currency==='LBP'?{}:{receivingCurrency:target.currency}),...detail};accountAmount=detail.tenderedAmount;
   }else {delete e.cashChange;if(!e.payments&&account.currency===e.currency)ensure(accountAmount===e.amount,'Same-currency account amount must equal transaction amount.');}
   int(accountAmount,'Account amount');ensure(accountAmount>0,'Account amount must be greater than zero.');
   e.accountAmount=accountAmount;

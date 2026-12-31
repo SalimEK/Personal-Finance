@@ -155,3 +155,6 @@ Show Use remaining amount only in the final allocation or payment row. Adding/re
 
 ### Build 70 — consistent split summaries
 Confirmed category splits show Split categories and confirmed account splits show Split accounts, with no changing main label. Every payment account can be edited inside the split popup, including payment 1; cancelling preserves the original details. LBP cash change remains a separate, mutually exclusive payment method.
+
+### Build 71 — Change received in any other currency
+Change received replaces the LBP-only label. When the expense is entered in its paying account's currency, it offers any other-currency receiving account, prefills the pair rate when available, and records the actual source debit and receiving credit without inflating expenses or income. Existing USD/LBP entries and rates remain unchanged.

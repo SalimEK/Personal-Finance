@@ -222,10 +222,10 @@ with sync_playwright() as p:
   chpopup.get_by_role('button',name='Done',exact=True).click()
   assert chpopup.count()==0 and 'filled' not in change.get_attribute('class')
   change.click()
-  pg.locator('[name=changeTender]').fill('26')
-  pg.locator('[name=changeReceived]').fill('537000')
   if not pg.locator('[name=changeAccountId]').input_value():
    pg.locator('[name=changeAccountId]').select_option(index=1)
+  pg.locator('[name=changeTender]').fill('26')
+  pg.locator('[name=changeReceived]').fill('537000')
   chpopup.get_by_role('button',name='Done',exact=True).click()
   assert not chpopup.evaluate('(e)=>e.open') and 'filled' in change.get_attribute('class')
   change.click()
