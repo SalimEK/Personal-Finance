@@ -34,6 +34,16 @@ with sync_playwright() as p:
  viewport(932,59,34)
  pg.locator('select[name=categoryId]').select_option('groceries')
  first=report('expense')
+ # Fast touchscreen taps must each register, with no double-tap magnification.
+ key=pg.locator('[data-calc-key="1"]')
+ assert key.evaluate('(e)=>getComputedStyle(e).touchAction')=='manipulation'
+ assert pg.locator('.pf-calculator').evaluate('(e)=>getComputedStyle(e).touchAction')=='manipulation'
+ box=key.bounding_box()
+ for _ in range(5): pg.touchscreen.tap(box['x']+box['width']/2,box['y']+box['height']/2)
+ assert pg.locator('[name=amount]').input_value()=='11111'
+ assert pg.evaluate('visualViewport.scale')==1
+ assert 'user-scalable=no' not in pg.locator('meta[name=viewport]').get_attribute('content')
+ pg.locator('[data-calc-key="C"]').click()
  assert pg.locator('[name=tipAmount]').is_disabled()
  assert pg.locator('[name=tipAmount]').get_attribute('placeholder') is None
  assert pg.locator('[data-tip-row]').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(230, 234, 240)'

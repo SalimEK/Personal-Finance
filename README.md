@@ -158,3 +158,6 @@ Confirmed category splits show Split categories and confirmed account splits sho
 
 ### Build 71 — Change received in any other currency
 Change received replaces the LBP-only label. When the expense is entered in its paying account's currency, it offers any other-currency receiving account, prefills the pair rate when available, and records the actual source debit and receiving credit without inflating expenses or income. Existing USD/LBP entries and rates remain unchanged.
+
+### Build 72 — rapid calculator taps
+Calculator controls use touch-action: manipulation so quick repeated taps insert digits without triggering double-tap zoom. Normal page pinch-to-zoom remains enabled.
