@@ -659,3 +659,15 @@ test('redesigned account history preserves ledger directions, payee, category, n
  assert.deepEqual(h.state,before);
  h.ctx.privacy=true;renderAccounts(h.root,h.ctx,'bank');assert.doesNotMatch(h.root.innerHTML,/\$200.00|\$80.00|\$620.00/);
 });
+
+test('account palette maps stored blue and every saved colour to the identical account card and picker swatch',async()=>{
+ const C=await import('./core.js'),h=harness(demoState());
+ assert.deepEqual(C.accountColors({color:'#3274b3'}),['#83b4e5','#3274b3','Blue']);
+ assert.deepEqual(C.accountColors({color:'#bdd7f6'}),C.accountColors({color:'blue'}));
+ for(const [bg,fg] of C.ACCOUNT_PALETTE){
+  h.state.accounts.find(a=>a.id==='bank').color=fg;
+  renderAccounts(h.root,h.ctx,'bank');assert.ok(h.root.innerHTML.includes('data-account-color="'+bg+'"'));
+  h.root.querySelector('[data-edit-account]').click();assert.ok(h.root.innerHTML.includes('--orb-bg:'+bg+';--orb-fg:'+fg));
+  assert.equal(h.root.controls.color.value,fg);
+ }
+});

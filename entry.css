@@ -341,3 +341,10 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
 .pf-account-ledger .pf-card-verification>small{font-size:9px;line-height:1.2;color:#38536e;overflow-wrap:anywhere}
 .pf-account-ledger .pf-ledger-action.transfer{background:#f6e2a0;border-color:#dcbf65;color:#79581a;box-shadow:0 2px 5px #977b2e18}
 @media(max-width:380px){.pf-account-ledger .pf-account-detail{padding:12px 11px;gap:9px 6px}.pf-card-verification{max-width:105px}.pf-account-ledger .pf-card-verification>strong{font-size:10px}.pf-account-ledger .pf-card-verification>small{font-size:9px}}
+
+/* Approved matching account colours: no separate tint on the detail card. */
+.pf-account-ledger .pf-account-detail{background:var(--orb-bg);color:#1d2d4a;border-color:color-mix(in srgb,var(--orb-fg) 41%,white)}
+.pf-account-ledger .pf-account-detail[data-account-color="#83b4e5"]{border-color:#6a9bcc}
+.pf-account-ledger .pf-account-detail[data-account-color="#83b4e5"] .pf-account-emblem svg{color:#6a9bcc}
+.pf-account-card-name p,.pf-account-ledger .pf-account-detail .pf-account-balance-copy>span,.pf-account-ledger .pf-account-detail .pf-account-balance-copy>small,.pf-account-ledger .pf-account-note,.pf-account-ledger .pf-card-verification>small{color:#233e5b}
+.pf-account-ledger .pf-ledger-action.transfer{background:#ffc99d;border-color:#e69c65;color:#673c1c;box-shadow:0 2px 5px #b7723b18}

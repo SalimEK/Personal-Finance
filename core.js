@@ -792,6 +792,20 @@ export function priorCycles(s,date=stateDate(s),count=6,sameElapsed=true){
   });
 }
 // The same six favourites drive the overview and the quick-entry sheet.
+// One visual palette for Home circles, account list, detail cards and editor swatches.
+// Keep stored colour identifiers stable, including old blue fill and legacy colour names.
+export const ACCOUNT_PALETTE=Object.freeze([
+ ['#83b4e5','#3274b3','Blue'],['#e6dcf9','#7950ae','Lavender'],
+ ['#f8e2d1','#b7723b','Peach'],['#d9efe3','#35835b','Mint'],
+ ['#f8dce9','#b34f7e','Rose'],['#f7edbe','#977b2e','Gold'],
+ ['#d4eff1','#378a95','Teal'],['#e5def5','#8667ab','Lilac']
+].map(Object.freeze));
+export function accountColors(a={},index=0){
+ const value=String(a.color??'').toLowerCase();
+ const aliases={blue:0,purple:1,lavender:1,peach:2,green:3,mint:3,pink:4,rose:4,gold:5,teal:6,lilac:7,'#bdd7f6':0};
+ const fallback=Number.isInteger(a.colorIndex)?a.colorIndex:index;
+ return ACCOUNT_PALETTE.find(row=>row[0]===value||row[1]===value)||ACCOUNT_PALETTE[Object.hasOwn(aliases,value)?aliases[value]:Math.max(0,Number.isInteger(fallback)?fallback:0)%ACCOUNT_PALETTE.length];
+}
 export function defaultAccount(s,{categoryId,incomeCategoryId}={}){
  const active=s.accounts.filter(a=>!a.archived&&a.active!==false);
  const category=incomeCategoryId?incomeCategories(s).find(c=>c.id===incomeCategoryId):s.categories.find(c=>c.id===categoryId);

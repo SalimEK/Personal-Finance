@@ -68,3 +68,6 @@ A shallower balance card, clearer icon-led Add transaction and Transfer actions,
 
 ### Build 42 — Integrated account card
 The account name and type, current balance, opening balance, and lower-right verification status are in one deeper-tinted card. Red indicates unverified or stale; green indicates verified, with the last date and balance retained. Transfer uses a warm gold accent.
+
+### Build 43 — Approved account colours
+Azure blue and light Apricot Transfer are the selected design. All account circles, account list cards, detail cards and editor swatches use the same saved account colour, including legacy blue IDs. Category colours remain unchanged.
