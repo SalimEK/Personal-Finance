@@ -211,3 +211,20 @@ test('manual bill reconciliation accepts explicit changed amount and rejects non
  assert.equal(C.derive(s).flexibleSpent,0);
  C.unlinkBillExpense(s,e.id);assert.equal(C.derive(s).flexibleSpent,19800);assert.equal(C.validateState(s),true);
 });
+
+test('duplicate advisory requires matching date, amount, account, currency, type, category, subcategory and payee',()=>{
+ const s=C.demoState(),input={type:'expense',date:'2026-12-28',currency:'USD',accountId:'cash',categoryId:'groceries',amount:5177,payee:''};
+ const t=C.addTransaction(s,input);
+ assert.deepEqual(C.possibleDuplicateTransactions(s,input).map(x=>x.id),[t.id]);
+ for(const changes of [{categoryId:'home'},{date:'2026-12-27'},{amount:5178},{accountId:'bank'},{currency:'LBP'},{type:'refund'},{subcategory:'Supermarket'},{payee:'Different shop'}])assert.equal(C.possibleDuplicateTransactions(s,{...input,...changes}).length,0,JSON.stringify(changes));
+ const income={type:'income',date:input.date,currency:'USD',accountId:'cash',amount:6333,incomeCategoryId:'demo-salary',incomeSubcategory:'',payee:''};
+ const ic=C.addTransaction(s,income);
+ assert.deepEqual(C.possibleDuplicateTransactions(s,income).map(x=>x.id),[ic.id]);
+ assert.equal(C.possibleDuplicateTransactions(s,{...income,incomeCategoryId:'demo-freelance'}).length,0);
+ assert.equal(C.possibleDuplicateTransactions(s,{...income,incomeSubcategory:'Bonus'}).length,0);
+ const split=C.addTransaction(s,{...input,amount:7391,allocations:[{categoryId:'groceries',amount:5000},{categoryId:'home',amount:2391}]});
+ const reversed={...input,amount:7391,categoryId:'home',allocations:[...split.allocations].reverse()};
+ assert.deepEqual(C.possibleDuplicateTransactions(s,reversed).map(x=>x.id),[split.id]);
+ assert.equal(C.possibleDuplicateTransactions(s,{...reversed,allocations:[{categoryId:'home',amount:7391}]}).length,0);
+ assert.equal(C.possibleDuplicateTransactions(s,{...reversed,allocations:[{categoryId:'home',amount:3000},{categoryId:'groceries',amount:4391}]}).length,0);
+});

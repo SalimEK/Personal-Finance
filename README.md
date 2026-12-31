@@ -143,3 +143,6 @@ Split category, split payment, LBP change and transfer fee controls require a po
 
 ### Build 66 — stable main category and account while editing splits
 The transaction's original category and Account label remain in place behind an unconfirmed split dialog. The normal Recurring action and other controls remain unchanged until a valid split is accepted. Empty or cancelled dialogs leave the initial layout and values alone.
+
+### Build 67 — precise duplicate warnings
+Duplicate warnings now require the same date, amount, currency, transaction type, payment account(s), category/subcategory or split allocations, and payee. Different categories or dates no longer trigger a warning; intentional identical transactions can still be saved.

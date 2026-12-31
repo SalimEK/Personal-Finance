@@ -511,9 +511,18 @@ export const payeeKey = value => text(value).normalize('NFC').toLowerCase();
 // A duplicate is an advisory match only. Never suppress a legitimate repeated payment.
 export function possibleDuplicateTransactions(s,candidate){
   if(!candidate||!['expense','income','transfer','refund'].includes(candidate.type))return [];
-  const accounts=t=>JSON.stringify((t.payments?.length?t.payments.map(p=>p.accountId):[t.accountId]).slice().sort());
-  const source=accounts(candidate),payee=payeeKey(candidate.payee);
-  return s.transactions.filter(t=>t.id!==candidate.id&&!t.transferFeeOf&&t.type===candidate.type&&t.date===candidate.date&&t.amount===candidate.amount&&t.currency===candidate.currency&&accounts(t)===source&&payeeKey(t.payee)===payee&&
+  const accounts=t=>JSON.stringify((t.payments?.length?t.payments.map(p=>[p.accountId,p.amount]):[[t.accountId]]).map(r=>JSON.stringify(r)).sort());
+  // Compare complete category allocations, independent of their display order.
+  const categories=t=>{
+    if(t.type==='income')return JSON.stringify([t.incomeCategoryId||'',t.incomeSubcategory||'']);
+    if(!['expense','refund'].includes(t.type))return '';
+    const rows=t.allocations?.length?t.allocations:[t];
+    const totals=new Map();
+    for(const a of rows){const key=JSON.stringify([a.categoryId||'',a.subcategory||'']);totals.set(key,(totals.get(key)||0)+a.amount);}
+    return JSON.stringify([...totals].sort(([a],[b])=>a.localeCompare(b)));
+  };
+  const source=accounts(candidate),category=categories(candidate),payee=payeeKey(candidate.payee);
+  return s.transactions.filter(t=>t.id!==candidate.id&&!t.transferFeeOf&&t.type===candidate.type&&t.date===candidate.date&&t.amount===candidate.amount&&t.currency===candidate.currency&&accounts(t)===source&&categories(t)===category&&payeeKey(t.payee)===payee&&
     (t.type!=='transfer'||t.toAccountId===candidate.toAccountId)&&(t.type!=='refund'||(t.refundOf||'')===(candidate.refundOf||'')));
 }
 

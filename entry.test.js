@@ -494,6 +494,18 @@ test('possible duplicate warning lets user decline without saving and intentiona
  }finally{delete globalThis.window}
 });
 
+test('same amount and account on the same date but different category saves without duplicate warning',async()=>{
+ const C=await import('./core.js'),s=demoState();C.addTransaction(s,{type:'expense',date:'2026-12-28',currency:'USD',amount:5177,accountId:'cash',categoryId:'groceries'});
+ const h=harness(s),n=s.transactions.length;let prompts=[];
+ globalThis.window={confirm:msg=>{prompts.push(msg);return false}};
+ try{
+  renderEntry(h.root,h.ctx,{type:'expense',accountId:'cash',categoryId:'personal'});h.root.set('amount','51.77');h.root.submit();
+  assert.equal(h.state.transactions.length,n+1);assert.equal(prompts.length,0);
+  renderEntry(h.root,h.ctx,{type:'expense',accountId:'cash',categoryId:'groceries'});h.root.set('amount','51.77');h.root.submit();
+  assert.equal(h.state.transactions.length,n+1);assert.equal(prompts.length,1);assert.match(prompts[0],/same date, amount, currency, account and category/);
+ }finally{delete globalThis.window}
+});
+
 test('income entry supports inline category/subcategory creation, history prefill, edit and favourite',async()=>{
  const C=await import('./core.js'),h=harness(demoState()),prior=C.derive(h.state).income;
  globalThis.window={prompt:()=> 'QA income category',confirm:()=>true};

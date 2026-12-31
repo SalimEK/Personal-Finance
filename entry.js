@@ -757,7 +757,7 @@ export function renderEntry(root,ctx,opts={}){
     const duplicateApproved=transaction=>{
       const matches=core.possibleDuplicateTransactions(s,transaction);
       if(!matches.length)return true;
-      return window.confirm('Possible duplicate: '+(matches.length===1?'a matching transaction already exists':matches.length+' matching transactions already exist')+' for this date, amount and account'+(transaction.payee?', and payee':'')+'. Save another anyway?');
+      return window.confirm('Possible duplicate: '+(matches.length===1?'a matching transaction already exists':matches.length+' matching transactions already exist')+' with the same date, amount, currency'+(transaction.type==='transfer'?' and accounts':', account and category'+((transaction.subcategory||transaction.incomeSubcategory)?'/subcategory':'')+(transaction.payee?', and payee':''))+'. Save another anyway?');
     };
 
     if(model.type==='transfer'){

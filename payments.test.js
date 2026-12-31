@@ -59,11 +59,13 @@ test('verification checks each side of a split payment independently and detects
  assert.equal(C.accountVerificationStatus(s,'cash').stale,true);assert.equal(C.accountVerificationStatus(s,'lbp').stale,true);
  assert.equal(C.validateState(s),true);
 });
-test('duplicate matching recognizes split payments by account set, not first account or category',()=>{
+test('duplicate matching recognizes identical split payments irrespective of account order',()=>{
  const s=fixture(),t=C.addTransaction(s,input);
- const reversed={...input,accountId:'lbp',payments:[...input.payments].reverse(),categoryId:'home',payee:'qa VENDOR'};
+ const reversed={...input,accountId:'lbp',payments:[...input.payments].reverse(),categoryId:'groceries',payee:'qa VENDOR'};
  assert.deepEqual(C.possibleDuplicateTransactions(s,reversed).map(x=>x.id),[t.id]);
  assert.equal(C.possibleDuplicateTransactions(s,{...reversed,amount:10100}).length,0);
+ assert.equal(C.possibleDuplicateTransactions(s,{...reversed,categoryId:'home'}).length,0);
+ assert.equal(C.possibleDuplicateTransactions(s,{...reversed,payments:[{accountId:'lbp',amount:4475000,fx:'89500'},{accountId:'cash',amount:5000}]}).length,0);
  assert.equal(C.possibleDuplicateTransactions(s,{...reversed,date:'2026-12-27'}).length,0);
  assert.equal(C.possibleDuplicateTransactions(s,{...reversed,payments:[{accountId:'lbp',amount:8950000,fx:89500}]}).length,0);
 });
