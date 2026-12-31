@@ -323,3 +323,21 @@ body[data-page=entry] #app {padding-bottom:calc(12px + env(safe-area-inset-botto
  .pf-account-ledger .pf-ledger-meta{font-size:10px}.pf-account-ledger .pf-ledger-money>small{font-size:9px}
  .pf-ledger-secondary-actions .pf-ledger-action{gap:3px;font-size:10px}.pf-ledger-secondary-actions .pf-ledger-action svg{width:13px;height:13px}
 }
+
+/* Integrated account card, with the verification state in its lower-right corner. */
+.pf-account-ledger .pf-ledger-back{margin:0 0 7px}
+.pf-account-ledger .pf-account-detail{background:color-mix(in srgb,var(--orb-bg) 78%,var(--orb-fg) 22%);grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:10px 9px;padding:14px 15px;margin-bottom:10px;border-color:color-mix(in srgb,var(--orb-fg) 41%,white)}
+.pf-account-card-name{min-width:0;align-self:center}
+.pf-account-card-name h1{font-size:clamp(21px,5.5vw,27px);line-height:1.14;font-weight:700;overflow-wrap:anywhere}
+.pf-account-card-name p{font-size:12px;color:#334c68;line-height:1.3;margin-top:3px}
+.pf-account-ledger .pf-account-balance-copy{align-self:end;gap:4px}
+.pf-account-ledger .pf-account-detail .pf-account-balance-copy>span{color:#324f71}
+.pf-account-ledger .pf-account-emblem{justify-self:end;width:40px;height:40px;background:#ffffffa8}
+.pf-account-ledger .pf-account-emblem svg{width:24px;height:24px}
+.pf-card-verification{display:grid;justify-items:end;text-align:right;align-self:end;min-width:0;max-width:150px;gap:3px;line-height:1.2}
+.pf-account-ledger .pf-card-verification>strong{font-size:11px;font-weight:700;line-height:1.2}
+.pf-card-verification.unverified,.pf-card-verification.stale{color:#982d45}
+.pf-card-verification.verified{color:#215f42}
+.pf-account-ledger .pf-card-verification>small{font-size:9px;line-height:1.2;color:#38536e;overflow-wrap:anywhere}
+.pf-account-ledger .pf-ledger-action.transfer{background:#f6e2a0;border-color:#dcbf65;color:#79581a;box-shadow:0 2px 5px #977b2e18}
+@media(max-width:380px){.pf-account-ledger .pf-account-detail{padding:12px 11px;gap:9px 6px}.pf-card-verification{max-width:105px}.pf-account-ledger .pf-card-verification>strong{font-size:10px}.pf-account-ledger .pf-card-verification>small{font-size:9px}}

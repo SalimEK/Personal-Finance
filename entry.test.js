@@ -420,7 +420,7 @@ test('favourite split payment opens a new expense, never silently charges the fu
 test('account verification screen compares statement date and saves independent checks, then confirms exact balance',async()=>{
  const C=await import('./core.js'),h=harness(demoState()),id='bank',date='2026-12-28',v=C.accountVerificationReview(h.state,id,date);
  renderAccounts(h.root,h.ctx,id);
- assert.match(h.root.innerHTML,/Not yet verified/);
+ assert.match(h.root.innerHTML,/pf-card-verification unverified[^>]*><strong>○ Not yet verified/);
  h.root.querySelector('[data-account-verify]').click();
  assert.equal(h.root.controls.statementDate.value,date);
  h.root.set('statementBalance',String(v.balance/100-2));h.root.controls.statementBalance.oninput();
@@ -440,7 +440,7 @@ test('account verification screen compares statement date and saves independent 
  assert.equal(JSON.stringify(h.state.transactions),old);
  assert.equal(C.accountVerificationStatus(h.state,id).stale,false);
  renderAccounts(h.root,h.ctx,id);
- assert.match(h.root.innerHTML,/Last verified 2026-12-28/);
+ assert.match(h.root.innerHTML,/pf-card-verification verified[^>]*><strong>✓ Verified/);assert.match(h.root.innerHTML,/Last verified 2026-12-28/);
  assert.match(h.root.innerHTML,/✓ Checked/);
  h.ctx.privacy=true;renderAccounts(h.root,h.ctx,id);
  assert.match(h.root.innerHTML,/Reveal &amp; verify balance/);

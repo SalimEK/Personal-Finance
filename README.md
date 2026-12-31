@@ -65,3 +65,6 @@ Larger homepage account circles (about 12% on tall phones), bold names with comf
 
 ### Build 41 — Account detail and ledger design
 A shallower balance card, clearer icon-led Add transaction and Transfer actions, compact edit/adjust/verify buttons, category-colored ledger icons, category-first rows with payees and subcategories, and aligned native amounts and running balances. Ledger dating, transactions, verification and all actions remain unchanged.
+
+### Build 42 — Integrated account card
+The account name and type, current balance, opening balance, and lower-right verification status are in one deeper-tinted card. Red indicates unverified or stale; green indicates verified, with the last date and balance retained. Transfer uses a warm gold accent.
