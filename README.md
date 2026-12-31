@@ -59,3 +59,6 @@ Before saving a new or amount/currency-edited expense, income or refund worth at
 
 ### Build 39 — Master and category account defaults
 Settings retains the master account default. Spending and income Category Manager editors can inherit it or override it with an active account. New transactions and new recurring-bill drafts use the applicable default; explicit account choices take precedence. Existing recorded transactions and recurring schedules are never rewritten. Unavailable accounts fall back to the master or first active account.
+
+### Build 40 — Roomier account circles
+Larger homepage account circles (about 12% on tall phones), bold names with comfortable wrapping, long native currency balances wrap in the circles, and compact spacing maintains the existing iOS header inset. Includes Build 38 currency confirmation and Build 39 account default controls.
