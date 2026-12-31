@@ -597,7 +597,7 @@ body[data-page=entry] #app {padding-bottom:var(--app-form-bottom);}
 .pf-redesigned-entry .pf-entry-readonly{background:#e9f1fb;border-radius:11px;display:flex;align-items:center;font-weight:700}
 .pf-redesigned-entry .pf-account-fields{padding:8px 10px;min-height:68px;border-radius:17px;display:flex;align-items:center}
 .pf-redesigned-entry .pf-account-date{width:100%}
-.pf-redesigned-entry .pf-account-date>.pf-field>select,.pf-redesigned-entry .pf-account-date>.pf-field>input[type=date]{min-height:36px;height:36px;font-size:16px;padding:5px 8px}
+.pf-redesigned-entry .pf-account-date>.pf-field>select,.pf-redesigned-entry .pf-account-date>.pf-field>input[type=date],.pf-redesigned-entry .pf-account-date .pf-entry-readonly{min-height:36px;height:36px;font-size:16px;padding:5px 8px;box-sizing:border-box}
 .pf-redesigned-entry .pf-entry-advanced-account{margin:0;background:#f8fbff;padding:10px;border-radius:17px}
 .pf-redesigned-entry .pf-entry-advanced-account.pf-advanced-match{display:none}
 .pf-redesigned-entry .pf-split-switches,.pf-redesigned-entry .pf-entry-option-actions{display:flex;gap:6px;min-width:0}

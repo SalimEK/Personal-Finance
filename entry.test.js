@@ -398,6 +398,18 @@ test('split payment entry and editing from the receiving account preserve one ex
  const t=h.state.transactions.at(-1);assert.equal(t.payments.length,2);assert.equal(h.state.transactions.length,n+1);assert.equal(C.accountBalances(h.state).find(a=>a.id==='lbp').balance,before.lbp-3580000);
  renderEntry(h.root,h.ctx,{transactionId:t.id});assert.match(h.root.innerHTML,/Split payment across accounts/);assert.equal(h.root.controls.paymentAmount0.value,'60');assert.equal(h.root.controls.paymentAmount1.value,'3580000');h.root.submit();assert.equal(h.state.transactions.length,n+1);
 });
+test('split account summary posts against the editable primary payment account',async()=>{
+ const C=await import('./core.js'),h=harness(demoState()),before=Object.fromEntries(C.accountBalances(h.state).map(a=>[a.id,a.balance]));
+ renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries',accountId:'bank'});
+ h.root.set('amount','100');h.root.controls.splitPayment.checked=true;h.root.controls.splitPayment.onchange();
+ const second=h.root.controls.paymentAccount1.value;
+ const replacement=h.state.accounts.find(a=>a.currency==='USD'&&a.active!==false&&!a.archived&&a.id!=='bank'&&a.id!==second).id;
+ h.root.set('paymentAccount0',replacement);h.root.controls.paymentAccount0.onchange();
+ h.root.set('paymentAmount0','60');h.root.set('paymentAmount1','40');h.root.submit();
+ const t=h.state.transactions.at(-1);assert.equal(t.accountId,replacement);assert.equal(t.payments[0].accountId,replacement);
+ const after=Object.fromEntries(C.accountBalances(h.state).map(a=>[a.id,a.balance]));assert.equal(after.bank,before.bank);assert.equal(after[replacement],before[replacement]-6000);assert.equal(after[second],before[second]-4000);
+ renderEntry(h.root,h.ctx,{transactionId:t.id});assert.match(h.root.innerHTML,/data-split-account-summary>Split accounts/);assert.equal(h.root.controls.paymentAccount0.value,replacement);
+});
 test('remaining payment shortcut moves to last of three payment rows',async()=>{
  const C=await import('./core.js'),h=harness(demoState());
  renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries',accountId:'bank'});

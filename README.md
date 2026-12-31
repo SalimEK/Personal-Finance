@@ -152,3 +152,6 @@ Every allocation after the first has the same Use remaining amount shortcut as s
 
 ### Build 69 — one remaining-amount action
 Show Use remaining amount only in the final allocation or payment row. Adding/removing a row moves the single shortcut automatically. Both split editors unlock rows sequentially only after a valid positive prior allocation leaves money remaining.
+
+### Build 70 — consistent split summaries
+Confirmed category splits show Split categories and confirmed account splits show Split accounts, with no changing main label. Every payment account can be edited inside the split popup, including payment 1; cancelling preserves the original details. LBP cash change remains a separate, mutually exclusive payment method.

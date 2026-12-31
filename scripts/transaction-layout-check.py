@@ -132,7 +132,8 @@ with sync_playwright() as p:
  assert pg.locator('[name=paymentAmount1]').input_value()=='12'
  paypopup.get_by_role('button',name='Done',exact=True).click()
  assert not paypopup.evaluate('(e)=>e.open') and 'filled' in split.get_attribute('class')
- assert pg.locator('.pf-account-date .pf-field').first.locator('span').inner_text()=='Payment 1 account'
+ assert pg.locator('.pf-account-date .pf-field').first.locator('span').inner_text()=='Account'
+ assert pg.locator('[data-split-account-summary]').inner_text()=='Split accounts'
  assert report('split-payment-closed')['anchors'][:3]==first['anchors'][:3]
  split.click()
  assert paypopup.evaluate('(e)=>e.open') and pg.locator('[name=paymentAmount0]').input_value()=='8'
@@ -140,8 +141,19 @@ with sync_playwright() as p:
  paypopup.get_by_role('button',name='Close').click()
  split.click()
  assert pg.locator('[name=paymentAmount0]').input_value()=='8'
+ original_primary=pg.locator('[name=paymentAccount0]').input_value()
+ new_primary=pg.locator('[name=paymentAccount0] option').evaluate_all('(options)=>options.find(e=>e.value && e.value!=='+repr(original_primary)+').value')
+ pg.locator('[name=paymentAccount0]').select_option(new_primary)
+ assert pg.locator('[name=paymentAmount0]').input_value()==''
+ pg.locator('[name=paymentAmount0]').fill('8')
+ paypopup.get_by_role('button',name='Done',exact=True).click()
+ assert pg.locator('[data-split-account-summary]').inner_text()=='Split accounts'
+ assert pg.locator('[name=accountId]').input_value()==new_primary
+ split.click()
  paypopup.get_by_role('button',name='Remove split').click()
+ assert pg.locator('[name=accountId]').input_value()==new_primary
  assert 'filled' not in split.get_attribute('class') and pg.locator('[name=paymentAmount0]').count()==0
+ pg.locator('[name=accountId]').select_option('bank')
  pg.locator('[data-calc-key="C"]').click()
  # Currency stays where it was until explicitly chosen; changing it never expands the main form.
  pg.locator('[data-calc-currency]').click()
@@ -195,7 +207,7 @@ with sync_playwright() as p:
  popup_fits(catpopup)
  catpopup.get_by_role('button',name='Done',exact=True).click()
  assert not catpopup.evaluate('(e)=>e.open') and 'filled' in pg.locator('[data-split-toggle]').get_attribute('class')
- assert pg.locator('.pf-unified-category .pf-entry-readonly').inner_text()=='Split allocations'
+ assert pg.locator('.pf-unified-category .pf-entry-readonly').inner_text()=='Split categories'
  pg.locator('[data-split-toggle]').click()
  assert pg.locator('[name=splitAmount1]').input_value()=='2'
  assert pg.locator('[name=splitAmount2]').input_value()=='1'
