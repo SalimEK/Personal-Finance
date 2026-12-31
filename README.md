@@ -71,3 +71,6 @@ The account name and type, current balance, opening balance, and lower-right ver
 
 ### Build 43 — Approved account colours
 Azure blue and light Apricot Transfer are the selected design. All account circles, account list cards, detail cards and editor swatches use the same saved account colour, including legacy blue IDs. Category colours remain unchanged.
+
+### Build 44 — Consistent action and amount colours
+Transfer uses the approved Apricot fill, shared icon and border in account detail and Quick Add, with matching selected transaction-type state. Full transaction-adding actions share the navy treatment and plus icon. Classic red is used for expense and negative amounts, separately from error and warning labels.

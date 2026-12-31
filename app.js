@@ -12,7 +12,7 @@ import {renderTags} from './tags.js';
 import {renderEntry,renderAccounts} from './entry.js';
 import {renderLegal} from './legal.js';
 import {createDraftGuard,isFinanceStorageEvent} from './drafts.js';
-const VERSION='1.0.42';
+const VERSION='1.0.43';
 const app=document.querySelector('#app'), nav=document.querySelector('#nav'), toastEl=document.querySelector('#toast');
 let store;
 try{store=createStore({storage:localStorage,makeEmpty:createState,makeDemo:demoState,validate:validateState});}
@@ -36,7 +36,7 @@ const glyphs={
  home:'<path d="M2 10 12 2l10 8M5 9v12h14V9M10 21v-7h4v7"/>',
  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M7 2v6M17 2v6M7 14h4m4 0h2m-10 4h3"/>',
  income:'<path d="M12 2v13m-5-5 5 5 5-5M3 15v6h18v-6"/>',
- transfer:'<path d="M3 7h18m-5-5 5 5-5 5M21 17H3m5-5-5 5 5 5"/>',
+ transfer:'<path d="M3 8h17m-5-5 5 5-5 5M21 16H4m5-5-5 5 5 5"/>',
  close:'<path d="m5 5 14 14M19 5 5 19"/>',
  plus:'<path d="M12 3v18M3 12h18"/>',
  budget:'<circle cx="12" cy="12" r="10"/><path d="M12 2v10l8 6M12 12l-8 6"/>',

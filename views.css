@@ -120,3 +120,9 @@
 .pf-view .v-health-details>summary{cursor:pointer;color:#365679;font-size:16px;padding:9px 0;min-height:36px}
 .pf-view .v-health-details .v-health-details>summary{font-size:13px}
 .pf-view .v-health-plot{display:block;width:100%;height:auto;margin:9px 0}
+
+/* Red numeric values use the chosen Classic red; warning text keeps its own colour. */
+.pf-view strong.v-negative,.pf-view b.v-negative,.pf-view .v-number.v-negative,.pf-view .v-value.v-negative,.pf-view .v-day small.v-negative{color:var(--finance-red-amount)}
+.pf-view button.finance-add-action{display:inline-flex;align-items:center;justify-content:center;gap:5px;background:var(--finance-action-blue);color:#fff;border:1px solid var(--finance-action-blue-border);border-radius:13px;min-height:44px;padding:9px 8px;font-size:13px;font-weight:700;line-height:1.2;box-shadow:0 3px 7px #42659022}.finance-add-action svg{width:18px;height:18px;flex:none}
+/* Full filter labels wrap to another row instead of widening the mobile page. */
+.pf-view .v-filter button[data-activity-filter]{flex:1 1 auto;min-width:max-content;white-space:nowrap}

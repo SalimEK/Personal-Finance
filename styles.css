@@ -1,7 +1,7 @@
 @font-face{font-family:DM Sans;src:url("fonts/DMSans_400Regular.ttf") format("truetype");font-weight:400;font-display:swap}
 @font-face{font-family:DM Sans;src:url("fonts/DMSans_700Bold.ttf") format("truetype");font-weight:700;font-display:swap}
 @font-face{font-family:Playfair Display;src:url("fonts/PlayfairDisplay_700Bold.ttf") format("truetype");font-weight:700;font-display:swap}
-:root{--ink:#1d2d4a;--muted:#5c6f8b;--accent:#426590;--line:#cbdced;--paper:#fcfdff;--danger:#b94e5e;--green:#34784f;--blue:#3274b3;--shadow:0 4px 18px #496a9630;--radius:18px;font-family:"DM Sans",system-ui,sans-serif;color:var(--ink);background:#c7dcf8;color-scheme:light}
+:root{--ink:#1d2d4a;--muted:#5c6f8b;--accent:#426590;--line:#cbdced;--paper:#fcfdff;--danger:#b94e5e;--finance-red-amount:#d12f39;--finance-action-blue:#426590;--finance-action-blue-border:#34577e;--finance-transfer-fill:#ffc99d;--finance-transfer-border:#e69c65;--finance-transfer-ink:#673c1c;--green:#34784f;--blue:#3274b3;--shadow:0 4px 18px #496a9630;--radius:18px;font-family:"DM Sans",system-ui,sans-serif;color:var(--ink);background:#c7dcf8;color-scheme:light}
 *{box-sizing:border-box}html{min-height:100%;scroll-behavior:auto;scroll-padding-top:12px;background:#c7dcf8}body{margin:0;min-height:100dvh;background:linear-gradient(#c7dcf8 0px,#c7dcf8 145px,#f5f7fc 100%);background-attachment:fixed}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;-webkit-tap-highlight-color:transparent}button:disabled{cursor:not-allowed;opacity:.55}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #4975ae;outline-offset:3px}button{border:0;background:transparent}a{color:var(--accent)}svg{display:block}.icon{width:1.2em;height:1.2em;display:inline-block;vertical-align:middle;flex-shrink:0}.icon svg{width:100%;height:100%}h1,h2,h3,p{margin:0}strong{font-weight:700}.muted{color:var(--muted)}.small{font-size:.8rem}.private-amount{letter-spacing:.08em}
 #app{max-width:600px;margin:0 auto;padding:calc(max(8px,env(safe-area-inset-top)) + 14px) 20px calc(96px + env(safe-area-inset-bottom));min-height:100dvh}
 .home-header{display:flex;align-items:center;justify-content:space-between;margin:0 0 13px;gap:8px;min-height:65px}.subtitle{font-size:11px;color:var(--muted);margin-top:3px}.demo-text{font-size:10px;color:#526b89;font-weight:700;line-height:1;margin-bottom:1px}
@@ -197,7 +197,7 @@ body:not([data-page="home"]) #app{padding-top:calc(max(8px,env(safe-area-inset-t
 .quick-add-footer button{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:14px;min-height:48px;font-size:14px;font-weight:700;padding:8px}
 .quick-add-footer .icon{width:20px;height:20px}
 .quick-add-income{color:#34784f;background:#d9efe3;border:1px solid #bfdfce}
-.quick-add-transfer{color:var(--accent);background:#dce8f9;border:1px solid #cbdced}
+.quick-add-transfer{color:var(--finance-transfer-ink);background:var(--finance-transfer-fill);border:1px solid var(--finance-transfer-border);box-shadow:0 2px 5px #b7723b18}
 .quick-add-instruction{font-size:13px;color:var(--muted);margin:4px 2px 12px}
 .quick-add-tile.selected{border:2px solid var(--accent);padding:5px 2px}
 .quick-add-check{position:absolute;right:5px;top:5px;background:var(--accent);color:white;border-radius:50%;width:18px;height:18px;display:grid;place-items:center}
@@ -281,3 +281,7 @@ body[data-page="home"] .coin-name{font-size:11.5px;font-weight:700;color:#1d2d4a
  body[data-page="home"] .coin-name{line-height:1.08}
  body[data-page="home"] .account-coin[data-currency]:not([data-currency="USD"]) .coin-balance{font-size:9px}
 }
+
+/* Finance action and numeric colour tokens are shared across entry points. */
+.week-bill.bill-overdue{color:var(--finance-red-amount)}
+.quick-add-footer .quick-add-transfer{border-radius:13px;min-height:44px;font-size:13px;gap:5px}.quick-add-footer .quick-add-transfer .icon{width:18px;height:18px}
