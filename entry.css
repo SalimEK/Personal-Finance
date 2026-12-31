@@ -683,3 +683,25 @@ body[data-page=entry] #app {padding-bottom:var(--app-form-bottom);}
 button.pf-verification-row{width:100%;background:transparent;border:0;border-top:1px solid #dce8f4;border-radius:0;grid-template-columns:minmax(0,1fr) auto 10px;text-align:left;color:inherit}
 button.pf-verification-row .pf-review-chevron{font-size:20px;color:#426590;line-height:1}
 button.pf-verification-row:active{background:#eaf2fb}
+
+/* Useful context occupies the middle without shifting the standard anchors. */
+.pf-redesigned-entry .pf-entry-context{margin:auto 0;padding:9px 10px;display:grid;gap:6px;border-radius:17px;min-width:0}
+.pf-entry-context h2{font-size:13px;margin:0;color:#294b76}
+.pf-context-head,.pf-context-last,.pf-context-source{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.pf-context-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.pf-context-metrics.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pf-context-metrics>div{background:#eaf2fb;padding:6px;border-radius:10px;min-width:0}
+.pf-context-metrics small,.pf-context-source small,.pf-context-last span{display:block;font-size:10px;color:#526780}
+.pf-context-metrics strong{display:block;font-size:14px;line-height:1.2;overflow-wrap:anywhere}
+.pf-context-last{border-top:1px solid #d9e4f0;padding-top:5px}
+.pf-context-last strong,.pf-context-source strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-context-link,.pf-context-unlink{font-size:11px;color:#426590;font-weight:700;padding:3px 8px}
+.pf-context-unlink{justify-self:end}
+.pf-context-link-button{min-height:38px!important}
+.pf-entry-context .pf-entry-note{font-size:11px;line-height:1.25;margin:0}
+.pf-refund-results{max-height:50dvh;overflow:auto}
+.pf-refund-source{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;padding:10px 3px;border-bottom:1px solid #d9e4f0;text-align:left}
+.pf-refund-source>span{min-width:0;display:grid;gap:3px}
+.pf-refund-source strong,.pf-refund-source small{overflow-wrap:anywhere}
+.pf-refund-source small{font-size:11px;color:#526780}
+.pf-refund-source.selected{background:#ffe49a;border-radius:10px}

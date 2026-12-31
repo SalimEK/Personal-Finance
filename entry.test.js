@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {renderEntry,renderAccounts,calculatorAmount} from './entry.js';
+import {renderEntry,renderAccounts,calculatorAmount,incomeEntryContext,refundEntryContext} from './entry.js';
 import {demoState,createState,derive,validateState,accountBalances} from './core.js';
 // Minimal DOM fixture exercising the render callbacks and state transitions without browser dependencies.
 // Browser-native form semantics and visuals are tested separately on the preview.
@@ -690,4 +690,23 @@ test('unified transaction tabs omit transfer; each normal kind keeps shared fiel
  renderEntry(h.root,h.ctx,{type:'transfer',accountId:'bank'});
  assert.equal(h.root.querySelectorAll('[data-kind]').length,0);
  assert.ok(h.root.controls.toAccountId);
+});
+
+test('income context uses selected pay cycle, actual booked income, and last matching source',async()=>{
+ const C=await import('./core.js'),s=C.createState();s.demo=true;s.settings.demoDate='2027-01-10';s.settings.expectedIncome=100000;s.accounts.push({id:'bank',name:'Bank',currency:'USD',opening:0});
+ for(const [date,amount,payee] of [['2026-12-20',10000,'Employer'],['2026-12-27',40000,'Employer'],['2027-01-05',5000,'Other']])C.addTransaction(s,{type:'income',date,amount,currency:'USD',accountId:'bank',payee});
+ const c=incomeEntryContext(s,{date:'2027-01-10',payee:'employer'});assert.equal(c.received,45000);assert.equal(c.outstanding,55000);assert.equal(c.last.amount,40000);
+ assert.equal(incomeEntryContext(s,{date:'2026-12-26',payee:'Employer'}).received,10000);
+ const h=harness(s);renderEntry(h.root,h.ctx,{type:'income',accountId:'bank'});assert.match(h.root.innerHTML,/Income this cycle/);assert.match(h.root.innerHTML,/Still expected/);
+ h.ctx.privacy=true;renderEntry(h.root,h.ctx,{type:'income',accountId:'bank'});assert.doesNotMatch(h.root.innerHTML,/\$450|\$550/);
+});
+test('refund context counts previous linked merchant returns and reimbursements, not the edited refund',async()=>{
+ const C=await import('./core.js'),s=C.createState();s.demo=true;s.settings.demoDate='2026-12-28';s.accounts.push({id:'bank',name:'Bank',currency:'USD',opening:100000});
+ const expense=C.addTransaction(s,{type:'expense',date:'2026-12-20',amount:10000,currency:'USD',accountId:'bank',payee:'Shop',categoryId:'groceries'});
+ const r=C.addTransaction(s,{type:'refund',date:'2026-12-21',amount:2000,currency:'USD',accountId:'bank',payee:'Shop',categoryId:'groceries',refundOf:expense.id});
+ C.addTransaction(s,{type:'refund',date:'2026-12-22',amount:1000,currency:'USD',accountId:'bank',payee:'Insurance',categoryId:'groceries',refundOf:expense.id,reimbursement:true});
+ assert.deepEqual(refundEntryContext(s,expense),{original:10000,prior:3000,remaining:7000});
+ assert.deepEqual(refundEntryContext(s,expense,r.id),{original:10000,prior:1000,remaining:9000});
+ const h=harness(s);renderEntry(h.root,h.ctx,{type:'refund',accountId:'bank'});assert.match(h.root.innerHTML,/Link original expense/);
+ renderEntry(h.root,h.ctx,{type:'refund',refundOf:expense.id});assert.match(h.root.innerHTML,/Refundable · USD/);assert.match(h.root.innerHTML,/\$70/);
 });

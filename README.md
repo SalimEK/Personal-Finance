@@ -98,3 +98,6 @@ The recorded-balance card shows the full statement date on its own line in day�
 
 ### Build 51 — simple personal balance review
 The verification screen lists transactions through the selected date with direct edit/delete and Add transaction. No individual checks or flags are required. Returning from entry preserves the selected statement date and comparison amount in memory; the recorded balance is recalculated. Matching the actual balance is required to verify, and verification never changes financial entries. Legacy check metadata remains compatible with existing backups.
+
+### Build 52 — income and refund context
+Income shows actual received in the selected pay cycle through the chosen date, the remaining expected income (if configured), and the last recorded receipt from the selected payer. Refund entry offers an optional searchable original-expense link and displays original, previous linked returns and remaining refundable amounts in USD equivalents. Selection preserves the current receipt amount, account, notes and tags; linked split returns use the original category allocations. Standalone refunds remain supported, and the existing ledger cap prevents over-refunds.
