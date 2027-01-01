@@ -41,7 +41,7 @@ test('approved common masthead uses the exact shared vector, approved icon and s
  assert.match(css,/\.brand-lockup\{[^}]*gap:8px/);
  assert.match(css,/\.brand-icon\{[^}]*width:40px;height:40px[^}]*border-radius:9px/);
  assert.match(css,/\.brand-wordmark\{[^}]*width:135px/);
- assert.match(css,/\.home-header \.subtitle\{font-size:11px[^}]*color:#29465f/);
+ assert.match(css,/\.home-header \.subtitle\{font-size:11px[^}]*color:#322f2a/);
  assert.match(css,/body\[data-page="home"\] \.home-header\{min-height:55px/);
  // 40px icon + 8px gap + 135px wordmark + 8px gear gap + 44px gear + 28px phone padding = 263px.
  assert.ok(40+8+135+8+36+44+28<=320);
@@ -79,13 +79,13 @@ test('actual entry point renders the new header plus complete demo dashboard wit
  }finally{for(const k of ['localStorage','document','window','history','location'])delete globalThis[k]}
 });
 
-test('solid Pearl silver lettering and continuous safe-area blue protect header legibility',()=>{
+test('solid Pearl silver lettering and continuous safe-area champagne protect header legibility',()=>{
  const svg=read('./assets/stamilevo-finance-wordmark.svg'),css=read('./styles.css'),html=read('./index.html');
  assert.match(svg,/fill="#F4F7FA" mask="url\(#letters\)"/);
  assert.doesNotMatch(svg,/linearGradient|url\(#chrome\)|<filter/);
  assert.match(svg,/#66819D/);assert.match(svg,/#7890A8/);
- assert.match(css,/html\{[^}]*background:#c7dcf8/);
- assert.match(css,/linear-gradient\(#c7dcf8 0px,#c7dcf8 145px,#f5f7fc 100%\)/);
+ assert.match(css,/html\{[^}]*background:#e9dfd0/);
+ assert.match(css,/linear-gradient\(#e9dfd0 0px,#e9dfd0 145px,#f3ece1 100%\)/);
  assert.match(css,/--app-page-top:calc\(max\(5px,var\(--app-safe-top\)\) \+ 26px\)/);
  assert.match(html,/viewport-fit=cover/);assert.match(html,/apple-mobile-web-app-status-bar-style" content="black-translucent"/);
  assert.match(css,/--app-safe-top:var\(--finance-form-top,env\(safe-area-inset-top,0px\)\)/);

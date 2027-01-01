@@ -1,0 +1,219 @@
+/* Build 77 — Classic Champagne Polished, chosen option 45.
+   One shared finish for selection, Add, Save and Transfer; semantic colours
+   for balances, categories, account identity, charts and destructive actions
+   remain independent. Layout and financial calculations are unchanged. */
+:root {
+ --champ-base:#e9dfd0;
+ --champ-surface:#f3ebe0;
+ --champ-light:#fffdf7;
+ --champ-shade:#d8c8b4;
+ --champ-selected-ink:#30200e;
+ --champ-card:linear-gradient(120deg,#d8c8b4,#f3ebe0 52%,#fffdf7);
+ --champ-button:linear-gradient(115deg,#d8c8b4,#f3ebe0 43%,#fffdf7 76%,#f3ebe0);
+ --champ-raised:3px 5px 9px rgba(105,82,48,.27),-2px -2px 6px #fffdf7,inset 1px 1px 1px #fffdf7,inset -1px -1px 1px #d8c8b4;
+ --champ-recess:inset 3px 3px 6px rgba(105,82,48,.27),inset -3px -3px 6px #fffdf7,0 1px 1px #fffdf7;
+ --champ-report:linear-gradient(145deg,#fffdf7,#f3ebe0);
+ --champ-report-shadow:5px 7px 13px #8f725255,-3px -3px 9px #fffdf7,inset 1px 1px 1px #fff9;
+ --champ-muted-disabled:#929dab;
+ --champ-disabled:#e6eaf0;
+ --champ-disabled-border:#c8d0da;
+}
+
+ html {background-color:#e9dfd0;background-image:linear-gradient(#e9dfd0 0px,#e9dfd0 145px,#f3ece1 min(100dvh,100%),#f3ece1 100%);background-attachment:scroll;background-size:100% 100%;background-repeat:no-repeat}
+ body,.pf-entry {color:#322f2a!important}
+ .home-header .gear-button,.home-header .privacy-eye {background:var(--champ-button)!important;border-radius:12px!important;box-shadow:var(--champ-raised)!important;color:#876027!important}
+ .home-header .gear-button svg {filter:none!important}
+ .home-section:before {background:linear-gradient(90deg,transparent,#d8c8b4 18%,#d8c8b4 82%,transparent)!important;box-shadow:0 1px 0 #fffdf7!important}
+ .cycle-card,.hero,.white-block,.pf-redesigned-entry .pf-form-card:not(.pf-calc-amount),#nav {
+ background:var(--champ-card)!important;border-color:transparent!important;box-shadow:var(--champ-raised)!important;
+ }
+ .hero {border-radius:21px!important}
+ .hero h2,.hero-bottom,.link-button,.week-value,.pf-transaction-header>[data-entry-back],.pf-amount-dashboard .pf-field>span,.pf-redesigned-entry .pf-calc-amount .pf-field>span {color:#876027!important}
+ .hero-caption,.hero-bottom small,.category-prior,.bill-date,.week-cell .dow,.cycle-card .muted,.subtitle,.pf-inline-amount label small,.pf-redesigned-entry button.pf-inline-reimb small {color:#6d6254!important}
+ .hero-ring {filter:drop-shadow(1px 1px 1px rgba(105,82,48,.27))}
+ .hero-ring circle:first-child {stroke:#d8c8b4}.hero-ring circle:last-child {stroke:#876027}
+ .payday-chip {background:var(--champ-button);box-shadow:var(--champ-recess);color:#876027}
+ .summary-pill,.account-coin {
+ border-color:color-mix(in srgb,var(--pigment) 12%,#fffdf7)!important;
+ background:linear-gradient(145deg,color-mix(in srgb,var(--fill) 50%,#fffdf7),color-mix(in srgb,var(--fill) 80%,#f3ebe0))!important;
+ box-shadow:var(--champ-raised)!important;
+ }
+ body[data-page="home"] .account-coin[data-currency]:not([data-currency="USD"]) .coin-balance {font-size:9px!important;white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;text-overflow:clip!important;line-height:1.04!important;}
+ .summary-pill::after,.account-coin::after {border:0!important}
+ .summary-pill label,.bill-status {color:color-mix(in srgb,var(--pigment) 70%,#322f2a)!important}
+ body[data-page="home"] :is(.coin-name,.category-name,.bill-name) {color:#322f2a!important}
+ .category-card {background:var(--champ-button)!important;box-shadow:inset 1px 1px 1px #fffdf7,inset -1px -1px 1px #d8c8b4;border-radius:10px!important;border-color:transparent!important}
+ body[data-page="home"] .category-grid.white-block {background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;gap:6px 7px!important;border-radius:0!important}
+ body[data-page="home"] .category-card {box-shadow:var(--champ-raised)!important;border-radius:12px!important;overflow:visible!important;background:var(--champ-button)!important}
+ body[data-page="home"] .category-card::before,body[data-page="home"] .category-card::after {content:none!important;display:none!important}
+ body[data-page="home"] .category-card .category-item {padding:5px 5px!important;min-height:49px!important}
+ body[data-page="home"] .category-card .category-line {padding-right:20px!important;gap:3px!important}
+ body[data-page="home"] .category-add {width:22px!important;height:22px!important;right:3px!important;top:4px!important}
+ body[data-page="home"] .category-add .icon {width:16px!important;height:16px!important}
+ body[data-page="home"] .category-name {font-size:12px!important;letter-spacing:-.025em!important}
+ .category-add {background:var(--champ-button)!important;box-shadow:1px 2px 3px rgba(105,82,48,.27),-1px -1px 3px #fffdf7!important;color:#876027!important;border-color:transparent!important;border-radius:50%!important}
+ .category-ring>.icon {background:#f3ebe0!important}
+ .bill-ticket {background:linear-gradient(135deg,color-mix(in srgb,var(--fill) 60%,#fffdf7),color-mix(in srgb,var(--fill) 68%,#f3ebe0))!important;border-radius:13px!important;box-shadow:var(--champ-raised)!important}
+ .ticket-shape {visibility:hidden!important}
+ .bill-ticket:after {opacity:.25!important}
+ .week-cell.selected {background:var(--finance-highlight-fill)!important;color:#30200e!important;box-shadow:var(--champ-raised)!important}
+ .week-cell.selected :is(.dow,.week-bill,.week-value) {color:#30200e!important}
+ #nav {background:var(--champ-card)!important;border-radius:25px!important}
+ #nav button {color:#6d6254!important}
+ #nav button.active:not(:has(.add-icon)) {color:#876027!important;border-radius:16px;box-shadow:var(--champ-recess);background:#f3ebe0!important}
+ #nav .add-icon {background:var(--finance-highlight-fill)!important;box-shadow:2px 3px 5px rgba(105,82,48,.27),inset 1px 1px 2px #ffffff55!important;color:#30200e!important}
+ .pf-redesigned-entry .pf-kind-tabs {background:#f3ebe0!important;box-shadow:var(--champ-recess)!important;border-radius:22px!important}
+ .pf-redesigned-entry .pf-kind-tabs button {color:#6d6254!important}
+ .pf-redesigned-entry .pf-kind-tabs button.selected {background:var(--finance-highlight-fill)!important;color:#30200e!important;box-shadow:2px 3px 5px rgba(105,82,48,.27),inset 1px 1px 1px #ffffff65!important;border-radius:19px!important}
+ .pf-redesigned-entry .pf-calc-amount {background:transparent!important;box-shadow:none!important}
+ .pf-redesigned-entry .pf-amount-dashboard .pf-calc-display {color:#322f2a!important}
+ .pf-amount-ring {background:conic-gradient(#876027 var(--budget-progress),#d8c8b4 0)!important;box-shadow:var(--champ-raised)!important}
+ .pf-amount-ring b {color:#876027!important;background:#f3ebe0!important}
+ .pf-redesigned-entry .pf-field,.pf-redesigned-entry .pf-unified-sub>strong,.pf-inline-amount>label {color:#322f2a!important}
+ .pf-redesigned-entry :is(.pf-unified-category select,.pf-account-date select,.pf-account-date input,.pf-payee-select,.pf-inline-amount>input,.pf-entry-readonly) {
+ background:#f3ebe0!important;border-color:transparent!important;box-shadow:var(--champ-recess)!important;color:#322f2a!important;border-radius:12px!important;
+ }
+ .pf-redesigned-entry .pf-payee-select>span {background:transparent!important;color:#876027!important}
+ .pf-redesigned-entry .pf-subchips button,.pf-redesigned-entry .pf-subgear,
+ .pf-redesigned-entry .pf-entry-action,.pf-redesigned-entry .pf-calculator>button,.pf-redesigned-entry [data-save-another] {
+ background:var(--champ-button)!important;border-color:transparent!important;border-radius:13px!important;box-shadow:var(--champ-raised)!important;color:#876027!important;
+ }
+ .pf-redesigned-entry .pf-calculator>button:not(.operator):not(.pf-calc-save):not([data-calc-currency]) {color:#322f2a!important}
+ .pf-redesigned-entry .pf-calculator>button.operator,.pf-redesigned-entry .pf-calculator>[data-calc-currency] {
+ background:linear-gradient(145deg,#f3ebe0,#d8c8b4)!important;color:#876027!important;
+ }
+ .pf-redesigned-entry .pf-calculator>.pf-calc-save {background:var(--finance-highlight-fill)!important;color:#30200e!important;box-shadow:3px 4px 7px rgba(105,82,48,.27),inset 1px 1px 2px #ffffff66!important}
+ .pf-redesigned-entry .pf-entry-action.filled,.pf-redesigned-entry .pf-subchips button.selected,.pf-redesigned-entry .pf-inline-amount.filled {
+ background:var(--finance-highlight-fill)!important;color:#30200e!important;border-color:transparent!important;box-shadow:inset 1px 1px 2px #ffffff88,1px 2px 3px rgba(105,82,48,.27)!important;
+ }
+ .pf-redesigned-entry .pf-inline-amount.filled label,.pf-redesigned-entry .pf-inline-amount.filled small,.pf-redesigned-entry .pf-inline-amount.filled button {color:#30200e!important}
+ .pf-redesigned-entry .pf-inline-amount.filled>input {background:#fffdf7!important;color:#322f2a!important;box-shadow:var(--champ-recess)!important}
+ .pf-redesigned-entry [data-save-another] {background:var(--finance-highlight-fill)!important;color:#30200e!important;box-shadow:3px 4px 7px rgba(105,82,48,.27),inset 1px 1px 2px #ffffff66!important}
+ .pf-redesigned-entry :is(.pf-entry-action,.pf-calculator>button,[data-save-another]):disabled,.pf-redesigned-entry .pf-inline-amount.amount-disabled {background:#e6eaf0!important;color:#929dab!important;box-shadow:none!important;opacity:1!important}
+
+/* Sculpted reports, dashboard charts and headings. */
+.pf-view{--v-ink:#332b23;--v-muted:#6d6051;--v-blue:#876027;--v-line:#d4c4b077;gap:15px;}
+ .pf-view>header h1{font-weight:700;font-size:29px;color:#332b23;letter-spacing:-.035em;line-height:1.2}
+ .pf-view>header p{font-size:13px;color:#6d6051;margin-top:4px}
+ .pf-view .v-card{background:linear-gradient(145deg,#fffdf7,#f3ebe0)!important;border:1px solid #ffffff75;box-shadow:5px 7px 13px #8f725255,-3px -3px 9px #fffdf7,inset 1px 1px 1px #fff9!important;border-radius:23px;padding:16px;gap:12px}
+ .pf-view .v-card h2,.pf-view .v-health-details>summary{color:#332b23;font-size:19px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
+ .pf-view .v-card h3{color:#876027;font-size:16px}
+ .pf-view .v-card p:not(.v-negative):not(.v-positive):not(.v-alert):not(.v-error):not(.v-success){color:#6d6051;font-size:12px}
+ .pf-view .v-card .v-value{font-size:28px}
+ .pf-view .v-glass .v-grid2>div, .pf-view .v-health-details>.v-grid2>div{background:linear-gradient(145deg,#f3ebe0,#fffdf7);border-radius:13px;padding:10px;box-shadow:2px 3px 5px #8f725255,inset 1px 1px 1px #fff9}
+ .pf-view .v-card .v-grid2>div>p{font-weight:700}
+ .pf-view .v-card :is(select,input){background:#f3ebe0;border:1px solid transparent;box-shadow:inset 3px 3px 5px #8f725255,inset -2px -2px 5px #fffdf7;border-radius:12px}
+ .pf-view :is(.v-filter button,button.v-primary,button.v-selected,button.v-danger,button.v-secondary,button.finance-add-action,button.v-search-icon){background:linear-gradient(140deg,#fffdf7,#f3ebe0)!important;border-color:transparent;box-shadow:3px 4px 6px #8f725255,-2px -2px 5px #fffdf7;color:#876027!important}
+ .pf-view button.v-selected:not(.v-quiet),.pf-view button.v-primary:not(.v-quiet){background:var(--finance-highlight-fill)!important;color:var(--champ-selected-ink)!important}
+ .pf-view button.v-quiet{color:#876027!important}
+ .pf-view .v-track{height:15px!important;background:#d4c4b0!important;box-shadow:inset 2px 3px 6px #8f725255,inset -2px -2px 5px #fffdf7;border-radius:999px;overflow:hidden}
+ .pf-view .v-track>span{background:var(--finance-highlight-fill);border-radius:999px;box-shadow:inset 0 2px 2px #ffffff60,inset 0 -2px 3px #172c4f25;min-width:0}
+ .pf-view .v-track>span[style*="#60a681"]{background:linear-gradient(90deg,#43aa92,#8edaab)!important}
+ .pf-view .v-track>span[style*="#c97192"],.pf-view .v-track.v-over>span{background:linear-gradient(90deg,#de626d,#f8a375)!important}
+ .pf-view .v-track>span[style*="#5d8dbd"]{background:linear-gradient(90deg,#366a9f,#5cc4ce)!important}
+ .pf-view .finance-donut{width:182px;position:relative;box-shadow:4px 5px 9px #8f725255,-2px -2px 7px #fffdf7,inset 0 0 3px #0003}
+ .pf-view .finance-donut::after{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(145deg,#ffffff55,transparent 55%,#10233f18);pointer-events:none}
+ .pf-view .finance-donut>div{position:relative;z-index:1;background:linear-gradient(145deg,#fffdf7,#f3ebe0);box-shadow:inset 2px 2px 5px #0002,inset -2px -2px 5px #fffdf7;width:70%;height:70%}
+ .pf-view .finance-donut strong{font-size:22px}
+ .pf-view .report-name i{width:13px;height:13px;border-radius:50%;box-shadow:inset 1px 1px 2px #ffffff66,1px 2px 3px #8f725255}
+ .pf-view .v-dashboard-breakdown-row{font-size:14px}
+ .pf-view .v-list-item{padding-block:9px}
+ .pf-view .v-health-plot{background:linear-gradient(150deg,#f3ebe0,#fffdf7);border-radius:16px;padding:8px;box-shadow:inset 2px 2px 6px #8f725255,inset -2px -2px 6px #fffdf7;overflow:visible;}
+ .pf-view .v-health-plot polyline{stroke:#43aab4;stroke-width:3;filter:drop-shadow(0px 3px 2px #4a9fac50)}
+ .pf-view .v-health-plot circle{fill:#52c6bc;stroke:#fffdf7;stroke-width:1.2}
+ 
+
+/* General app controls and all forms, settings, manager pages, account
+   history, and popup surfaces use the same sculpted material. */
+:is(.card,.panel,.empty-card,.pf-form-card,.pf-worth-card,.pf-setting-card,.pf-ledger-group,.pf-view .v-payee-group,.pf-setting-details,.pf-setting-confirm,.pf-split-row) {
+ background:var(--champ-report);border-color:transparent;box-shadow:var(--champ-report-shadow)
+}
+.pf-settings,.pf-entry,.pf-view {color:var(--ink)}
+.pf-settings :is(h1,h2,h3),.pf-view :is(h1,h2,h3),.page-heading h1 {color:var(--ink)}
+.page-heading h1,.pf-legal-hero h2 {font-family:"DM Sans",system-ui,sans-serif;letter-spacing:-.025em}
+.pf-settings .pf-setting-help,.pf-settings .pf-setting-footer,.pf-entry .pf-inline-note,.pf-entry .pf-entry-note,.pf-entry .pf-amount-budget small {color:var(--muted)}
+.more-row,.pf-account-row,.pf-view .v-payee-row,.pf-view .v-category-row,.pf-view .v-payee-transaction {background:transparent;box-shadow:none}
+.more-icon,.pf-payee-icon,.pf-ledger-chip:not(.pf-ledger-checked) {background:var(--champ-button);color:var(--accent);box-shadow:var(--champ-raised)}
+:is(.secondary,.back,.pf-secondary,.pf-setting-button:not(.danger),.pf-ledger-action,.pf-list-dialog .pf-payee-row,.pf-tag-chips button,.pf-subchips button,.pf-receipt-picker,.pf-entry .pf-payee-select,.quick-add-close,.quick-add-favourite-link,.pf-entry-note-toggle,.pf-entry-more) {
+ background:var(--champ-button);color:var(--accent);border-color:transparent;box-shadow:var(--champ-raised)
+}
+:is(.primary,.pf-primary,.pf-setting-button.primary,.pf-ledger-action.primary,.pf-ledger-action.transfer,.quick-add-transfer,.pf-view button.v-primary,.pf-view button.finance-add-action,.pf-view button.v-selected,.pf-view button[aria-pressed="true"],.pf-kind-tabs button.selected,.pf-ledger-segment button[aria-pressed="true"],.pf-edit-transaction [data-favourite-entry].selected,.pf-tag-chips button.selected,.pf-subchips button.selected,.pf-refund-source.selected,.pf-list-dialog .pf-payee-row.selected,.pf-payee-row.selected,.pf-redesigned-entry .pf-calculator>[data-calc-currency].filled,.pf-highlight-toggle:has(input:checked),.pf-transfer-fee:has(input[name=withTransferFee]:checked)) {
+ background:var(--finance-highlight-fill)!important;color:var(--champ-selected-ink)!important;border-color:var(--finance-highlight-border)!important;box-shadow:var(--champ-raised)
+}
+.pf-view button.v-selected:not(.v-quiet),.pf-view button.v-primary:not(.v-quiet),.pf-view button.finance-add-action{background:var(--finance-highlight-fill)!important;color:var(--champ-selected-ink)!important}
+.pf-redesigned-entry .pf-entry-action.filled small,.pf-payee-row.selected small,.pf-refund-source.selected small,.pf-transfer-fee:has(input:checked) label {color:var(--champ-selected-ink)!important}
+.pf-option-count {background:var(--finance-highlight-count);color:var(--champ-selected-ink)}
+/* Native input windows remain unmistakably recessed. Keep the amount input
+   transparent where the calculator's mirrored amount supplies the typography. */
+:is(.pf-entry,.pf-view,.pf-settings,dialog) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=range]),select,textarea) {
+ background:var(--champ-surface);color:var(--ink);border-color:transparent;box-shadow:var(--champ-recess)
+}
+.pf-redesigned-entry .pf-amount-dashboard .pf-calc-display input{background:transparent!important;box-shadow:none!important}
+.pf-redesigned-entry .pf-amount-dashboard .pf-calc-display input:focus{box-shadow:none!important}
+input[type=checkbox],input[type=radio],input[type=range]{accent-color:#a47939}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible {outline:3px solid #94703b;outline-offset:2px}
+.pf-redesigned-entry .pf-inline-amount>input.pf-keypad-target{border-color:#94703b!important;box-shadow:0 0 0 2px #94703b!important}
+:is(dialog,.quick-add-dialog,.pf-entry-popup.pf-detail-popup,.pf-payee-dialog.pf-recurrence-dialog,.pf-legal-pdf,.pf-receipt-preview) {
+ background:var(--champ-report)!important;border-color:#d8c8b4!important;color:var(--ink)!important;box-shadow:0 15px 40px #51433455,var(--champ-raised)
+}
+dialog::backdrop{background:#46382c70!important}
+.pf-redesigned-entry .pf-entry-popup .pf-form-card,.pf-detail-popup .pf-form-card{background:transparent!important;box-shadow:none!important}
+.quick-add-footer{background:var(--champ-surface);border-top-color:var(--champ-shade)}
+.quick-add-tile,.pf-account-orb,.pf-account-detail{
+ background:linear-gradient(145deg,color-mix(in srgb,var(--fill,var(--orb-bg)) 50%,var(--champ-light)),color-mix(in srgb,var(--fill,var(--orb-bg)) 80%,var(--champ-surface)))!important;box-shadow:var(--champ-raised)!important
+}
+.pf-account-ledger .pf-account-detail {background:linear-gradient(145deg,color-mix(in srgb,var(--orb-bg) 85%,var(--champ-light)),var(--orb-bg))!important}
+.quick-add-tile.selected{border:2px solid var(--finance-highlight-border)!important}
+.quick-add-check{background:var(--finance-highlight-fill);color:var(--champ-selected-ink)}
+.pf-ledger-segment,.pf-kind-tabs{background:var(--champ-surface);box-shadow:var(--champ-recess)}
+.pf-reconcile-current,.pf-reconcile-preview,.pf-reimbursement-summary>div,.pf-entry-readonly,.v-split-detail,.v-tx-tags span {background:var(--champ-surface);color:var(--ink);box-shadow:var(--champ-recess)}
+.pf-view button.v-day:not(.v-selected){box-shadow:none;background:transparent}
+.pf-view button.v-day.v-selected{background:var(--finance-highlight-fill)!important;color:var(--champ-selected-ink)!important}
+.pf-setting-details summary,.pf-setting-state,.pf-view button.v-quiet{color:var(--accent)}
+.pf-legal-pdf-scroll{background:var(--champ-base);border-color:var(--champ-shade)}
+/* Preserve the semantic red and green meanings instead of converting them
+   to highlight gold. Grey is always disabled, never an active state. */
+:is(button.danger,button.pf-danger,button.v-danger,button.pf-setting-button.danger,button.v-tag-danger){background:linear-gradient(145deg,#fff6f8,#f4dce3)!important;border-color:#e6aaba!important;color:#a63f53!important;box-shadow:var(--champ-raised)}
+:is(.pf-entry,.pf-view,.pf-settings,dialog) :is(button,input:not([type=checkbox]):not([type=radio]),select,textarea):disabled,
+.pf-redesigned-entry .pf-inline-amount.amount-disabled,
+.pf-redesigned-entry .pf-inline-amount.amount-disabled>input,
+.pf-redesigned-entry .pf-highlight-toggle:has(input:disabled),
+.pf-redesigned-entry .pf-transfer-fee:has(input[name=withTransferFee]:disabled){
+ background:var(--champ-disabled)!important;border-color:var(--champ-disabled-border)!important;color:var(--champ-muted-disabled)!important;box-shadow:none!important;opacity:1!important;cursor:not-allowed
+}
+.pf-redesigned-entry .pf-inline-amount.amount-disabled :is(label,small,button),
+.pf-redesigned-entry [data-entry-recurrence]:disabled small,
+.pf-redesigned-entry .pf-transfer-fee:has(input:disabled) label{color:var(--champ-muted-disabled)!important}
+.pf-view .v-track>span[style*="background:"]{background-image:linear-gradient(90deg,#ffffff22,transparent 60%);box-shadow:inset 0 2px 2px #ffffff60,inset 0 -2px 3px #452d1425}
+.pf-view .v-track>span[style*="#60a681"]{background:linear-gradient(90deg,#43aa92,#8edaab)!important}
+.pf-view .v-track>span[style*="#c97192"],.pf-view .v-track.v-over>span{background:linear-gradient(90deg,#de626d,#f8a375)!important}
+.pf-view .v-track>span[style*="#5d8dbd"]{background:linear-gradient(90deg,#366a9f,#5cc4ce)!important}
+.pf-view svg[aria-label="Projected monthly spendable balance trend"]{background:var(--champ-surface)!important;box-shadow:var(--champ-recess)}
+.pf-view svg[aria-label="Projected monthly spendable balance trend"] polyline{stroke:#43aab4;filter:drop-shadow(0 2px 2px #4a9fac50)}
+.pf-view svg[aria-label="Projected monthly spendable balance trend"] circle[fill="#426590"]{fill:#52c6bc}
+.pf-view .v-card .v-number{font-variant-numeric:tabular-nums}
+.pf-view .v-card .v-badge.v-upcoming,.pf-view .v-card .v-badge.v-scheduled{background:#d9e9fa;color:#315d8d}
+/* Compact independent tiles keep the complete Home layout and touch targets
+   on the phone. Currency code and number remain separate readable lines. */
+body[data-page="home"] .account-coin[data-currency]:not([data-currency="USD"]) .coin-balance{white-space:normal;overflow-wrap:anywhere;word-break:normal}
+body[data-page="home"] .coin-currency{display:block}
+body[data-page="home"] .coin-native-amount{display:block}
+@media(max-width:414px){
+ body[data-page="home"] .category-name{font-size:11px!important}
+ body[data-page="home"] .category-grid.white-block{gap:5px 5px!important}
+}
+@media(max-width:360px){
+ body[data-page="home"] .category-name{font-size:10.5px!important}
+ body[data-page="home"] .category-card .category-line{padding-right:17px!important;gap:2px!important}
+ body[data-page="home"] .category-add{width:20px!important;height:20px!important;right:2px!important}
+}
+
+@media(max-width:600px) and (min-height:900px){
+ body[data-page="home"] .account-coin{max-width:clamp(65px,7.5dvh,73px);padding-inline:2px}
+ body[data-page="home"] .coin-name{font-size:11px;width:calc(100% + 4px);overflow-wrap:normal}
+ body[data-page="home"] .category-card .category-item{padding-block:4px!important}
+ body[data-page="home"] .home-section{margin-top:2.5px}
+ body[data-page="home"] .bill-grid{row-gap:3px}
+}
+
+.pf-view svg[aria-label^="Period comparison chart"] rect[fill="#e7eff9"]{fill:#f2e4cc;stroke:#bfa77d}

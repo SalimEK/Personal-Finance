@@ -132,6 +132,16 @@ const metrics={
  surplus:[['surplus','Surplus / deficit','#698eb9']]
 };
 const value=(row,key)=>key==='budget'?row.budget.amount:row[key];
+// Metallic treatment is visual only: each series keeps its original hue
+// and every bar keeps the exact same position, height and scale.
+const metallicSeries={
+ '#35835b':['#35835b','#8ed9ba'],'#b5687d':['#ba597a','#f5b1b8'],
+ '#698eb9':['#4a7fba','#91bde6'],'#ad8c3f':['#ae8131','#efcc75'],
+ '#bd6574':['#b44e61','#f3a18c']
+};
+const seriesId=color=>'finance-bar-'+color.slice(1);
+const seriesFill=color=>metallicSeries[color]?'url(#'+seriesId(color)+')':color;
+const seriesDefs=()=>'<defs>'+Object.entries(metallicSeries).map(([color,[edge,shine]])=>'<linearGradient id="'+seriesId(color)+'" x1="0%" x2="100%" y1="0%" y2="0%"><stop offset="0%" stop-color="'+edge+'"/><stop offset="54%" stop-color="'+shine+'"/><stop offset="100%" stop-color="'+edge+'"/></linearGradient>').join('')+'</defs>';
 function overviewSVG(rows,metric,ctx){
  if(ctx.privacy)return '';
  // Oldest left, newest right; use one shared signed scale. No graphical value
@@ -149,11 +159,11 @@ function overviewSVG(rows,metric,ctx){
    const n=value(r,key),x=center-whole/2+j*(w+gap);
    if(n===null||n===undefined){shapes+='<line x1="'+x.toFixed(2)+'" x2="'+(x+w).toFixed(2)+'" y1="148" y2="148" stroke="#a7b1be" stroke-dasharray="2 1"/>';return}
    const end=y(n),top=Math.min(end,baseline),h=Math.abs(end-baseline);
-   shapes+='<rect x="'+x.toFixed(2)+'" y="'+top.toFixed(2)+'" width="'+w.toFixed(2)+'" height="'+Math.max(1,h).toFixed(2)+'" rx="1" fill="'+(n<0?'#bd6574':color)+'"/>';
+   shapes+='<rect x="'+x.toFixed(2)+'" y="'+top.toFixed(2)+'" width="'+w.toFixed(2)+'" height="'+Math.max(1,h).toFixed(2)+'" rx="3" fill="'+seriesFill(n<0?'#bd6574':color)+'"/>';
   });
   return shapes;
  }).join('');
- return '<svg viewBox="0 0 360 177" width="100%" role="img" aria-label="Period comparison chart. Exact values and dates are listed in the table below."><line x1="'+x0+'" y1="'+baseline.toFixed(2)+'" x2="'+x1+'" y2="'+baseline.toFixed(2)+'" stroke="#9cadc0"/>'+bars+labels+'</svg><div class="v-legend">'+metric.map(([,l,color])=>'<span><i aria-hidden="true" style="display:inline-block;width:8px;height:8px;background:'+color+';border-radius:2px;margin-right:4px"></i>'+e(l)+'</span>').join('')+'<span>* Current; dashed mark = no value</span></div>';
+ return '<svg viewBox="0 0 360 177" width="100%" role="img" aria-label="Period comparison chart. Exact values and dates are listed in the table below.">'+seriesDefs()+'<line x1="'+x0+'" y1="'+baseline.toFixed(2)+'" x2="'+x1+'" y2="'+baseline.toFixed(2)+'" stroke="#9cadc0"/>'+bars+labels+'</svg><div class="v-legend">'+metric.map(([,l,color])=>'<span><i aria-hidden="true" style="display:inline-block;width:8px;height:8px;background:'+color+';border-radius:2px;margin-right:4px"></i>'+e(l)+'</span>').join('')+'<span>* Current; dashed mark = no value</span></div>';
 }
 function chartHTML(rows,ctx,f){
  const metric=metrics[f.chart]||metrics.cash;

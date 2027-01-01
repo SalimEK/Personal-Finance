@@ -177,3 +177,7 @@ Expenses, income and refunds use a large DM Sans amount, a matching currency sym
 ### Build 76 — distinct category allocations and shared inline keypad
 - Every selected split category disappears from the other allocation selectors, including three or more rows. A removed or changed category becomes available again; duplicate submissions are rejected without changing existing ledger records.
 - Tip and Reimbursable amounts use the existing calculator on the same screen. Done returns the keypad to the transaction amount without saving, and the iOS numeric keyboard no longer covers the app keypad.
+
+### Build 77 — Classic Champagne Polished
+
+Option 45 applies the selected warm, sculpted Champagne Pearl surfaces and metallic selection/action finish across Home, entry, popups, accounts, Settings, management and reporting. Category tiles are separated. Charts retain their actual data and semantic series colours, with sculpted tracks, reflective segmented bars and raised chart surfaces. The previous blue Build 76 is preserved separately. No ledger rules or stored records change.

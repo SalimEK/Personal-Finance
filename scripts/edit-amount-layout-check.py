@@ -17,7 +17,7 @@ with sync_playwright() as p:
   print(name,a,flush=True)
   assert a['head']>=0 and a['doc']<=a['vh'] and a['scrollY']==0,a
   assert all('DM Sans' in x[0] for x in a['amount']),a
-  assert pg.evaluate('getComputedStyle(document.documentElement).backgroundColor')=='rgb(199, 220, 248)'
+  assert pg.evaluate('getComputedStyle(document.documentElement).backgroundColor')=='rgb(233, 223, 208)'
   if os.getenv('FINANCE_TEST_SCREENSHOTS'):pg.screenshot(path=os.path.join(os.environ['FINANCE_TEST_SCREENSHOTS'],name+'.png'),full_page=True)
   return a
  pg.locator('[data-account-transfer]').click();measure('transfer')

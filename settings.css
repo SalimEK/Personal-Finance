@@ -1,45 +1,45 @@
-/* Mobile-first Settings, matched to the approved pale blue / navy finance design. */
-.pf-settings{width:100%;max-width:680px;margin:auto;padding:12px 0 110px;box-sizing:border-box;color:#1d2d4a}
+/* Mobile-first Settings, matched to the approved Champagne Pearl finance design. */
+.pf-settings{width:100%;max-width:680px;margin:auto;padding:12px 0 110px;box-sizing:border-box;color:#322f2a}
 .pf-settings h1,.pf-settings h2,.pf-settings h3,.pf-settings p{margin:0;line-height:1.35}
 .pf-settings-heading{display:flex;gap:12px;align-items:center;margin:0 0 16px}
-.pf-settings-heading h1{font-size:clamp(26px,6vw,32px);color:#1d2d4a;line-height:1.15}
+.pf-settings-heading h1{font-size:clamp(26px,6vw,32px);color:#322f2a;line-height:1.15}
 .pf-settings-heading .pf-setting-button{width:auto;padding-inline:15px}
-.pf-setting-card{background:rgba(252,253,255,.95);border:1px solid #d6e1f0;box-shadow:0 2px 5px rgba(53,82,126,.07);border-radius:20px;padding:18px;margin:0 0 15px;display:grid;gap:12px;text-align:left}
-.pf-setting-card h2{font-size:20px;font-weight:750;color:#1d2d4a}.pf-setting-card h3{font-size:16px;margin:12px 0 5px}
-.pf-setting-help{font-size:14px;color:#506785;overflow-wrap:anywhere}.pf-setting-state{font-size:14px;font-weight:700;color:#355a83}
-.pf-setting-button{width:100%;min-height:44px;border:1px solid #c3d4e8;border-radius:13px;padding:10px 14px;line-height:1.25;color:#345777;background:#f8fbff;font:inherit;font-weight:700;cursor:pointer;text-align:center;box-sizing:border-box;white-space:normal}
-.pf-setting-button.primary{color:white;background:#345a83;border-color:#345a83}.pf-setting-button.danger{color:#ab3e53;border-color:#edd2da;background:#fff7f9}
-.pf-setting-button:focus-visible,.pf-settings input:focus-visible,.pf-settings summary:focus-visible{outline:3px solid #5688be;outline-offset:2px}.pf-setting-button:disabled{opacity:.55;cursor:progress}
-.pf-setting-field{display:grid;gap:5px;font-size:14px;font-weight:650;color:#3e5876;min-width:0}
-.pf-setting-field input{display:block;width:100%;box-sizing:border-box;border:1px solid #cddceb;border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;background:#fff;color:#1d2d4a;min-height:44px}
+.pf-setting-card{background:rgba(252,253,255,.95);border:1px solid #e9dfd0;box-shadow:0 2px 5px rgba(53,82,126,.07);border-radius:20px;padding:18px;margin:0 0 15px;display:grid;gap:12px;text-align:left}
+.pf-setting-card h2{font-size:20px;font-weight:750;color:#322f2a}.pf-setting-card h3{font-size:16px;margin:12px 0 5px}
+.pf-setting-help{font-size:14px;color:#72502e;overflow-wrap:anywhere}.pf-setting-state{font-size:14px;font-weight:700;color:#72502e}
+.pf-setting-button{width:100%;min-height:44px;border:1px solid #d8c8b4;border-radius:13px;padding:10px 14px;line-height:1.25;color:#72502e;background:#fffdf7;font:inherit;font-weight:700;cursor:pointer;text-align:center;box-sizing:border-box;white-space:normal}
+.pf-setting-button.primary{color:white;background:#72502e;border-color:#72502e}.pf-setting-button.danger{color:#ab3e53;border-color:#edd2da;background:#fff7f9}
+.pf-setting-button:focus-visible,.pf-settings input:focus-visible,.pf-settings summary:focus-visible{outline:3px solid #a99170;outline-offset:2px}.pf-setting-button:disabled{opacity:.55;cursor:progress}
+.pf-setting-field{display:grid;gap:5px;font-size:14px;font-weight:650;color:#72502e;min-width:0}
+.pf-setting-field input{display:block;width:100%;box-sizing:border-box;border:1px solid #e9dfd0;border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;background:#fff;color:#322f2a;min-height:44px}
 .pf-setting-form,.pf-setting-detail-body,.pf-setting-list-row{display:grid;gap:10px}
 .pf-setting-segments,.pf-setting-actions{display:flex;gap:10px}.pf-setting-segments>* , .pf-setting-actions>*{flex:1;min-width:0}
-.pf-setting-details{border:1px solid #dae4f2;border-radius:13px;background:#f7faff;padding:12px 14px;overflow-wrap:anywhere}
-.pf-setting-details summary{cursor:pointer;color:#345777;font-weight:700;min-height:32px;line-height:1.4;display:list-item}
-.pf-setting-detail-body{padding-top:10px}.pf-setting-list-row{border-top:1px solid #e0e8f3;padding-top:10px;margin-top:3px}
-.pf-setting-confirm:empty{display:none}.pf-setting-confirm{background:#eef4fc;border-radius:12px;padding:12px;display:grid;gap:10px}
-.pf-setting-notice{position:sticky;top:0;z-index:2;padding:12px;border-radius:12px;background:#e3f3e9;color:#256b4b;font-size:14px;font-weight:650;margin-bottom:12px!important;box-shadow:0 3px 8px #32517316}
+.pf-setting-details{border:1px solid #f3ebe0;border-radius:13px;background:#fffdf7;padding:12px 14px;overflow-wrap:anywhere}
+.pf-setting-details summary{cursor:pointer;color:#72502e;font-weight:700;min-height:32px;line-height:1.4;display:list-item}
+.pf-setting-detail-body{padding-top:10px}.pf-setting-list-row{border-top:1px solid #f3ebe0;padding-top:10px;margin-top:3px}
+.pf-setting-confirm:empty{display:none}.pf-setting-confirm{background:#fffdf7;border-radius:12px;padding:12px;display:grid;gap:10px}
+.pf-setting-notice{position:sticky;top:0;z-index:2;padding:12px;border-radius:12px;background:#e3f3e9;color:#256b4b;font-size:14px;font-weight:650;margin-bottom:12px!important;box-shadow:0 3px 8px #72502e16}
 .pf-setting-notice.error{background:#fce6eb;color:#a53249}.pf-setting-notice[hidden],.pf-setting-button[hidden]{display:none}
-.pf-setting-footer{text-align:center;color:#5c6f8b;font-size:13px;padding:8px 6px 0}
+.pf-setting-footer{text-align:center;color:#6d6254;font-size:13px;padding:8px 6px 0}
 @media(max-width:360px){.pf-setting-card{padding:14px}.pf-setting-actions{flex-wrap:wrap}.pf-setting-button{font-size:14px}}
 
 .pf-setting-field[hidden]{display:none!important}
 
 /* Dedicated, offline legal reader; does not navigate a Home Screen PWA to a PDF. */
-.pf-legal-hero{background:linear-gradient(135deg,#f8fbff,#eaf2fb);border-color:#b9cfe7}
+.pf-legal-hero{background:linear-gradient(135deg,#fffdf7,#f3ebe0);border-color:#d8c8b4}
 .pf-legal-hero h2{font:700 25px/1.15 "Playfair Display",Georgia,serif}
 .pf-legal-check{display:flex;gap:10px;align-items:center;font-size:14px;font-weight:650;line-height:1.4}
 .pf-legal-check input{min-width:24px;min-height:24px;flex:none}
-.pf-legal-pdf{box-sizing:border-box;width:min(94vw,680px);max-width:none;height:min(90dvh,920px);max-height:none;padding:14px;border:1px solid #c2d4e9;border-radius:22px;background:#f8fbff;color:#1d2d4a;box-shadow:0 18px 55px #213b535c}
+.pf-legal-pdf{box-sizing:border-box;width:min(94vw,680px);max-width:none;height:min(90dvh,920px);max-height:none;padding:14px;border:1px solid #d8c8b4;border-radius:22px;background:#fffdf7;color:#322f2a;box-shadow:0 18px 55px #322f2a5c}
 .pf-legal-pdf[open]{display:flex;flex-direction:column;gap:8px}
-.pf-legal-pdf::backdrop{background:#1b2f4e90}
+.pf-legal-pdf::backdrop{background:#322f2a90}
 .pf-legal-pdf-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .pf-legal-pdf-header h2{font-size:18px;font-weight:700}.pf-legal-pdf-header button{width:auto}
 .pf-legal-pdf-tools{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:center}
 .pf-legal-pdf-tools button{min-height:38px;padding:7px 9px;width:auto;font-size:12px}
 .pf-legal-pdf-status:empty{display:none}
-.pf-legal-pdf-status{font-size:12px;color:#355a83}
-.pf-legal-pdf-scroll{min-height:0;flex:1;overflow:auto;background:#dae8f5;border:1px solid #c8d7e8;border-radius:10px;padding:5px}
+.pf-legal-pdf-status{font-size:12px;color:#72502e}
+.pf-legal-pdf-scroll{min-height:0;flex:1;overflow:auto;background:#f3ebe0;border:1px solid #e9dfd0;border-radius:10px;padding:5px}
 .pf-legal-pdf-scroll img{display:block;width:100%;height:auto;margin:auto}
 .pf-legal-pdf-scroll img.zoomed{width:180%;max-width:none;margin:0}
 .pf-draft-field-group{display:grid;gap:8px}

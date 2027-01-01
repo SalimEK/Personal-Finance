@@ -10,10 +10,10 @@ with sync_playwright() as p:
  pg.get_by_role('button',name='Settings',exact=True).click()
  pg.get_by_role('button',name='Explore demo',exact=True).click()
  pg.locator('.account-coin[data-account="bank"]').click()
- transfer_fill=pg.locator('[data-account-transfer]').evaluate('(e)=>getComputedStyle(e).backgroundColor')
- assert transfer_fill=='rgb(255, 228, 154)'
+ transfer_fill=pg.locator('[data-account-transfer]').evaluate('(e)=>getComputedStyle(e).backgroundImage')
+ assert transfer_fill=='linear-gradient(116deg, rgb(193, 142, 68), rgb(255, 231, 175) 33%, rgb(199, 149, 71) 73%, rgb(242, 210, 154))'
  pg.locator('#nav [data-route="entry"]').click()
- assert pg.locator('.quick-add-transfer').evaluate('(e)=>getComputedStyle(e).backgroundColor')==transfer_fill
+ assert pg.locator('.quick-add-transfer').evaluate('(e)=>getComputedStyle(e).backgroundImage')==transfer_fill
  pg.locator('[data-quick-close]').click()
  pg.locator('[data-account-expense]').click()
  pg.evaluate('document.fonts.ready')
@@ -294,7 +294,7 @@ with sync_playwright() as p:
  pg.locator('[name=tipAmount]').blur()
  assert pg.evaluate('visualViewport.scale')==1
  assert 'filled' in pg.locator('[data-tip-row]').get_attribute('class')
- assert pg.locator('[data-tip-row]').evaluate('(e)=>getComputedStyle(e).backgroundColor')==transfer_fill
+ assert pg.locator('[data-tip-row]').evaluate('(e)=>getComputedStyle(e).backgroundImage')==transfer_fill
  pg.locator('[name=tipAmount]').evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}",'')
  assert 'filled' not in pg.locator('[data-tip-row]').get_attribute('class')
  pg.locator('[name=tipAmount]').evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}",'2')
