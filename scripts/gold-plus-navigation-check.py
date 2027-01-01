@@ -6,7 +6,7 @@ with sync_playwright() as p:
  for width,height in [(430,932),(375,812)]:
   pg=b.new_page(viewport={'width':width,'height':height},device_scale_factor=2,is_mobile=True,has_touch=True)
   pg.goto(os.getenv('FINANCE_TEST_URL','http://127.0.0.1:4173/'))
-  pg.get_by_role('button',name='Settings',exact=True).click();pg.get_by_role('button',name='Explore demo',exact=True).click()
+  pg.get_by_role('button',name='Settings',exact=True).click();pg.locator('details[data-detail=\"settings:demo\"] > summary').click();pg.get_by_role('button',name='Explore demo',exact=True).click()
   pg.evaluate('document.fonts.ready')
   pg.evaluate('document.documentElement.style.setProperty("--finance-form-top","59px");document.documentElement.style.setProperty("--finance-form-bottom","34px")')
   for route in ['home','accounts','activity','budget','more']:

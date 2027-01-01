@@ -227,3 +227,6 @@ Force the approved balanced wordmark to refresh via a new versioned asset path, 
 
 ### Build 92 — 1.0.91
 Monthly spending plan with independent flexible spending ceiling, known-bill reserve, expected income and savings target. Home shows budget remaining separately from available money; over-budget entries advise before saving. Option 78 matches the Add income button to the gold Transfer button. No data migration.
+
+### Build 93 — 1.0.92
+Compact Settings index with twelve expandable rows grouped into Money & setup, Preferences, Data & storage, and Application. All existing forms and confirmation safeguards retained; mobile backup deep link opens its section. Demo reset button matches Check for updates. No data migration.

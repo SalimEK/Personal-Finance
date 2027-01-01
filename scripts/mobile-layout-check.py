@@ -10,7 +10,7 @@ with sync_playwright() as p:
  page.on('dialog',lambda d:d.accept())
  page.goto(os.environ.get('FINANCE_TEST_URL','http://127.0.0.1:4173/'))
  page.get_by_role('button',name='Settings',exact=True).click()
- page.get_by_role('button',name='Explore demo',exact=True).click()
+ page.locator('details[data-detail=\"settings:demo\"] > summary').click();page.get_by_role('button',name='Explore demo',exact=True).click()
  page.evaluate('document.fonts.ready')
  routes=['home','activity','search','income','budget','more','accounts','settings','legal','bills','trends','summary','lookback','forecast','health','categories','dashboard','reports','lists','reimbursements','payees','favourites','tags','entry']
  def route(name,extra={}):

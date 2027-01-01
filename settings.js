@@ -429,6 +429,7 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
   return host;
  }
 
+ let entry=null,rates=null;
  let legal=card(host,'License & Legal','Review the End User License Agreement, privacy, intellectual property and third-party notices. Read the offline PDF and manage your acknowledgement.');
  legal.append(btn('Open License & Legal',()=>onNavigate('legal'),'primary'));
 
@@ -445,7 +446,7 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
 
  if(state){
   const active=state.accounts.filter(a=>!a.archived&&a.active!==false);
-  const entry=card(host,'Transaction entry','Master default for new transactions and new recurring bills. Category Manager can override it for individual spending or income categories. An explicitly selected account, saved favourite or existing recurring bill takes precedence.');
+  entry=card(host,'Transaction entry','Master default for new transactions and new recurring bills. Category Manager can override it for individual spending or income categories. An explicitly selected account, saved favourite or existing recurring bill takes precedence.');
   const group=el('form','pf-setting-form'),label=el('label','pf-setting-field','Master default account'),select=el('select');
   const first=el('option',null,'First active account');first.value='';select.append(first);
   for(const a of active){const option=el('option',null,a.name+' · '+a.currency);option.value=a.id;select.append(option)}
@@ -454,7 +455,7 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
   group.addEventListener('submit',e=>{e.preventDefault();edit(s=>{if(select.value&&!s.accounts.some(a=>a.id===select.value&&!a.archived&&a.active!==false))throw Error('Choose an active account.');s.settings.defaultAccountId=select.value;return s},'Default account saved.')});entry.append(group);
  }
  if(state){
-  const rates=card(host,'Currency Manager','USD is the reporting base. Available currencies can be used in accounts and transactions; you do not have to open an account for each one.');
+  rates=card(host,'Currency Manager','USD is the reporting base. Available currencies can be used in accounts and transactions; you do not have to open an account for each one.');
   const list=Core.availableCurrencies(state),form=el('form','pf-setting-form');
   form.append(para('USD · '+Core.currencyName('USD')+' (base currency, fixed at 1 USD)'));
   const rateFields=[];
@@ -490,7 +491,6 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
  }
  backup.append(reminderChoices);
  if(store.getBackupReminder().due)backup.append(para('Backup reminder: external copy due.','pf-setting-state'));
- if(focusSection==='backup')requestAnimationFrame(()=>backup.scrollIntoView?.({behavior:'auto',block:'start'}));
  let restorePreview=el('div','pf-setting-confirm'),restoreFile=filePicker('.json,application/json',async f=>{
   try{if(f.size>50_000_000)throw Error('Backup is too large.');let raw=await f.text(),p=store.parseBackup(raw);if(p.mode!==mode)throw Error('Switch to '+(p.mode==='demo'?'Demo':'Personal')+' mode to restore this backup.');
    confirmAction(restorePreview,'Restore '+p.accounts+' accounts, '+p.transactions+' transactions and '+p.bills+' bills from '+(p.mode==='demo'?'demo':'personal')+' backup? This replaces the current dataset and, if included, privacy and reminder preferences. License receipts from the file are kept as reference only. Export your current records first.',()=>{store.restoreBackup(raw);onPrivacyChange();refresh('Backup restored.')},notify);
@@ -515,7 +515,7 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
  let demo=card(host,'Demo data',isDemo?'You are using fictional demo records. Your personal data is separate and unchanged. Reset demo data to load the latest expanded sample; this replaces only the demo records.':'Explore a complete fictional dataset without entering personal financial information. Personal records will not be modified.');
  if(isDemo){
   demo.append(btn('Exit demo · return to my records',()=>run(()=>{store.exitDemo();onPrivacyChange();onCommitted();onChange();onNavigate('home')}),'primary'));
-  let dConfirm=el('div','pf-setting-confirm');demo.append(btn('Reset demo data',()=>confirmAction(dConfirm,'Replace only your demo data with the original sample records?',()=>{store.resetDemo();refresh('Demo reset.')},notify),'danger'),dConfirm);
+  let dConfirm=el('div','pf-setting-confirm');demo.append(btn('Reset demo data',()=>confirmAction(dConfirm,'Replace only your demo data with the original sample records?',()=>{store.resetDemo();refresh('Demo reset.')},notify)),dConfirm);
  }else demo.append(btn('Explore demo',()=>run(()=>{store.enterDemo();onPrivacyChange();onCommitted();onChange();onNavigate('home')}),'primary'));
 
  let updates=card(host,'Application updates','Version '+version);
@@ -523,6 +523,48 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
  const check=btn('Check for updates',async()=>{check.disabled=true;updateStatus.textContent='Checking app files and release information…';apply.hidden=true;try{let registration=await navigator.serviceWorker?.getRegistration();let info=await checkAvailableUpdate(version,registration);if(info.ready){updateStatus.textContent=info.latest?'Update ready to apply (latest release '+info.latest+').':'An update is ready to apply.';apply.hidden=false}else if(info.available){updateStatus.textContent='Version '+info.latest+' is published, but the files are not ready on this device. Retry in a few minutes.'}else{updateStatus.textContent='You have the latest verified version ('+version+').'}}catch(e){updateStatus.textContent=e.message}finally{check.disabled=false}});
  updates.append(check,updateStatus,apply);
  
- host.append(para('Stamilevo: Finance · Local records · No default password','pf-setting-footer'));
+ // Compact index: all existing controls remain mounted, but each section
+ // expands independently. Saved fields, confirmations and backup deep links
+ // retain their existing handlers; refresh() preserves expanded sections.
+ host.className+=' pf-settings-menu';
+ const importExport=node(el('div','pf-settings-import-export'),csv,external);
+ const sections=[
+  ['Money & setup',[
+   ['pay-cycle','Pay cycle',state?'Day '+state.settings.payday:'',plan],
+   ['entry','Transaction entry','',entry],
+   ['currency','Currency Manager','',rates],
+   ['lists','Custom lists','',managers]]],
+  ['Preferences',[
+   ['privacy','Privacy',prefs.privacy==='private'?'Private':'Standard',privacy],
+   ['reminders','Reminders',prefs.reminderLeadDays+' days',reminders]]],
+  ['Data & storage',[
+   ['backup','Backup & restore',last?.mode===mode&&last.verifiedAt?'Verified copy':'No verified copy',backup],
+   ['csv','Import & export','CSV',importExport],
+   ['storage','Storage protection','',storage]]],
+  ['Application',[
+   ['demo','Demo data',isDemo?'Active':'Off',demo],
+   ['updates','Application updates','v'+version,updates],
+   ['legal','License & Legal','',legal]]]
+ ];
+ const groups=sections.map(([title,rows])=>{
+  const group=el('section','pf-setting-card pf-settings-group');
+  group.append(el('h2','pf-settings-group-title',title));
+  for(const [key,label,meta,content] of rows){
+   if(!content)continue;
+   const detail=el('details','pf-settings-menu-item');
+   detail.dataset.detail='settings:'+key;
+   const summary=el('summary','pf-settings-menu-row');
+   summary.append(el('span','pf-settings-menu-label',label));
+   if(meta)summary.append(el('span','pf-settings-menu-meta',meta));
+   summary.append(el('span','pf-settings-menu-chevron'));
+   content.className+=' pf-settings-menu-content';
+   detail.append(summary,content);
+   if(focusSection===key)detail.open=true;
+   group.append(detail);
+  }
+  return group;
+ });
+ host.replaceChildren(heading,notice,...groups,para('Stamilevo: Finance · Local records','pf-setting-footer'));
+ if(focusSection==='backup')requestAnimationFrame(()=>backup.scrollIntoView?.({behavior:'auto',block:'start'}));
  return host;
 }

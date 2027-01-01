@@ -10,7 +10,7 @@ with sync_playwright() as p:
  pg.on('dialog',lambda d:d.accept())
  pg.goto(os.getenv('FINANCE_TEST_URL','http://127.0.0.1:4173/'))
  pg.get_by_role('button',name='Settings',exact=True).click()
- pg.get_by_role('button',name='Explore demo',exact=True).click()
+ pg.locator('details[data-detail=\"settings:demo\"] > summary').click();pg.get_by_role('button',name='Explore demo',exact=True).click()
  pg.locator('.account-coin[data-account="bank"]').click()
  pg.locator('[data-account-expense]').click()
  pg.evaluate('document.documentElement.style.setProperty("--finance-form-top","59px");document.documentElement.style.setProperty("--finance-form-bottom","34px")')

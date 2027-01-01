@@ -6,7 +6,7 @@ with sync_playwright() as p:
  pg=b.new_page(viewport={'width':430,'height':932},device_scale_factor=2,is_mobile=True,has_touch=True)
  pg.on('dialog',lambda d:d.accept())
  pg.goto(os.getenv('FINANCE_TEST_URL','http://127.0.0.1:4173/'))
- pg.get_by_role('button',name='Settings',exact=True).click();pg.get_by_role('button',name='Explore demo',exact=True).click()
+ pg.get_by_role('button',name='Settings',exact=True).click();pg.locator('details[data-detail=\"settings:demo\"] > summary').click();pg.get_by_role('button',name='Explore demo',exact=True).click()
  pg.locator('.account-coin[data-account="bank"]').click()
  def vp(h,t,bot):
   pg.set_viewport_size({'width':430,'height':h})

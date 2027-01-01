@@ -13,7 +13,7 @@ with sync_playwright() as p:
     page.on('dialog',dialog)
     page.goto(os.environ.get('FINANCE_TEST_URL','http://127.0.0.1:4173/'))
     page.get_by_role('button',name='Settings',exact=True).click()
-    page.get_by_role('button',name='Explore demo',exact=True).click()
+    page.locator('details[data-detail=\"settings:demo\"] > summary').click();page.get_by_role('button',name='Explore demo',exact=True).click()
     page.locator('.account-coin[data-account="bank"]').click()
     def begin(category,date='2026-12-28'):
         page.locator('[data-account-expense]').click()

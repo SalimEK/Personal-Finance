@@ -335,3 +335,28 @@ body[data-page="home"] #nav .add-icon,body[data-page="accounts"]:has(.pf-account
 
 /* Compress the advanced plan without changing input sizes or the existing theme. */
 .v-plan-advanced summary{font-weight:700;color:var(--accent);cursor:pointer;padding:5px 0}.v-plan-advanced[open]{display:grid;gap:7px}.v-plan-advanced .v-grid2{margin-top:7px}
+
+/* Settings overview: grouped, independently expandable rows; existing form
+   controls retain the approved champagne material at every level. */
+.pf-settings.pf-settings-menu{padding-top:0;padding-bottom:0}
+.pf-settings-menu .pf-settings-heading{margin-bottom:12px}
+.pf-settings-menu .pf-settings-group{gap:0;padding:6px 14px 3px;margin-bottom:9px;border-radius:19px}
+.pf-settings-menu .pf-settings-group-title{font-size:14px;font-weight:750;color:var(--accent);padding:0 2px 1px}
+.pf-settings-menu-item+.pf-settings-menu-item{border-top:1px solid #94784d26}
+.pf-settings-menu-row{display:flex;align-items:center;min-height:44px;gap:8px;cursor:pointer;list-style:none;padding:6px 2px;box-sizing:border-box}
+.pf-settings-menu-row::-webkit-details-marker{display:none}
+.pf-settings-menu-label{font-size:15px;font-weight:650;color:var(--ink);flex:1;min-width:0}
+.pf-settings-menu-meta{font-size:12px;color:var(--muted);text-align:right}
+.pf-settings-menu-chevron{display:block;flex:none;width:7px;height:7px;border-right:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:rotate(-45deg);margin-inline:3px 4px;transition:transform .15s}
+.pf-settings-menu-item[open]>.pf-settings-menu-row .pf-settings-menu-chevron{transform:rotate(45deg)}
+.pf-settings-menu-item[open]>.pf-settings-menu-row .pf-settings-menu-label{color:var(--accent)}
+.pf-settings-menu .pf-settings-menu-content{background:none;box-shadow:none;border:0;border-radius:0;padding:5px 2px 14px;margin:0;gap:10px;scroll-margin-top:calc(var(--app-safe-top) + 15px)}
+.pf-settings-menu .pf-settings-menu-content>h2{display:none}
+.pf-settings-menu .pf-setting-notice{top:calc(var(--app-safe-top) + 6px)}
+.pf-settings-menu .pf-setting-footer{padding-top:0}
+@media(max-width:360px){.pf-settings-menu .pf-settings-group{padding-inline:11px}.pf-settings-menu-label{font-size:14px}.pf-settings-menu-meta{font-size:11px}}
+
+.pf-settings-menu .pf-settings-import-export{display:grid;gap:12px}
+.pf-settings-menu .pf-settings-import-export>.pf-setting-card{background:none;box-shadow:none;border:0;margin:0;padding:0;gap:10px}
+.pf-settings-menu .pf-settings-import-export>.pf-setting-card+.pf-setting-card{border-top:1px solid #94784d26;border-radius:0;padding-top:12px}
+.pf-settings-menu .pf-settings-import-export>.pf-setting-card>h2{font-size:15px;color:var(--accent)}

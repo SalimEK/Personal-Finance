@@ -8,7 +8,7 @@ with sync_playwright() as p:
  pg.on('dialog',lambda d:d.accept())
  pg.goto(os.environ.get('FINANCE_TEST_URL','http://127.0.0.1:4173/'))
  pg.get_by_role('button',name='Settings',exact=True).click()
- pg.get_by_role('button',name='Explore demo',exact=True).click()
+ pg.locator('details[data-detail=\"settings:demo\"] > summary').click();pg.get_by_role('button',name='Explore demo',exact=True).click()
  pg.locator('.account-coin[data-account="bank"]').click()
  transfer_fill=pg.locator('[data-account-transfer]').evaluate('(e)=>getComputedStyle(e).backgroundImage')
  assert transfer_fill=='linear-gradient(116deg, rgb(193, 142, 68), rgb(255, 231, 175) 33%, rgb(199, 149, 71) 73%, rgb(242, 210, 154))'

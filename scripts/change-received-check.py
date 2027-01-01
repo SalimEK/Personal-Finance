@@ -7,7 +7,7 @@ with sync_playwright() as p:
  pg.on('dialog',lambda d:d.accept())
  pg.goto(os.environ.get('FINANCE_TEST_URL','http://127.0.0.1:4173/'))
  pg.get_by_role('button',name='Settings',exact=True).click()
- pg.get_by_role('button',name='Explore demo',exact=True).click()
+ pg.locator('details[data-detail=\"settings:demo\"] > summary').click();pg.get_by_role('button',name='Explore demo',exact=True).click()
  pg.evaluate("""async()=>{const C=await import('./core.js');const s=C.createState();s.demo=true;s.settings.demoDate='2026-12-28';s.accounts=[
  {id:'usd',name:'Cash USD',kind:'cash',currency:'USD',opening:10000},
  {id:'eur',name:'Cash EUR',kind:'cash',currency:'EUR',opening:10000},
