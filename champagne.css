@@ -319,3 +319,13 @@ body[data-page="home"] #nav .add-icon,body[data-page="accounts"]:has(.pf-account
 
 #nav .add-icon .icon{display:grid;place-items:center;flex:none}
 #nav .add-icon svg{display:block}
+
+/* Approved header refinement: separated touch areas and unchanged masthead height. */
+
+.home-header .home-controls{gap:11px}
+.home-header .gear-button{width:44px;height:44px;margin-right:-7px}
+.home-header .gear-button::before{inset:0}
+.home-header .gear-button .demo-text{top:-4px}
+.home-header .privacy-eye::before{inset:-7px -4px}
+@media(max-width:360px){.home-header .home-controls{gap:9px}}
+@media(min-width:601px){.home-header .gear-button{margin-right:0}}

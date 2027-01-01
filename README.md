@@ -218,3 +218,6 @@ Approved option 45: lighter Pearl Beige month-grid background, preserving the or
 
 ### Build 89 — 1.0.88
 Approved option 74, Gold Plus Only: centered gold circle and centered plus across the bottom navigation, no visible Add caption, full touch target and accessible Add transaction label. Quick Add behavior, existing labels, calendar and financial data unchanged.
+
+### Build 90 — 1.0.89
+Approved header spacing: Finance lettering balanced between brand name and tagline; eye moved left and Settings uses an independent 44 px touch target. Homepage contents retain exact position.
