@@ -33,6 +33,9 @@ test('approved common masthead uses the exact approved vector, approved icon and
  const {createHash}=await import('node:crypto');
  const digest=name=>createHash('sha256').update(readFileSync(new URL(name,import.meta.url))).digest('hex');
  assert.equal(digest('./assets/stamilevo-finance-wordmark.svg'),'bb8a45c67101cc7841918d07d8ed995cec8dddc3daf2c9637dc9a951b6c3c486');
+ assert.equal(digest('./assets/stamilevo-finance-wordmark-v91.svg'),digest('./assets/stamilevo-finance-wordmark.svg'));
+ assert.match(read('./app.js'),/src="\.\/assets\/stamilevo-finance-wordmark-v91\.svg"/);
+ assert.ok(read('./sw.js').includes('./assets/stamilevo-finance-wordmark-v91.svg'));
  assert.equal(digest('./icon-180.png'),'074288d2afa6710f8b24a4e979f8f464855cd6e227a24eccd097a88ea3f1399c');
  assert.match(read('./assets/stamilevo-finance-wordmark.svg'),/aria-label="Stamilevo: Finance"/);
  const src=read('./app.js'),css=read('./styles.css');
@@ -46,7 +49,7 @@ test('approved common masthead uses the exact approved vector, approved icon and
  // 52px icon + 8px gap + 135px wordmark + 8px gear gap + 44px gear + 28px phone padding = 275px.
  assert.ok(52+8+135+8+36+44+28<=320);
  assert.match(css,/\.privacy-eye\{[^}]*width:36px;height:30px/);
- assert.match(read('./champagne.css'),/\.home-header \.home-controls\{gap:11px\}/);
+ assert.match(read('./champagne.css'),/\.home-header \.home-controls\{gap:8px\}/);
  assert.match(read('./champagne.css'),/\.home-header \.gear-button\{width:44px;height:44px;margin-right:-7px\}/);
  assert.ok(read('./sw.js').includes('./assets/stamilevo-finance-wordmark.svg'));
  assert.match(read('./.github/workflows/pages.yml'),/cp assets\/stamilevo-finance-wordmark\.svg/);

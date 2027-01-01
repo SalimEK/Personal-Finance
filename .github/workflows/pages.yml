@@ -33,7 +33,7 @@ jobs:
           mkdir -p ../site/fonts ../site/assets
           cp index.html app.js styles.css core.js currency-data.js views.js health-insights.js report-summary.js report-trends.js report-lookback.js forecast.js income.js views.css entry.js recurrence.js payees.js favourites.js tags.js tags-data.js bulk.js bulk-data.js external-import.js entry.css settings.js settings.css champagne.css legal.js legal-content.js drafts.js sw.js manifest.webmanifest version.json icon.svg icon-180.png icon-192.png icon-512.png LICENSE .nojekyll ../site/
           cp fonts/*.ttf fonts/*-OFL.txt ../site/fonts/
-          cp assets/stamilevo-finance-wordmark.svg assets/Stamilevo-Finance-Legal-Package.pdf assets/finance-legal-page-*.png ../site/assets/
+          cp assets/stamilevo-finance-wordmark.svg assets/stamilevo-finance-wordmark-v91.svg assets/Stamilevo-Finance-Legal-Package.pdf assets/finance-legal-page-*.png ../site/assets/
           node --input-type=module - <<'JS'
           import { readFileSync, existsSync } from 'node:fs';
           const script = readFileSync('sw.js','utf8');

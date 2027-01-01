@@ -221,3 +221,6 @@ Approved option 74, Gold Plus Only: centered gold circle and centered plus acros
 
 ### Build 90 — 1.0.89
 Approved header spacing: Finance lettering balanced between brand name and tagline; eye moved left and Settings uses an independent 44 px touch target. Homepage contents retain exact position.
+
+### Build 91 — 1.0.90
+Force the approved balanced wordmark to refresh via a new versioned asset path, including offline caching. Eye moves 3px closer to Settings while each has an independent touch area.
