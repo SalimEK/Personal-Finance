@@ -125,7 +125,7 @@ body[data-page=entry] #app {padding-bottom:var(--app-form-bottom);}
 .pf-calc-header h1 span{font-size:16px;color:#426590}
 .pf-calc-header small{font-size:12px;color:#5c6f8b}
 .pf-calculator-entry .pf-amount-card .pf-field>span{font-size:12px;color:#426590;margin:0}
-.pf-calc-display{display:flex;align-items:center;justify-content:center;gap:2px;width:100%;min-height:64px;font:700 clamp(35px,10vw,50px)/1.1 "Playfair Display",Georgia,serif}
+.pf-calc-display{display:flex;align-items:center;justify-content:center;gap:2px;width:100%;min-height:64px;font:700 clamp(35px,10vw,50px)/1.1 "DM Sans",sans-serif}
 .pf-calc-display span{font:inherit}
 .pf-calculator-entry .pf-calc-display input{font:inherit;text-align:left;width:min(65%,256px);max-width:65%;min-width:5ch;letter-spacing:-.04em;min-height:58px;padding:0;border:0}
 .pf-calculator-entry .pf-calc-display input:placeholder-shown{width:4ch;color:#1d2d4a}
@@ -200,7 +200,7 @@ body[data-page=entry] #app {padding-bottom:var(--app-form-bottom);}
 
 /* Account overview and statement: keep the family palette, not competing app styling. */
 .pf-worth-card{padding:13px 16px;border:1px solid #a9c5e3;border-radius:18px;background:linear-gradient(154deg,#eef5fd,#d8e9fb);box-shadow:0 2px 8px #42659015;margin:8px 0;color:#294765;display:grid;text-align:center;gap:5px}
-.pf-worth-card>span{font-size:13px;font-weight:700}.pf-worth-card>strong{font-family:"Playfair Display",Georgia,serif;font-size:29px;line-height:1.1}
+.pf-worth-card>span{font-size:13px;font-weight:700}.pf-worth-card>strong{font-family:"DM Sans",sans-serif;font-size:29px;line-height:1.1}
 .pf-worth-card>div{display:flex;justify-content:space-evenly;gap:12px;font-size:12px}.pf-worth-card>div span{display:grid;gap:3px}.pf-worth-card>small{font-size:11px;line-height:1.35;color:#526780}
 .pf-account-list .pf-account-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 5px}
 .pf-account-list .pf-account-orb{width:100%;max-width:120px;aspect-ratio:1.05;border-radius:17px;padding:5px 3px;gap:3px}
@@ -213,7 +213,7 @@ body[data-page=entry] #app {padding-bottom:var(--app-form-bottom);}
 .pf-ledger-totals{display:flex;gap:7px;flex-wrap:wrap;font-size:11px}.pf-ledger-totals span:first-child{color:#267650}.pf-ledger-totals span:last-child{color:#a74659}
 .pf-ledger-row>span:first-child{min-width:0;overflow-wrap:anywhere}.pf-ledger-money{text-align:right;flex:0 1 auto;min-width:0;overflow-wrap:anywhere}.pf-ledger-money small{font-size:10px}.pf-negative{color:var(--finance-red-amount)}
 @media(max-width:380px){.pf-account-list .pf-account-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.pf-account-list .pf-account-orb{aspect-ratio:1.35}.pf-account-list .pf-account-orb strong{font-size:12px}}
-.pf-reconcile-current{display:grid;gap:6px;text-align:center;margin-bottom:15px;padding:12px;background:#eaf2fb;border-radius:13px;color:#426590}.pf-reconcile-current strong{font:700 28px "Playfair Display",Georgia,serif;color:#1d2d4a}.pf-reconcile-preview{font-size:13px;font-weight:700;color:#426590;margin:10px 0 14px}
+.pf-reconcile-current{display:grid;gap:6px;text-align:center;margin-bottom:15px;padding:12px;background:#eaf2fb;border-radius:13px;color:#426590}.pf-reconcile-current strong{font:700 28px "DM Sans",sans-serif;color:#1d2d4a}.pf-reconcile-preview{font-size:13px;font-weight:700;color:#426590;margin:10px 0 14px}
 .pf-calculator-entry .pf-cash-change{background:transparent;box-shadow:none;padding:0 10px}
 .pf-calculator-entry .pf-cash-change .pf-check-field{margin:0;min-height:34px}
 .pf-calculator-entry .pf-cash-change.expanded{background:#fbfdff;box-shadow:0 1px 4px #40567d0c;padding:12px}
@@ -812,3 +812,24 @@ button.pf-verification-row:active{background:#eaf2fb}
 .pf-amount-ring{height:36px;width:36px;border-radius:50%;background:conic-gradient(#426590 var(--budget-progress),#e5effa 0);display:grid;place-items:center}
 .pf-amount-ring b{width:27px;height:27px;border-radius:50%;background:#c7dbf3;display:grid;place-items:center;color:#426590;font-size:9px;line-height:1}
 .pf-amount-budget small{font-size:10px;line-height:1.15;color:#526780;overflow-wrap:anywhere}
+
+/* Build 74: consistent prominent amounts, compact edit actions, safe full-height background. */
+.pf-amount-cents{font-size:.72em;letter-spacing:-.025em}
+.pf-reconcile-current strong,.pf-worth-card>strong{letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.pf-amount-standalone>p{grid-column:1/-1;text-align:left;margin:0}
+.pf-edit-transaction .pf-transaction-header:has([data-favourite-entry]){grid-template-columns:32px minmax(0,1fr) auto 34px}
+.pf-edit-transaction .pf-transaction-header [data-favourite-entry]{width:34px;height:34px;min-height:34px;font-size:24px;line-height:1;border:1px solid #bed0e5;border-radius:10px;background:#edf4fc;color:#426590}
+.pf-edit-transaction .pf-transaction-header [data-favourite-entry].selected{background:var(--finance-highlight-fill);border-color:var(--finance-highlight-border)}
+.pf-edit-transaction .pf-entry-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.pf-edit-transaction .pf-entry-actions>button{min-height:38px;padding:6px 5px;font-size:12px;line-height:1.12;white-space:normal}
+.pf-edit-transaction .pf-entry-actions>button:only-child{grid-column:1/-1}
+@media(max-width:600px){
+ .pf-edit-transaction .pf-calculator>button{height:40px;min-height:40px}
+ .pf-edit-transaction .pf-transaction-header h1{font-size:21px}
+ .pf-edit-transaction .pf-entry-option-actions>.pf-entry-action{min-height:39px}
+ .pf-edit-transaction .pf-entry-actions>button{min-height:39px}
+}
+/* Five actions (with a linked bill) fit in two rows as well. */
+.pf-edit-transaction .pf-entry-actions:has(>button:nth-child(5)){grid-template-columns:repeat(6,minmax(0,1fr))}
+.pf-edit-transaction .pf-entry-actions:has(>button:nth-child(5))>button{grid-column:span 2}
+.pf-edit-transaction .pf-entry-actions:has(>button:nth-child(5))>button:nth-last-child(-n+2){grid-column:span 3}

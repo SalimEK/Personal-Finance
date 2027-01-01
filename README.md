@@ -164,3 +164,8 @@ Calculator controls use touch-action: manipulation so quick repeated taps insert
 
 ### Build 73 — transaction amount dashboard
 Expenses, income and refunds use a large DM Sans amount, a matching currency symbol and smaller decimal digits. The existing editable calculator retains exact input and arithmetic. Expenses with a configured category budget show the amount already spent, the limit and a progress ring; no budget is invented for uncapped categories, split categories or private mode.
+
+### Build 74 — unified amount typography and mobile edit layout
+
+- Transfer uses the same calculator amount rendering as transactions, including equal currency symbol size and smaller decimal digits. Recorded balances, net worth and Home available-to-spend use the same DM Sans monetary typography.
+- Existing transaction actions fit into two rows, with the favourite star in the title bar; the background continues below the viewport during longer forms.
