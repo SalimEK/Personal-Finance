@@ -200,3 +200,6 @@ Approved Polished Gold emblem, Finance wordmark in identical metallic gold, upda
 
 ### Build 83 — 1.0.82
 Four-pixel masthead clearance below the status area with no dashboard displacement; direct Home navigation on both the spending category list and detail screens.
+
+### Build 84 — 1.0.83
+Applies approved Option 26 on every account ledger: the Available to spend card finish with the account-specific name and raised icon color. Homepage circles, financial data, balances and controls are unchanged.

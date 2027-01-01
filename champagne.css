@@ -263,3 +263,13 @@ input:is([type=checkbox],[type=radio]):disabled{accent-color:var(--champ-muted-d
 @media(max-width:600px){
  body[data-page="home"] .home-header{padding-top:4px;margin-bottom:1px}
 }
+
+/* Option 26: account ledgers share the exact Available to spend finish.
+   Retain the chosen account identity in its name and raised icon only. */
+.pf-account-ledger .pf-account-detail{
+ background:var(--champ-card)!important;border:2px solid transparent!important;
+ border-radius:21px;box-shadow:var(--champ-raised)!important;color:#322f2a
+}
+.pf-account-ledger .pf-account-card-name h1{color:var(--orb-fg)}
+.pf-account-ledger .pf-account-emblem{color:var(--orb-fg);background:var(--champ-button);box-shadow:var(--champ-raised)}
+.pf-account-ledger .pf-account-detail[data-account-color] .pf-account-emblem svg{color:var(--orb-fg)}

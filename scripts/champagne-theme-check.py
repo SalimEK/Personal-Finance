@@ -37,6 +37,19 @@ with sync_playwright() as p:
  assert pg.locator('.account-coin[data-currency="LBP"] .coin-native-amount').inner_text()=='13,425,000'
  shot('home')
  assert pg.evaluate('document.documentElement.scrollHeight===innerHeight')
+ # Each ledger uses the exact shared homepage hero finish; name and icon
+ # follow the selected account foreground for all eight demo accounts.
+ hero_bg=gradient('.hero')
+ hero_shadow=pg.locator('.hero').evaluate('(e)=>getComputedStyle(e).boxShadow')
+ account_colors=pg.locator('.account-coin').evaluate_all('(els)=>els.map(e=>[e.dataset.account,getComputedStyle(e.querySelector(".icon")).color])')
+ for account_id,ink in account_colors:
+  route('accounts',accountId=account_id)
+  assert gradient('.pf-account-detail')==hero_bg
+  assert pg.locator('.pf-account-detail').evaluate('(e)=>getComputedStyle(e).boxShadow')==hero_shadow
+  assert pg.locator('.pf-account-card-name h1').evaluate('(e)=>getComputedStyle(e).color')==ink
+  assert pg.locator('.pf-account-emblem svg').evaluate('(e)=>getComputedStyle(e).color')==ink
+  assert pg.locator('.pf-account-detail').evaluate('(e)=>getComputedStyle(e).borderTopColor')=='rgba(0, 0, 0, 0)'
+ print('Eight account colors exactly match homepage icons and shared card finish',flush=True)
  route('accounts',accountId='bank');assert gradient('[data-account-transfer]')==EXPECTED;shot('account')
  pg.locator('[data-account-expense]').click()
  assert pg.locator('.pf-calc-save').is_disabled()
