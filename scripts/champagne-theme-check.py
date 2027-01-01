@@ -28,6 +28,9 @@ with sync_playwright() as p:
  assert gradient('#nav .add-icon')==EXPECTED
  assert pg.locator('.gear-button #praxis-cog-face stop').first.evaluate('(e)=>getComputedStyle(e).stopColor')=='rgb(255, 245, 215)'
  assert pg.locator('.gear-button svg>path').first.evaluate('(e)=>getComputedStyle(e).fill')=='rgb(140, 98, 43)'
+ assert pg.locator('.gear-button').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgba(0, 0, 0, 0)'
+ assert pg.locator('.gear-button').evaluate('(e)=>getComputedStyle(e).boxShadow')=='none'
+ assert pg.locator('.brand-icon').evaluate('(e)=>[e.offsetWidth,e.offsetHeight,e.naturalWidth]')==[52,52,180]
  assert gradient('.week-cell.selected')==EXPECTED
  assert pg.locator('.category-grid.white-block').evaluate('(e)=>getComputedStyle(e).backgroundImage')=='none'
  assert pg.locator('.category-grid.white-block').evaluate('(e)=>parseFloat(getComputedStyle(e).columnGap)')>0

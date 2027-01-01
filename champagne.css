@@ -253,3 +253,7 @@ input:is([type=checkbox],[type=radio]):disabled{accent-color:var(--champ-muted-d
 .home-header .gear-button #praxis-cog-rim stop:nth-child(3){stop-color:#765124}
 .home-header .gear-button svg>path:first-of-type{fill:#8c622b;stroke:#795221}
 .home-header .gear-button svg>path:last-of-type{stroke:#fff1ca}
+
+/* Approved Crimson Jewel emblem and matching gold gear/wordmark. */
+.home-header .gear-button{background:transparent!important;box-shadow:none!important}
+.home-header .gear-button svg{filter:drop-shadow(0 1px 1px #76512450)!important}

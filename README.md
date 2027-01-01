@@ -191,3 +191,6 @@ Disabled fields and buttons use muted champagne taupe throughout the app. Unsele
 
 ### Build 80 — Refined champagne details
 Restores the unselected subcategory chip shape in a warm, non-white finish; coordinates the metallic Settings cog with Champagne 45 while preserving its geometry.
+
+### Build 81 — 1.0.80
+Approved Crimson Jewel emblem, matching Settings-gold Finance lettering, larger aligned emblem, and bare metallic Settings cog. All PWA icon sizes updated. No record or storage changes.

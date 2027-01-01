@@ -137,7 +137,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .home-header{min-height:55px}
 .home-header .gear-button{flex-shrink:0}
 .brand-lockup{display:flex;align-items:center;gap:8px;min-width:0}
-.brand-icon{display:block;width:40px;height:40px;flex:0 0 40px;border-radius:9px;object-fit:contain}
+.brand-icon{display:block;width:52px;height:52px;flex:0 0 52px;border-radius:12px;object-fit:contain}
 .brand-text{min-width:0}
 .brand-heading{margin:0;line-height:1;font-size:0}
 .brand-wordmark{display:block;width:135px;height:auto;aspect-ratio:142/45;object-fit:contain;max-width:100%}

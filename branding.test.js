@@ -32,19 +32,19 @@ test('legacy record and backup identifiers remain unchanged and new exports carr
 test('approved common masthead uses the exact shared vector, approved icon and stable compact dimensions',async()=>{
  const {createHash}=await import('node:crypto');
  const digest=name=>createHash('sha256').update(readFileSync(new URL(name,import.meta.url))).digest('hex');
- assert.equal(digest('./assets/stamilevo-finance-wordmark.svg'),'e7fcfe2f026ea6331c6bfabe639333b0e2a07645b57f76dd17c2e369d79345c5');
- assert.equal(digest('./icon-180.png'),'4be54141a748e93346a20d381fd758c445d15938d9cf0d26105717827c27b516');
+ assert.equal(digest('./assets/stamilevo-finance-wordmark.svg'),'a9900c416cb0655ea3e86bff78e405fdd949d545d484a574f12482b25a648b15');
+ assert.equal(digest('./icon-180.png'),'49943fc4dc947f5d648e6a12125d8042dadf5d5129617bbdb7786ba013187d9c');
  assert.match(read('./assets/stamilevo-finance-wordmark.svg'),/aria-label="Stamilevo: Finance"/);
  const src=read('./app.js'),css=read('./styles.css');
  assert.match(src,/aria-label="Stamilevo: Finance"><img class="brand-wordmark"/);
- assert.match(src,/class="brand-icon" src="\.\/icon-180.png" width="40" height="40"/);
+ assert.match(src,/class="brand-icon" src="\.\/icon-180.png" width="52" height="52"/);
  assert.match(css,/\.brand-lockup\{[^}]*gap:8px/);
- assert.match(css,/\.brand-icon\{[^}]*width:40px;height:40px[^}]*border-radius:9px/);
+ assert.match(css,/\.brand-icon\{[^}]*width:52px;height:52px[^}]*border-radius:12px/);
  assert.match(css,/\.brand-wordmark\{[^}]*width:135px/);
  assert.match(css,/\.home-header \.subtitle\{font-size:11px[^}]*color:#322f2a/);
  assert.match(css,/body\[data-page="home"\] \.home-header\{min-height:55px/);
- // 40px icon + 8px gap + 135px wordmark + 8px gear gap + 44px gear + 28px phone padding = 263px.
- assert.ok(40+8+135+8+36+44+28<=320);
+ // 52px icon + 8px gap + 135px wordmark + 8px gear gap + 44px gear + 28px phone padding = 275px.
+ assert.ok(52+8+135+8+36+44+28<=320);
  assert.match(css,/\.privacy-eye\{[^}]*width:36px;height:30px/);
  assert.ok(read('./sw.js').includes('./assets/stamilevo-finance-wordmark.svg'));
  assert.match(read('./.github/workflows/pages.yml'),/cp assets\/stamilevo-finance-wordmark\.svg/);
@@ -79,11 +79,20 @@ test('actual entry point renders the new header plus complete demo dashboard wit
  }finally{for(const k of ['localStorage','document','window','history','location'])delete globalThis[k]}
 });
 
-test('solid Pearl silver lettering and continuous safe-area champagne protect header legibility',()=>{
+test('approved Settings gold lettering and continuous safe-area champagne protect header legibility',()=>{
  const svg=read('./assets/stamilevo-finance-wordmark.svg'),css=read('./styles.css'),html=read('./index.html');
- assert.match(svg,/fill="#F4F7FA" mask="url\(#letters\)"/);
- assert.doesNotMatch(svg,/linearGradient|url\(#chrome\)|<filter/);
- assert.match(svg,/#66819D/);assert.match(svg,/#7890A8/);
+ assert.match(svg,/fill="url\(#brandMetal\)" mask="url\(#letters\)"/);
+ for(const color of ['#fff5d7','#f6db9b','#dcb06b','#b08240','#ebca8c','#7e1030']){
+  assert.ok(svg.includes(color));
+ }
+ for(const color of ['#fff5d7','#f6db9b','#dcb06b','#b08240','#ebca8c']){
+  assert.ok(read('./champagne.css').includes('stop-color:'+color));
+ }
+ assert.match(read('./champagne.css'),/\.home-header \.gear-button\{background:transparent!important;box-shadow:none!important\}/);
+ for(const n of [180,192,512]){
+  const png=readFileSync(new URL('./icon-'+n+'.png',import.meta.url));
+  assert.equal(png.readUInt32BE(16),n);assert.equal(png.readUInt32BE(20),n);
+ }
  assert.match(css,/html\{[^}]*background:#e9dfd0/);
  assert.match(css,/linear-gradient\(#e9dfd0 0px,#e9dfd0 145px,#f3ece1 100%\)/);
  assert.match(css,/--app-page-top:calc\(max\(5px,var\(--app-safe-top\)\) \+ 26px\)/);
@@ -126,5 +135,5 @@ test('Living prototype cog and eye use shared exact geometry and equal visual ce
  assert.match(css,/\.home-header \.privacy-eye\{[^}]*width:36px;height:30px/);
  assert.match(css,/\.gear-button \.demo-text\{position:absolute/);
  assert.match(css,/\.gear-button svg\{width:28px;height:28px;transform:scale\(1\.16\)/);
- assert.ok(40+8+135+8+33+3+30+28<=320);
+ assert.ok(52+8+135+8+33+3+30+28<=320);
 });
