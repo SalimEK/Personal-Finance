@@ -794,3 +794,21 @@ button.pf-verification-row:active{background:#eaf2fb}
 /* Rapid calculator taps enter digits instead of triggering Safari double-tap
    zoom. The manipulation gesture still permits pan and pinch zoom. */
 .pf-calculator,.pf-calculator>button{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+
+/* Build 73: selected borderless amount dashboard. The real calculator field
+   remains focusable/editable; the unfocused mirror gives cents smaller type. */
+.pf-redesigned-entry .pf-amount-dashboard{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:0 10px;min-height:68px;text-align:left}
+.pf-redesigned-entry .pf-amount-dashboard .pf-field{min-width:0;container-type:inline-size;text-align:left}
+.pf-redesigned-entry .pf-amount-dashboard .pf-field>span{display:block;text-align:left;font-weight:700;line-height:1.15}
+.pf-redesigned-entry .pf-amount-dashboard .pf-calc-display{--amount-size:clamp(18px,calc(70vw / var(--amount-units,5)),50px);--amount-size:clamp(18px,calc(100cqw / var(--amount-units,5)),50px);font:700 var(--amount-size)/1.04 "DM Sans",sans-serif;letter-spacing:-.035em;display:flex;align-items:baseline;justify-content:flex-start;gap:4px;min-height:51px;color:#1d2d4a;min-width:0}
+.pf-amount-dashboard .pf-amount-currency{flex:none;font:inherit;letter-spacing:inherit}
+.pf-amount-dashboard .pf-amount-edit{position:relative;flex:1;min-width:0;align-self:stretch;display:flex;align-items:baseline;overflow:hidden}
+.pf-amount-dashboard [data-amount-preview]{display:block;flex:none;font:inherit;letter-spacing:inherit;white-space:nowrap;pointer-events:none}
+.pf-amount-dashboard [data-amount-preview] .pf-amount-cents{font-size:.72em;letter-spacing:-.025em}
+.pf-redesigned-entry .pf-amount-dashboard .pf-calc-display input{position:absolute;inset:0;width:100%!important;max-width:100%;min-width:0;height:100%;min-height:0;padding:0;font:inherit;letter-spacing:inherit;text-align:left;border:0;border-radius:0;background:transparent;opacity:0}
+.pf-redesigned-entry .pf-amount-dashboard .pf-calc-display input:focus{opacity:1;box-shadow:none}
+.pf-amount-dashboard .pf-amount-edit:focus-within [data-amount-preview]{visibility:hidden}
+.pf-amount-budget{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;flex:none;max-width:104px}
+.pf-amount-ring{height:36px;width:36px;border-radius:50%;background:conic-gradient(#426590 var(--budget-progress),#e5effa 0);display:grid;place-items:center}
+.pf-amount-ring b{width:27px;height:27px;border-radius:50%;background:#c7dbf3;display:grid;place-items:center;color:#426590;font-size:9px;line-height:1}
+.pf-amount-budget small{font-size:10px;line-height:1.15;color:#526780;overflow-wrap:anywhere}

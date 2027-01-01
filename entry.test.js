@@ -818,3 +818,19 @@ test('tip field is disabled until expense entry and rejects a tip greater than t
  h.root.set('amount','2');amount.dispatchEvent({type:'input'});assert.throws(()=>h.root.submit(),/cannot exceed/);
  tip.value='2';tip.dispatchEvent({type:'input'});h.root.submit();assert.equal(h.state.transactions.at(-1).tipAmount,200);
 });
+
+test('amount dashboard uses actual category budget without including the draft or leaking private values',()=>{
+ const h=harness(demoState());
+ renderEntry(h.root,h.ctx,{type:'expense',categoryId:'dining-out'});
+ assert.match(h.root.innerHTML,/pf-amount-budget/);
+ assert.match(h.root.innerHTML,/\$41 \/ \$200/);
+ assert.match(h.root.innerHTML,/21% used/);
+ assert.match(h.root.innerHTML,/data-amount-preview aria-hidden="true">0\.<span class="pf-amount-cents">00/);
+ renderEntry(h.root,h.ctx,{type:'expense'});
+ assert.doesNotMatch(h.root.innerHTML,/class="pf-amount-budget"/);
+ renderEntry(h.root,h.ctx,{type:'income'});
+ assert.doesNotMatch(h.root.innerHTML,/class="pf-amount-budget"/);
+ h.ctx.privacy=true;
+ renderEntry(h.root,h.ctx,{type:'expense',categoryId:'dining-out'});
+ assert.doesNotMatch(h.root.innerHTML,/class="pf-amount-budget"/);
+});

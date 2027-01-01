@@ -161,3 +161,6 @@ Change received replaces the LBP-only label. When the expense is entered in its 
 
 ### Build 72 — rapid calculator taps
 Calculator controls use touch-action: manipulation so quick repeated taps insert digits without triggering double-tap zoom. Normal page pinch-to-zoom remains enabled.
+
+### Build 73 — transaction amount dashboard
+Expenses, income and refunds use a large DM Sans amount, a matching currency symbol and smaller decimal digits. The existing editable calculator retains exact input and arithmetic. Expenses with a configured category budget show the amount already spent, the limit and a progress ring; no budget is invented for uncapped categories, split categories or private mode.
