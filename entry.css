@@ -833,3 +833,34 @@ button.pf-verification-row:active{background:#eaf2fb}
 .pf-edit-transaction .pf-entry-actions:has(>button:nth-child(5)){grid-template-columns:repeat(6,minmax(0,1fr))}
 .pf-edit-transaction .pf-entry-actions:has(>button:nth-child(5))>button{grid-column:span 2}
 .pf-edit-transaction .pf-entry-actions:has(>button:nth-child(5))>button:nth-last-child(-n+2){grid-column:span 3}
+
+/* Build 75: distribute flexible room rather than pinning a compact block
+   against the bottom or leaving one large dead area above it. */
+@media(max-width:600px){
+ .pf-edit-transaction .pf-entry-actions{margin-top:auto}
+ .pf-edit-transaction .pf-entry-option-actions{margin-top:auto}
+ .pf-edit-transaction:has([name=direction])>.pf-entry-form{gap:8px}
+ .pf-edit-transaction:has([name=direction]) .pf-amount-standalone{min-height:116px;align-content:center}
+ .pf-edit-transaction:has([name=direction]) .pf-account-fields{height:auto;min-height:82px;padding-block:13px;margin-top:auto}
+ .pf-edit-transaction:has([name=direction]) .pf-entry-advanced-account{padding:14px 12px;margin-top:auto}
+ .pf-edit-transaction:has([name=direction]) .pf-calculator>button{height:44px;min-height:44px}
+ .pf-edit-transaction:has([name=direction]) .pf-calculator{gap:6px}
+ /* The account card occupies the room above the fixed-height action row;
+    space is allocated to the individual field groups. */
+ .pf-account-editor>.pf-entry-form:has(.pf-entry-actions):not(:has([data-delete-account])){
+   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(min-content,1fr) auto;align-content:stretch;gap:10px 8px
+ }
+ .pf-account-editor>.pf-entry-form>.pf-form-card{
+   align-content:space-evenly;row-gap:8px
+ }
+ .pf-account-editor>.pf-entry-form>.pf-form-card>.pf-field:has([name=accountNote]) textarea{min-height:66px}
+}
+@media(max-width:600px) and (max-height:875px){
+ .pf-edit-transaction:has([name=direction]) .pf-calculator>button{height:41px;min-height:41px}
+ .pf-edit-transaction:has([name=direction]) .pf-amount-standalone{min-height:104px}
+ .pf-account-editor>.pf-entry-form>.pf-form-card>.pf-field:has([name=accountNote]) textarea{min-height:52px}
+}
+@media(max-width:600px){
+ .pf-account-editor>.pf-entry-form:has(.pf-entry-actions):not(:has([data-delete-account]))>*{grid-column:1/-1}
+ .pf-account-editor>.pf-entry-form:has(.pf-entry-actions):not(:has([data-delete-account]))>:is(.pf-primary,.pf-entry-actions){grid-column:auto}
+}

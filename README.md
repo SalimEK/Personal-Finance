@@ -169,3 +169,7 @@ Expenses, income and refunds use a large DM Sans amount, a matching currency sym
 
 - Transfer uses the same calculator amount rendering as transactions, including equal currency symbol size and smaller decimal digits. Recorded balances, net worth and Home available-to-spend use the same DM Sans monetary typography.
 - Existing transaction actions fit into two rows, with the favourite star in the title bar; the background continues below the viewport during longer forms.
+
+### Build 75 — balanced edit layouts
+
+- Share available vertical space around edit transaction controls, distribute account fields through the card, and evenly space the adjustment editor. The continuous document gradient retains the blue status area and pale bottom on long screens.

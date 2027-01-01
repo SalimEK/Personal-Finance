@@ -290,5 +290,5 @@ body[data-page="home"] .coin-name{font-size:11.5px;font-weight:700;color:#1d2d4a
 
 :root{background-image:linear-gradient(#c7dcf8 0px,#c7dcf8 145px,#f5f7fc 100%);background-attachment:fixed;background-size:100% 100dvh;background-repeat:no-repeat;background-position:top center}
 
-/* Continuous background beyond the first viewport, including iOS overscroll. */
-:root{background-color:#f5f7fc}
+/* Continuous document gradient: blue at the iOS status bar, pale below the first viewport. */
+:root{background-color:#c7dcf8;background-image:linear-gradient(#c7dcf8 0px,#c7dcf8 145px,#f5f7fc min(100dvh,100%),#f5f7fc 100%);background-attachment:scroll;background-size:100% 100%}
