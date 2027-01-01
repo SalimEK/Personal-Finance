@@ -67,7 +67,14 @@ test('actual app buttons open category history, selected expense, all categories
   await import('./app.js');
   assert.equal(app.querySelectorAll('[data-category]').length,6);assert.equal(app.querySelectorAll('[data-category-add]').length,6);
   app.querySelectorAll('[data-category]').find(b=>b.dataset.category==='home').click();assert.equal(route.name,'categories');assert.equal(route.categoryId,'home');assert.match(app.innerHTML,/Transactions/);
-  tapNav('home');app.querySelectorAll('[data-category-add]').find(b=>b.dataset.categoryAdd==='home').click();assert.deepEqual(route.options,{type:'expense',categoryId:'home'});assert.equal(app.controls.categoryId.value,'home');
+  assert.match(app.innerHTML,/<header><button[^>]+data-category-home>‹ Home<\/button>/);
+  app.querySelector('[data-category-home]').click();assert.equal(route.name,'home');
+  app.querySelectorAll('[data-category]').find(b=>b.dataset.category==='home').click();
+  app.querySelector('[data-category-back]').click();assert.equal(route.name,'categories');assert.equal(route.categoryId,undefined);
+  assert.match(app.innerHTML,/<header><button[^>]+data-category-home>‹ Home<\/button>/);
+  app.querySelector('[data-category-home]').click();assert.equal(route.name,'home');
+  assert.equal(JSON.stringify([...map]),initial);
+  app.querySelectorAll('[data-category-add]').find(b=>b.dataset.categoryAdd==='home').click();assert.deepEqual(route.options,{type:'expense',categoryId:'home'});assert.equal(app.controls.categoryId.value,'home');
   app.querySelector('[data-entry-back]').click();assert.equal(route.name,'home');
   tapNav('entry');assert.ok(dialog.open);assert.equal(dialog.querySelectorAll('[data-quick-category]').length,sample.categories.length);assert.match(dialog.innerHTML,/Other expense categories/);assert.match(dialog.innerHTML,/<footer class="quick-add-footer">/);assert.equal(JSON.stringify([...map]),initial);
   dialog.tap({quickCategory:last});assert.equal(route.options.categoryId,last);assert.equal(app.controls.categoryId.value,last);app.querySelector('[data-entry-back]').click();

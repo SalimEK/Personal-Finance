@@ -257,3 +257,9 @@ input:is([type=checkbox],[type=radio]):disabled{accent-color:var(--champ-muted-d
 /* Approved Crimson Jewel emblem and matching gold gear/wordmark. */
 .home-header .gear-button{background:transparent!important;box-shadow:none!important}
 .home-header .gear-button svg{filter:drop-shadow(0 1px 1px #76512450)!important}
+
+/* Keep the masthead just below the iPhone status-area transition.
+   Reallocate four pixels from its following gap, not the dashboard. */
+@media(max-width:600px){
+ body[data-page="home"] .home-header{padding-top:4px;margin-bottom:1px}
+}

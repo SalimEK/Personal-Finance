@@ -197,3 +197,6 @@ Approved Crimson Jewel emblem, matching Settings-gold Finance lettering, larger 
 
 ### Build 82 — 1.0.81
 Approved Polished Gold emblem, Finance wordmark in identical metallic gold, updated Apple touch and manifest icons with versioned URLs. Existing app identity and stored records remain intact.
+
+### Build 83 — 1.0.82
+Four-pixel masthead clearance below the status area with no dashboard displacement; direct Home navigation on both the spending category list and detail screens.

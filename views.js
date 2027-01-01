@@ -390,7 +390,7 @@ function spendRows(rows,ctx,clickable=false){
 function renderCategories(container,ctx,date){
  const d=C.derive(ctx.state,date),cat=ctx.state.categories.find(c=>c.id===ctx.categoryId);
  const current=C.spendingReport(ctx.state,{start:d.cycle.start,end:date});
- let html=header(cat?cat.name:'Spending categories',cat?'Actual expenses, refunds and subcategory activity.':'Browse your spending by category. Set limits separately in Budget.');
+ let html='<header><button type="button" class="v-quiet" data-category-home>‹ Home</button><h1>'+e(cat?cat.name:'Spending categories')+'</h1><p>'+e(cat?'Actual expenses, refunds and subcategory activity.':'Browse your spending by category. Set limits separately in Budget.')+'</p></header>';
  if(!cat){
   html+=card('<p>'+e(titleDate(d.cycle.start,false)+' – '+titleDate(date))+'</p><div class="v-list">'+d.categories.filter(c=>!c.archived&&c.active!==false||current.categories.some(x=>x.id===c.id&&x.spent)).map((c,i)=>{const all=current.categories.find(x=>x.id===c.id)?.spent||0;return '<button type="button" class="v-category-row" data-category-link="'+e(c.id)+'"><span class="report-name"><i style="background:'+chartColors[i%chartColors.length]+'"></i><span><strong>'+e(c.name)+'</strong><small>'+e('Flexible '+baseAmount(c.spent,ctx)+(c.priorKnown?' · prior '+baseAmount(c.prior,ctx):' · no prior records'))+'</small></span></span><span><strong>'+e(baseAmount(all,ctx))+'</strong><small>All posted</small></span><span>›</span></button>'}).join('')+'</div>'+btn('Category Manager','data-category-settings','v-quiet'));
  }else{
@@ -409,6 +409,7 @@ function renderCategories(container,ctx,date){
   html+=card(btn('Compare periods','data-category-trends','v-primary'));
  }
  container.innerHTML=html;
+ bind(container,'[data-category-home]','click',()=>ctx.navigate('home'));
  bind(container,'[data-category-link]','click',(_,el)=>ctx.navigate('categories',{categoryId:el.dataset.categoryLink}));
  bind(container,'[data-category-back]','click',()=>ctx.navigate('categories'));
  bind(container,'[data-category-settings]','click',()=>ctx.navigate('lists'));
