@@ -234,4 +234,22 @@ button:disabled :is(small,span,strong,label),button[aria-disabled="true"] :is(sm
 .pf-inline-amount.amount-disabled>button:disabled{background:transparent!important;border-color:transparent!important}
 :is(input:not([type=checkbox]):not([type=radio]),select,textarea):disabled{ -webkit-text-fill-color:var(--champ-muted-disabled); }
 input:is([type=checkbox],[type=radio]):disabled{accent-color:var(--champ-muted-disabled);cursor:not-allowed}
-.pf-subchips button:not(.selected):not(:disabled){background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:var(--accent)!important}
+/* Preserve tactile chip shape; unselected chips use the warm panel tones,
+   not an additional white fill. Selected chips retain the unchanged gold. */
+.pf-subchips button:not(.selected):not(:disabled){
+ background:linear-gradient(125deg,#e0d1bd,#f0e6d8 65%,#e8dccb)!important;
+ border-color:#dacbb6!important;
+ box-shadow:1px 2px 3px #69523032,inset 1px 1px 1px #f6eee3!important;
+ color:var(--accent)!important;
+}
+/* Keep the shared cog geometry, recolor the metal to match Champagne 45. */
+.home-header .gear-button #praxis-cog-face stop:nth-child(1){stop-color:#fff5d7}
+.home-header .gear-button #praxis-cog-face stop:nth-child(2){stop-color:#f6db9b}
+.home-header .gear-button #praxis-cog-face stop:nth-child(3){stop-color:#dcb06b}
+.home-header .gear-button #praxis-cog-face stop:nth-child(4){stop-color:#b08240}
+.home-header .gear-button #praxis-cog-face stop:nth-child(5){stop-color:#ebca8c}
+.home-header .gear-button #praxis-cog-rim stop:nth-child(1){stop-color:#b08a51}
+.home-header .gear-button #praxis-cog-rim stop:nth-child(2){stop-color:#f7dfad}
+.home-header .gear-button #praxis-cog-rim stop:nth-child(3){stop-color:#765124}
+.home-header .gear-button svg>path:first-of-type{fill:#8c622b;stroke:#795221}
+.home-header .gear-button svg>path:last-of-type{stroke:#fff1ca}

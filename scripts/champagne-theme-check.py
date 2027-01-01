@@ -26,6 +26,8 @@ with sync_playwright() as p:
   if os.getenv('CHAMPAGNE_TEST_SCREENSHOTS'):
    pg.screenshot(path=str(Path(os.environ['CHAMPAGNE_TEST_SCREENSHOTS'])/(name+'.png')),animations='disabled')
  assert gradient('#nav .add-icon')==EXPECTED
+ assert pg.locator('.gear-button #praxis-cog-face stop').first.evaluate('(e)=>getComputedStyle(e).stopColor')=='rgb(255, 245, 215)'
+ assert pg.locator('.gear-button svg>path').first.evaluate('(e)=>getComputedStyle(e).fill')=='rgb(140, 98, 43)'
  assert gradient('.week-cell.selected')==EXPECTED
  assert pg.locator('.category-grid.white-block').evaluate('(e)=>getComputedStyle(e).backgroundImage')=='none'
  assert pg.locator('.category-grid.white-block').evaluate('(e)=>parseFloat(getComputedStyle(e).columnGap)')>0
@@ -47,9 +49,10 @@ with sync_playwright() as p:
  pg.locator('[name=reimbursementExpected]').click();pg.locator('[data-calc-key="2"]').click();pg.locator('[data-calc-key="0"]').click();pg.locator('.pf-calc-save').click()
  for sel in ['.pf-kind-tabs button.selected','.pf-subchips button.selected','[data-tip-row]','[data-reimburse-row]','.pf-calc-save','[data-save-another]']:
   assert gradient(sel)==EXPECTED,(sel,gradient(sel))
- assert gradient('.pf-subchips button:not(.selected)')=='none'
+ assert gradient('.pf-subchips button:not(.selected)')=='linear-gradient(125deg, rgb(224, 209, 189), rgb(240, 230, 216) 65%, rgb(232, 220, 203))'
  assert pg.locator('.pf-subchips button:not(.selected)').first.evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgba(0, 0, 0, 0)'
- assert pg.locator('.pf-subchips button:not(.selected)').first.evaluate('(e)=>getComputedStyle(e).boxShadow')=='none'
+ assert pg.locator('.pf-subchips button:not(.selected)').first.evaluate('(e)=>getComputedStyle(e).boxShadow')!='none'
+ assert pg.locator('.pf-subchips button:not(.selected)').first.evaluate('(e)=>getComputedStyle(e).borderTopColor')=='rgb(218, 203, 182)'
  shot('transaction')
  pg.locator('[data-entry-recurrence]').click();shot('recurring-popup');pg.locator('.pf-recurrence-dialog header button').click()
  pg.locator('[data-split-toggle]').click();shot('split-popup');pg.locator('[data-entry-popup="split-category"] header button').click()

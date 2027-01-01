@@ -188,3 +188,6 @@ Includes the required Champagne stylesheet in the website package and verifies e
 
 ### Build 79 — Warm inactive states
 Disabled fields and buttons use muted champagne taupe throughout the app. Unselected subcategory chips are transparent; selected chips retain the original Champagne 45 gold.
+
+### Build 80 — Refined champagne details
+Restores the unselected subcategory chip shape in a warm, non-white finish; coordinates the metallic Settings cog with Champagne 45 while preserving its geometry.
