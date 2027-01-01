@@ -273,3 +273,24 @@ input:is([type=checkbox],[type=radio]):disabled{accent-color:var(--champ-muted-d
 .pf-account-ledger .pf-account-card-name h1{color:var(--orb-fg)}
 .pf-account-ledger .pf-account-emblem{color:var(--orb-fg);background:var(--champ-button);box-shadow:var(--champ-raised)}
 .pf-account-ledger .pf-account-detail[data-account-color] .pf-account-emblem svg{color:var(--orb-fg)}
+
+/* Spending intensity on the existing recessed Activity month grid.
+   Only posted net spending, independent of the selected date/bill status. */
+body[data-page="activity"] .v-month button.v-day:not(.v-selected)[data-heat="1"],.v-heat-legend i[data-heat="1"]{background:#f4e8cf!important}
+body[data-page="activity"] .v-month button.v-day:not(.v-selected)[data-heat="2"],.v-heat-legend i[data-heat="2"]{background:#ebd5a9!important}
+body[data-page="activity"] .v-month button.v-day:not(.v-selected)[data-heat="3"],.v-heat-legend i[data-heat="3"]{background:#dfbd82!important}
+body[data-page="activity"] .v-month button.v-day:not(.v-selected)[data-heat="4"],.v-heat-legend i[data-heat="4"]{background:#cca064!important}
+.v-heat-legend{display:flex;gap:5px 8px;flex-wrap:wrap;align-items:center;color:var(--v-muted);font-size:9px;line-height:1.15}
+.v-heat-legend span{display:flex;gap:3px;align-items:center;white-space:nowrap}
+.v-heat-legend>span:first-child{font-weight:700;color:var(--accent)}
+.v-heat-legend i{width:11px;height:11px;border-radius:3px;background:#f3ebe0;border:1px solid #d8c8b4;display:inline-block}
+
+/* Approved option 42: Deep Recess + Metallic Sunlit Amber. */
+body[data-page="activity"] .v-month{background:linear-gradient(145deg,#e2d3bd,#f5ece0)!important;box-shadow:inset 6px 7px 12px #8c72534a,inset -5px -5px 10px #fffdf7!important;border-radius:20px}
+body[data-page="activity"] .v-month button.v-day:not(.v-selected)[data-heat="1"],.v-heat-legend i[data-heat="1"]{background:linear-gradient(116deg,#eddcb8,#fff5dc 33%,#f3e3bf 73%,#fff3d3)!important;}
+body[data-page="activity"] .v-month button.v-day:not(.v-selected)[data-heat="2"],.v-heat-legend i[data-heat="2"]{background:linear-gradient(116deg,#e7c070,#fce7b8 33%,#edc674 73%,#fada95)!important;}
+body[data-page="activity"] .v-month button.v-day:not(.v-selected)[data-heat="3"],.v-heat-legend i[data-heat="3"]{background:linear-gradient(116deg,#dea343,#f8d9a1 33%,#e3a745 73%,#f2c16d)!important;}
+body[data-page="activity"] .v-month button.v-day:not(.v-selected)[data-heat="4"],.v-heat-legend i[data-heat="4"]{background:linear-gradient(116deg,#bd8228,#e7c994 33%,#c08529 73%,#d5a455)!important;}
+body[data-page="activity"] .v-month button.v-day:not(.v-selected)[data-heat]:not([data-heat="0"]){box-shadow:1px 2px 4px #76512426,inset 1px 1px 2px #fffaf366!important;color:#241d17!important}
+body[data-page="activity"] .v-month button.v-day:not(.v-selected)[data-heat]:not([data-heat="0"]) .v-dot{box-shadow:0 0 0 1px #fffaf3b0}
+

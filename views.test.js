@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createState,demoState,addTransaction} from './core.js';
-import {renderView,reportWindows} from './views.js';
+import {renderView,reportWindows,calendarHeatLevel} from './views.js';
 function screen(){return {classList:{add(){}},querySelectorAll(){return []},querySelector(){return null},innerHTML:'',prepend(){throw Error('Rendering unexpectedly failed')}}}
 function render(name,state,extra={}){const root=screen();renderView(name,root,{state,date:state.settings.demoDate||'2026-12-28',privacy:false,onChange(){},navigate(){},openEntry(){},...extra});return root.innerHTML}
 test('all detail screens render using both empty and demo data',()=>{
@@ -137,4 +137,16 @@ test('new recurring bill defaults follow chosen category until explicitly set; e
   assert.equal(fields.accountId.value,saved.accountId);
   assert.deepEqual(state.bills,original);
  }finally{buttons['[data-cancel-bill]']?.handlers.click?.({});}
+});
+
+
+test('calendar spending intensity uses exact posted USD net spending, not scheduled amounts or private data',()=>{
+ assert.deepEqual([-100,0,1,4999,5000,14999,15000,29999,30000,999999].map(calendarHeatLevel),[0,0,1,1,2,2,3,3,4,4]);
+ const s=demoState(),html=render('activity',s,{selectedDate:'2026-12-28'});
+ assert.match(html,/data-day="2026-12-27"[^>]*data-heat="4"/);
+ assert.match(html,/data-day="2026-12-28"[^>]*data-heat="3"/);
+ assert.match(html,/data-day="2027-01-02"[^>]*data-heat="0"/); // scheduled bill only
+ assert.match(html,/v-heat-legend/);
+ const priv=render('activity',s,{privacy:true,selectedDate:'2026-12-28'});
+ assert.doesNotMatch(priv,/data-heat=|v-heat-legend/);
 });

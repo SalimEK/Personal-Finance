@@ -206,3 +206,6 @@ Applies approved Option 26 on every account ledger: the Available to spend card 
 
 ### Build 85 — 1.0.84
 Consistent top-left More navigation across all fourteen menu sections; Income returns to its actual Home or More entry point, and nested detail views retain their contextual parent navigation.
+
+### Build 86 — 1.0.85
+Approved Deep Recess calendar with Metallic Sunlit Amber heatmap (option 42). Four fixed USD-equivalent daily posted net-spending levels, with no heat on nonpositive spending or in privacy mode. The selected date and bill status remain distinct. No data migration.

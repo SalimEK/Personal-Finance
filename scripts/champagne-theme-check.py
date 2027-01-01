@@ -82,7 +82,20 @@ with sync_playwright() as p:
    pg.locator('[data-month="-1"]').click();assert pg.locator('.v-card h2').first.inner_text()!=title
    pg.locator('[data-month="1"]').click();assert pg.locator('.v-card h2').first.inner_text()==title
    pg.locator('[data-action="today"]').click();assert gradient('.v-day.v-selected')==EXPECTED
+   assert pg.locator('[data-day="2026-12-27"]').get_attribute('data-heat')=='4'
+   assert pg.locator('[data-day="2026-12-28"]').get_attribute('data-heat')=='3'
+   assert pg.locator('[data-day="2027-01-02"]').get_attribute('data-heat')=='0'
+   assert 'rgb(189, 130, 40)' in gradient('[data-day="2026-12-27"]')
+   assert 'inset' in pg.locator('.v-month').evaluate('(e)=>getComputedStyle(e).boxShadow')
+   assert pg.locator('.v-heat-legend').is_visible()
+   assert gradient('[data-day="2026-12-27"]')==gradient('.v-heat-legend i[data-heat="4"]')
    shot('calendar')
+   route('home');pg.get_by_role('button',name='Hide financial amounts').click();route('activity')
+   assert pg.locator('.v-month [data-heat]').count()==0
+   assert pg.locator('.v-heat-legend').count()==0
+   assert gradient('.v-day.v-selected')==EXPECTED
+   route('home');pg.get_by_role('button',name='Reveal financial amounts').click();route('activity')
+   assert pg.locator('.v-month [data-heat="4"]').count()>0
   if name=='dashboard':
    assert pg.locator('.finance-donut').first.evaluate('(e)=>getComputedStyle(e).backgroundImage').startswith('conic-gradient')
    track=pg.locator('.v-track>span').first
