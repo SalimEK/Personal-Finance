@@ -304,3 +304,6 @@ body[data-page="activity"] .v-month button.v-day:not(.v-selected)[data-heat]:not
  text-transform:uppercase;color:#68451e;
 }
 .pf-view .v-month .v-day[aria-current="date"]{gap:1px}
+
+/* Approved option 45: Pearl Beige calendar surface, original recess and day styling. */
+body[data-page="activity"] .v-month{background:linear-gradient(145deg,#eee7da,#faf5eb)!important}

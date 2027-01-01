@@ -212,3 +212,6 @@ Approved Deep Recess calendar with Metallic Sunlit Amber heatmap (option 42). Fo
 
 ### Build 87 — 1.0.86
 Calendar today marker: a small TODAY label and bronze outline stay on the current app date, independent of selected day, heat intensity and privacy mode. No data changes.
+
+### Build 88 — 1.0.87
+Approved option 45: lighter Pearl Beige month-grid background, preserving the original Deep Recess shadow, Metallic Sunlit Amber heatmap, Today outline, and all other calendar styling and behavior.
