@@ -81,7 +81,7 @@ export function cycleFor(date,payday=27){
 function ids(array,label){ensure(Array.isArray(array),label+' must be a list.');const seen=new Set();for(const a of array){ensure(a&&typeof a==='object','Invalid '+label+' entry.');const id=nonempty(a.id,label+' ID');ensure(!(id in Object.prototype)&&id!=='prototype','Invalid '+label+' ID.');ensure(!seen.has(id),'Duplicate '+label+' ID.');seen.add(id);}return seen;}
 // Favourites are reusable snapshots, not posted ledger records. Their source is
 // informational: removing or editing the original must not remove the shortcut.
-const favouriteFields=['type','amount','currency','accountId','accountAmount','fx','categoryId','subcategory','incomeCategoryId','incomeSubcategory','payee','note','toAccountId','toAmount','savingsContribution','tipAmount','allocations','cashChange','payments','tags','reimbursementExpectedUSD'];
+const favouriteFields=['type','amount','currency','accountId','accountAmount','fx','categoryId','subcategory','incomeCategoryId','incomeSubcategory','payee','note','toAccountId','toAmount','savingsContribution','tipAmount','allocations','cashChange','payments','tags','reimbursementExpectedUSD','fixed'];
 export const canFavourite=t=>!!t&&['expense','income','transfer'].includes(t.type)&&!t.transferFeeOf;
 export function favouriteFor(s,transactionId){return (s.favouriteTransactions||[]).find(f=>f.sourceTransactionId===transactionId)||null;}
 export function toggleFavourite(s,transactionId){
@@ -119,6 +119,7 @@ function validateFavourites(list){
   if(t.tipAmount!==undefined){int(t.tipAmount,'Favourite tip');ensure(t.tipAmount<=t.amount,'Invalid favourite tip.')}
   if(t.reimbursementExpectedUSD!==undefined)int(t.reimbursementExpectedUSD,'Favourite reimbursement');
   if(t.savingsContribution!==undefined)ensure(typeof t.savingsContribution==='boolean','Invalid favourite savings flag.');
+  if(t.fixed!==undefined)ensure(t.type==='expense'&&typeof t.fixed==='boolean','Invalid favourite known bill flag.');
   if(t.type==='expense')nonempty(t.categoryId,'Favourite category');
   if(t.type==='transfer'){nonempty(t.toAccountId,'Favourite destination');ensure(t.accountId!==t.toAccountId,'Invalid favourite transfer.')}
   if(t.allocations!==undefined){ensure(t.type==='expense'&&Array.isArray(t.allocations)&&t.allocations.length>=2&&t.allocations.length<=100,'Invalid favourite allocations.');for(const a of t.allocations){ensure(a&&typeof a==='object','Invalid favourite allocation.');nonempty(a.categoryId,'Favourite category');if(a.subcategory!==undefined)string(a.subcategory,'subcategory');positive(a.amount)}ensure(sum(t.allocations.map(a=>a.amount))===t.amount,'Favourite allocations do not match total.')}
@@ -368,6 +369,8 @@ export function checkReceiptBudget(s,receipts=[],replacingId=null){
 function normaliseEntry(s,input,existing={}){
   const e={...existing,...input};
   ensure(TYPES.includes(e.type),'Invalid transaction type.');
+  if(e.fixed!==undefined)ensure(typeof e.fixed==='boolean','Invalid known bill flag.');
+  if(e.type!=='expense'||!e.fixed)delete e.fixed;
   dateObj(e.date);ensure(e.date<=stateDate(s),'Future dates are for scheduled bills, not posted transactions.');
   e.id=e.id||uid();nonempty(e.id,'Transaction ID');
   const account=findAcc(s,e.accountId);e.currency=curr(e.currency??account.currency);
@@ -867,6 +870,14 @@ export function setFavoriteCategories(s,ids){
   ensure(Array.isArray(ids)&&ids.length===Math.min(6,active.length)&&new Set(ids).size===ids.length&&ids.every(id=>active.some(c=>c.id===id)),'Choose six available categories (or all if fewer than six).');
   s.settings.favoriteCategoryIds=[...ids];return s;
 }
+// Explicit overall flexible ceiling takes precedence over the optional category allocations.
+export function cycleSpendingPlan(s,start){
+ const plan=s.budgetPeriods?.[start]??{},budgets=plan.budgets??s.budgets??{};
+ const value=key=>Object.hasOwn(plan,key)?plan[key]:s.settings[key];
+ const explicit=value('flexibleSpendingLimit')??null,plannedBills=value('plannedBillsTotal')??null;
+ const categoryAllocated=sum(Object.values(budgets));
+ return {explicit,plannedBills,categoryAllocated,limit:explicit??categoryAllocated,configured:explicit!==null||Object.keys(budgets).length>0};
+}
 export function derive(s,date=stateDate(s)){
   const cycle=cycleFor(date,s.settings.payday),current=spendingReport(s,{start:cycle.start,end:date});
   const previous=priorCycles(s,date,1,true)[0], priorFlex=spendingReport(s,{start:previous.start,end:previous.end,flexibleOnly:true}), currentFlex=spendingReport(s,{start:cycle.start,end:date,flexibleOnly:true});
@@ -877,10 +888,15 @@ export function derive(s,date=stateDate(s)){
   const bills=occurrences(s,earliest,cycle.end,date).filter(o=>o.dueDate>=cycle.start||!['paid','skipped'].includes(o.status));
   const possibleUnlinkedBills=bills.filter(o=>!['paid','skipped'].includes(o.status)&&s.transactions.some(t=>eligibleExpense(t,date)&&closeMatch(t,o))).length;
   const remainingBills=sum(bills.filter(o=>!['paid','skipped'].includes(o.status)).map(o=>o.usdMinor));
-  const flexibleBudget=sum(Object.values(budgets));
-  // An empty plan is unallocated (cash-constrained); an explicitly saved zero limit is zero allocation.
-  const budgetConfigured=Object.keys(budgets).length>0;
+  const spendingPlan=cycleSpendingPlan(s,cycle.start);
+  const flexibleBudget=spendingPlan.limit,budgetConfigured=spendingPlan.configured;
   const flexibleSpent=current.flexibleSpent,flexibleRemaining=flexibleBudget-flexibleSpent;
+  // Known bill envelope is total (not additional). Posted fixed expenses reduce it.
+  // Scheduled unpaid obligations remain fully reserved, even if the plan is too low.
+  const fixedSpent=current.expenses-flexibleSpent;
+  const plannedBillLeft=spendingPlan.plannedBills===null?0:Math.max(0,spendingPlan.plannedBills-Math.max(0,fixedSpent));
+  const billReserveRemaining=Math.max(remainingBills,plannedBillLeft);
+  const additionalBillReserve=billReserveRemaining-remainingBills;
   const savingsTarget=plan.savingsTarget??s.settings.savingsTarget??0;
   // Count only actual movements into savings/reserve from outside that group.
   // Transfers within savings never count again; withdrawals offset this cycle's contributions.
@@ -895,7 +911,7 @@ export function derive(s,date=stateDate(s)){
   // Savings contributions are real cash out of the income plan, but not expenses.
   // Replace the reservation with the contribution rather than adding spending capacity.
   const savingsUsed=Math.max(savingsTarget,savingsContributed);
-  const cashPlan=current.income+carryover-current.expenses-remainingBills-savingsUsed-buffer;
+  const cashPlan=current.income+carryover-current.expenses-billReserveRemaining-savingsUsed-buffer;
   const accounts=accountBalances(s,date);
   let spendableCash=0;const unknownFXAccounts=[];
   for(const a of accounts){
@@ -905,9 +921,9 @@ export function derive(s,date=stateDate(s)){
   }
   const cashKnown=unknownFXAccounts.length===0;
   // The total cannot be asserted when a nonzero spendable balance lacks a valuation rate.
-  const cashAfterReservations=cashKnown?spendableCash-remainingBills-savingsRemaining-buffer:null;
+  const cashAfterReservations=cashKnown?spendableCash-billReserveRemaining-savingsRemaining-buffer:null;
   const available=cashKnown?Math.max(0,Math.min(cashPlan,budgetConfigured?flexibleRemaining:Infinity,cashAfterReservations)):null;
-  return {cycle,today:date,income:current.income,expectedIncome,expenses:current.expenses,grossExpenses:current.grossExpenses,refunds:current.refunds,reimbursements:current.reimbursements,remainingBills,possibleUnlinkedBills,savingsTarget,savingsContributed,savingsRemaining,available,cashPlan,cashKnown,unknownFXAccounts,spendableCash:cashKnown?spendableCash:null,cashAfterReservations,deficit:cashKnown?Math.max(0,-Math.min(cashPlan,budgetConfigured?flexibleRemaining:Infinity,cashAfterReservations)):null,budgetConfigured,flexibleBudget,flexibleSpent,flexibleRemaining,priorExpenses:previous.expenses,priorKnown,priorFlexibleSpent:previous.flexibleSpent,categories,accounts,bills,unassigned:expectedIncome+carryover-current.expenses+flexibleSpent-remainingBills-savingsUsed-flexibleBudget-buffer};
+  return {cycle,today:date,income:current.income,expectedIncome,expenses:current.expenses,grossExpenses:current.grossExpenses,refunds:current.refunds,reimbursements:current.reimbursements,remainingBills,billReserveRemaining,additionalBillReserve,fixedSpent,plannedBillsTotal:spendingPlan.plannedBills,explicitSpendingLimit:spendingPlan.explicit,categoryAllocated:spendingPlan.categoryAllocated,possibleUnlinkedBills,savingsTarget,savingsContributed,savingsRemaining,available,cashPlan,cashKnown,unknownFXAccounts,spendableCash:cashKnown?spendableCash:null,cashAfterReservations,deficit:cashKnown?Math.max(0,-Math.min(cashPlan,budgetConfigured?flexibleRemaining:Infinity,cashAfterReservations)):null,budgetConfigured,flexibleBudget,flexibleSpent,flexibleRemaining,priorExpenses:previous.expenses,priorKnown,priorFlexibleSpent:previous.flexibleSpent,categories,accounts,bills,unassigned:expectedIncome+carryover-current.expenses+flexibleSpent-billReserveRemaining-savingsUsed-flexibleBudget-buffer};
 }
 
 // Editing a recurrence takes effect prospectively; stable past occurrences are snapshots.
@@ -1209,6 +1225,7 @@ export function validateState(s){
   if(s.favouriteTransactions!==undefined)validateFavourites(s.favouriteTransactions);
   ensure(Number.isInteger(settings.payday)&&settings.payday>=1&&settings.payday<=31,'Invalid payday.');
   for(const key of ['expectedIncome','savingsTarget','carryover','buffer'])if(settings[key]!==undefined)int(settings[key],key);
+  for(const key of ['plannedBillsTotal','flexibleSpendingLimit'])if(settings[key]!=null)int(settings[key],key);
   validateCurrencySettings(s);
   if(settings.privacy!==undefined)ensure(['standard','private'].includes(settings.privacy),'Invalid privacy option.');
   if(settings.defaultAccountId!==undefined)ensure(typeof settings.defaultAccountId==='string','Invalid default account.');
@@ -1245,6 +1262,7 @@ export function validateState(s){
       dateObj(start);ensure(plan&&typeof plan==='object','Invalid budget plan.');
       if(plan.budgets!==undefined)validateBudgets(plan.budgets);
       for(const key of ['expectedIncome','savingsTarget','carryover','buffer'])if(plan[key]!==undefined)int(plan[key],key);
+      for(const key of ['plannedBillsTotal','flexibleSpendingLimit'])if(plan[key]!=null)int(plan[key],key);
     }
   }
   for(const b of s.bills)validateBill(s,b);

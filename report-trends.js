@@ -49,6 +49,8 @@ function budgetFor(state,w,f){
  // Only an explicitly saved historical cycle plan is evidence of its budget.
  // The recurring default is safe for the current cycle, not for old cycles.
  const limits=historical?.budgets??(w.open?state.budgets:undefined);
+ const explicit=Object.hasOwn(historical??{},'flexibleSpendingLimit')?historical.flexibleSpendingLimit:w.open?state.settings.flexibleSpendingLimit:null;
+ if(!f.category&&explicit!=null)return {amount:explicit,categoryIds:state.categories.map(c=>c.id),reason:w.open?'Current spending ceiling':'Recorded spending ceiling'};
  if(!limits)return {amount:null,reason:'No recorded budget'};
  if(f.category){
   if(!Object.hasOwn(limits,f.category))return {amount:null,reason:'No recorded category limit'};

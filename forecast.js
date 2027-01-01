@@ -34,9 +34,7 @@ function flexibleEvents(s,date,end){
  const events=[];
  let cycle=C.cycleFor(date,s.settings.payday);
  while(cycle.start<=end){
-  const plan=s.budgetPeriods?.[cycle.start]??{};
-  const limits=plan.budgets??s.budgets??{};
-  const budget=sum(Object.values(limits));
+  const budget=C.cycleSpendingPlan(s,cycle.start).limit;
   const current=cycle.start<=date;
   const spent=current?Math.max(0,C.spendingReport(s,{start:cycle.start,end:date,flexibleOnly:true}).flexibleSpent):0;
   const amount=Math.max(0,budget-spent);
@@ -103,7 +101,17 @@ export function cashFlowForecast(s,options={}){
  if(incomeAccountId&&!s.accounts.some(a=>a.id===incomeAccountId&&!isClosed(a)))throw Error('Choose an active receiving account or leave expected income unassigned.');
  const sourceBalances=C.accountBalances(s,date);
  const accounts=new Map(sourceBalances.map(a=>[a.id,{id:a.id,name:a.name,currency:a.currency,kind:a.kind,archived:!!isClosed(a),includeInSpendable:a.includeInSpendable,opening:a.balance,projected:a.balance,firstNegative:a.balance<0&&!isClosed(a)?date:null,lowest:a.balance,unknownFrom:null,commitments:0,estimatedIncome:0}]));
- const commitments=commitmentEvents(s,date,end),income=includeIncome?incomeEvents(s,date,end,incomeAccountId):[],flexible=includeFlexible?flexibleEvents(s,date,end):[];
+ const commitments=commitmentEvents(s,date,end);
+ // Include only the excess of the known-bill envelope over recorded schedules.
+ // It has no real due date/account, so forecast as an unassigned cycle-end estimate.
+ for(let cy=C.cycleFor(date,s.settings.payday);cy.end<=end;cy=C.cycleFor(cy.next,s.settings.payday)){
+  const plan=C.cycleSpendingPlan(s,cy.start);
+  if(plan.plannedBills==null)continue;
+  const current=cy.start<=date;
+  const extra=current?C.derive(s,date).additionalBillReserve:Math.max(0,plan.plannedBills-sum(C.occurrences(s,cy.start,cy.end,date).filter(o=>o.status!=='skipped'),o=>o.usdMinor));
+  if(extra)commitments.push({id:'planned-bills@'+cy.start,type:'commitment',name:'Additional planned bills',date:cy.end,amount:extra,currency:'USD',accountId:null,estimated:true,kind:'planned'});
+ }
+ const income=includeIncome?incomeEvents(s,date,end,incomeAccountId):[],flexible=includeFlexible?flexibleEvents(s,date,end):[];
  const events=[...commitments,...income,...flexible].sort((a,b)=>a.date.localeCompare(b.date)||a.type.localeCompare(b.type)||a.id.localeCompare(b.id));
  const byDate=new Map();
  for(const ev of events){if(!byDate.has(ev.date))byDate.set(ev.date,[]);byDate.get(ev.date).push(ev);}
@@ -183,7 +191,7 @@ function summaryMarkup(ctx,r){
  return card('<p class="v-muted">Projection at '+esc(titleDate(r.end))+'</p><h2 class="v-value">'+number(ctx,b.spendable.usd)+'</h2><p>Spendable balance scenario</p>'+
  row('Spendable now',number(ctx,a.spendable.usd))+row('Combined active accounts now',number(ctx,a.total.usd))+
  row('Projected combined balance',number(ctx,b.total.usd))+
- row('Scheduled commitments ('+t.commitments.count+')',number(ctx,t.commitments.usd))+
+ row((r.commitments.some(x=>x.estimated)?'Bill commitments and estimates (':'Scheduled commitments (')+t.commitments.count+')',number(ctx,t.commitments.usd))+
  (t.overdue.count?row('Of which overdue ('+t.overdue.count+')',number(ctx,t.overdue.usd)):'')+
  row('Estimated income ('+t.income.count+' paydays)',number(ctx,t.income.usd))+
  (r.includeFlexible?row('Estimated flexible spending',number(ctx,t.flexible.usd)):'')+
@@ -212,7 +220,7 @@ function trendMarkup(ctx,r){
 }
 function eventRow(ctx,r,ev){
  const assigned=ev.accountId?r.accounts.find(a=>a.id===ev.accountId)?.name:'Unassigned';
- return '<div class="v-list-item"><div class="v-row"><strong class="v-wrap">'+esc(ev.name)+'</strong>'+number(ctx,ev.amount,ev.currency)+'</div><p>'+esc(titleDate(ev.date)+' · '+(ev.type==='income'?'Estimated income':ev.kind==='installment'?'Scheduled installment':'Scheduled commitment')+' · '+assigned)+(ev.overdue?' · Originally due '+esc(titleDate(ev.dueDate)):'')+'</p>'+
+ return '<div class="v-list-item"><div class="v-row"><strong class="v-wrap">'+esc(ev.name)+'</strong>'+number(ctx,ev.amount,ev.currency)+'</div><p>'+esc(titleDate(ev.date)+' · '+(ev.type==='income'?'Estimated income':ev.kind==='installment'?'Scheduled installment':ev.kind==='planned'?'Estimated bills · cycle end':'Scheduled commitment')+' · '+assigned)+(ev.overdue?' · Originally due '+esc(titleDate(ev.dueDate)):'')+'</p>'+
  (ev.nativeCurrency&&ev.nativeCurrency!==ev.currency?row('Projected account movement',number(ctx,ev.nativeAmount,ev.nativeCurrency)):'')+
  (ev.needsAccount?'<p>Reassign from '+esc(ev.sourceAccountName)+'.</p>':'')+'</div>';
 }
@@ -245,7 +253,7 @@ export function renderForecast(root,ctx,params={}){
   card('<h2>Scenario assumptions</h2><div class="v-grid2"><label>Horizon<select data-forecast-months>'+options(MONTHS.map(n=>[n,n+' month'+(n===1?'':'s')]),selection.months)+'</select></label><label>LBP per USD<input data-forecast-fx inputmode="decimal" autocomplete="off" placeholder="Optional rate" value="'+esc(selection.fx)+'"></label></div>'+extraCodes.map(c=>'<label>'+esc(c)+' per USD<input data-forecast-rate-'+c+' inputmode="decimal" autocomplete="off" placeholder="Optional rate" value="'+esc(selection.rates[c]||'')+'"></label>').join('')+
   '<label class="v-check"><input type="checkbox" data-forecast-income '+(selection.includeIncome?'checked':'')+'> Include expected income on future paydays</label>'+
   '<label>Estimated income receiving account<select data-forecast-income-account '+(!selection.includeIncome?'disabled':'')+'>'+options([['','Unassigned · combined only'],...validAccounts.map(a=>[a.id,a.name+' · '+a.currency])],selection.incomeAccountId||'')+'</select></label><p>Income starts only at the next future payday. Already-recorded income is in your opening balances. Income is estimated from the pay-cycle plan; leave unassigned unless you know where it lands.</p>'+
-  '<label class="v-check"><input type="checkbox" data-forecast-flexible '+(selection.includeFlexible?'checked':'')+'> Include estimated flexible budget spending</label><p>Flexible estimates use the remaining current-cycle budget and configured future budgets. Transfers, savings targets and unscheduled purchases are not assumed. No changes are saved.</p>'+
+  '<label class="v-check"><input type="checkbox" data-forecast-flexible '+(selection.includeFlexible?'checked':'')+'> Include estimated flexible budget spending</label><p>Flexible estimates use the remaining current-cycle budget and configured future budgets. Additional known-bill reserves appear as unassigned cycle-end estimates. Transfers, savings targets and other unscheduled purchases are not assumed. No changes are saved.</p>'+
   '<p class="v-error" data-forecast-error hidden role="alert"></p><button type="button" class="v-primary" data-forecast-apply>Recalculate forecast</button>')+
   summaryMarkup(ctx,r)+commitmentsMarkup(state,date,ctx)+monthlyMarkup(ctx,r)+accountMarkup(ctx,r)+scheduleMarkup(ctx,r);
   const q=selector=>root.querySelector(selector);

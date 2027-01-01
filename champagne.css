@@ -329,3 +329,9 @@ body[data-page="home"] #nav .add-icon,body[data-page="accounts"]:has(.pf-account
 .home-header .privacy-eye::before{inset:-7px -4px}
 @media(max-width:360px){.home-header .home-controls{gap:7px}}
 @media(min-width:601px){.home-header .gear-button{margin-right:0}}
+
+/* Approved option 78: Add income matches Transfer. */
+.quick-add-footer .quick-add-income{border-radius:13px;min-height:48px;font-size:13px;gap:5px}.quick-add-footer .quick-add-income .icon{width:18px;height:18px}.quick-add-footer .quick-add-income{background:var(--finance-highlight-fill)!important;color:var(--champ-selected-ink)!important;border-color:var(--finance-highlight-border)!important;box-shadow:var(--champ-raised)!important}
+
+/* Compress the advanced plan without changing input sizes or the existing theme. */
+.v-plan-advanced summary{font-weight:700;color:var(--accent);cursor:pointer;padding:5px 0}.v-plan-advanced[open]{display:grid;gap:7px}.v-plan-advanced .v-grid2{margin-top:7px}

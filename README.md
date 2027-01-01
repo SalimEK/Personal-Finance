@@ -224,3 +224,6 @@ Approved header spacing: Finance lettering balanced between brand name and tagli
 
 ### Build 91 — 1.0.90
 Force the approved balanced wordmark to refresh via a new versioned asset path, including offline caching. Eye moves 3px closer to Settings while each has an independent touch area.
+
+### Build 92 — 1.0.91
+Monthly spending plan with independent flexible spending ceiling, known-bill reserve, expected income and savings target. Home shows budget remaining separately from available money; over-budget entries advise before saving. Option 78 matches the Add income button to the gold Transfer button. No data migration.

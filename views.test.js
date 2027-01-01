@@ -160,3 +160,12 @@ test('calendar marks the current date independently from selection and privacy',
    assert.equal((html.match(/aria-current="date"/g)||[]).length,1);
  }
 });
+
+test('budget distinguishes planned spending balance from available cash, and hides both in privacy mode',()=>{
+ const s=demoState();s.settings.flexibleSpendingLimit=80000;s.settings.plannedBillsTotal=160000;
+ const html=render('budget',s);
+ assert.match(html,/Monthly spending plan/);assert.match(html,/name="plannedBillsTotal"[^>]*value="1600"/);assert.match(html,/name="flexibleSpendingLimit"[^>]*value="800"/);
+ assert.match(html,/Spending budget remaining<\/p><strong[^>]*>\$578/);
+ assert.match(html,/Record known bill/);assert.match(html,/Category limits together exceed/);
+ assert.doesNotMatch(render('budget',s,{privacy:true}),/name="plannedBillsTotal"|\$578/);
+});

@@ -228,3 +228,25 @@ test('duplicate advisory requires matching date, amount, account, currency, type
  assert.equal(C.possibleDuplicateTransactions(s,{...reversed,allocations:[{categoryId:'home',amount:7391}]}).length,0);
  assert.equal(C.possibleDuplicateTransactions(s,{...reversed,allocations:[{categoryId:'home',amount:3000},{categoryId:'groceries',amount:4391}]}).length,0);
 });
+
+test('independent spending ceiling and known bill envelope protect cash without double-counting schedules',()=>{
+ const s=setup();tx(s,{type:'income',amount:200000});bill(s);s.settings.savingsTarget=20000;s.settings.plannedBillsTotal=50000;s.settings.flexibleSpendingLimit=60000;
+ s.budgets={groceries:20000};
+ let d=C.derive(s);assert.equal(d.flexibleBudget,60000);assert.equal(d.flexibleRemaining,60000);assert.equal(d.billReserveRemaining,50000);assert.equal(d.additionalBillReserve,30000);assert.equal(d.available,60000);
+ C.payOccurrence(s,'rent@2026-12-28',{date:'2026-12-28',accountId:'cash',currency:'USD',amount:20000});
+ d=C.derive(s);assert.equal(d.billReserveRemaining,30000);assert.equal(d.flexibleRemaining,60000);assert.equal(d.fixedSpent,20000);
+ const paid=tx(s,{amount:10000,fixed:true,categoryId:'bills'});
+ d=C.derive(s);assert.equal(d.billReserveRemaining,20000);assert.equal(d.flexibleRemaining,60000);assert.equal(d.fixedSpent,30000);
+ tx(s,{amount:12000});d=C.derive(s);assert.equal(d.flexibleRemaining,48000);assert.equal(d.available,48000);
+ C.addTransaction(s,{type:'refund',refundOf:paid.id,date:'2026-12-28',amount:1000,categoryId:'bills',accountId:'cash',currency:'USD'});
+ d=C.derive(s);assert.equal(d.fixedSpent,29000);assert.equal(d.billReserveRemaining,21000);assert.equal(d.flexibleRemaining,48000);assert.equal(C.validateState(s),true);
+});
+
+test('explicit zero, blank override and recurring spending limits preserve old records',()=>{
+ const s=setup();s.budgets={groceries:25000};s.settings.flexibleSpendingLimit=50000;s.settings.plannedBillsTotal=10000;
+ s.budgetPeriods['2026-12-27']={flexibleSpendingLimit:0,plannedBillsTotal:null};
+ let d=C.derive(s);assert.equal(d.flexibleBudget,0);assert.equal(d.budgetConfigured,true);assert.equal(d.plannedBillsTotal,null);
+ s.budgetPeriods['2026-12-27'].flexibleSpendingLimit=null;d=C.derive(s);assert.equal(d.flexibleBudget,25000);
+ assert.equal(C.cycleSpendingPlan(s,'2027-01-27').limit,50000);assert.equal(C.validateState(s),true);
+ s.settings.flexibleSpendingLimit=-1;assert.throws(()=>C.validateState(s));
+});
