@@ -169,3 +169,7 @@ test('budget distinguishes planned spending balance from available cash, and hid
  assert.match(html,/Record known bill/);assert.match(html,/Category limits together exceed/);
  assert.doesNotMatch(render('budget',s,{privacy:true}),/name="plannedBillsTotal"|\$578/);
 });
+
+test('Budget overview heading precedes cycle summary in both privacy modes',()=>{
+ for(const privacy of [false,true])assert.match(render('budget',demoState(),{privacy}),/<h2>Budget overview<\/h2><p>27 Dec – 26 Jan 2027<\/p>/);
+});

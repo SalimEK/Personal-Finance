@@ -242,3 +242,6 @@ Restore the exact pre-Insights navigation geometry and original in-flow Home and
 
 ### Build 97 — 1.0.96
 Keep the approved Home and account-list layout unchanged. On mobile scrolling screens, use the same bar width, height, icons, and measured Home bottom gap; opaque champagne safe-area cover prevents scrolling content below the bar. Verify the entire Home calendar remains visible, every other tab matches the reference geometry, and navigation is accessible. No data migration.
+
+### Build 98 — 1.0.97
+- Added the Budget overview heading above the existing payday-cycle summary. No calculation or data changes.
