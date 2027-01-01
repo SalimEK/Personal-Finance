@@ -12,7 +12,7 @@ import {renderTags} from './tags.js';
 import {renderEntry,renderAccounts,styledMoneyText} from './entry.js';
 import {renderLegal} from './legal.js';
 import {createDraftGuard,isFinanceStorageEvent} from './drafts.js';
-const VERSION='1.0.87';
+const VERSION='1.0.88';
 const app=document.querySelector('#app'), nav=document.querySelector('#nav'), toastEl=document.querySelector('#toast');
 let store;
 try{store=createStore({storage:localStorage,makeEmpty:createState,makeDemo:demoState,validate:validateState});}
@@ -90,7 +90,7 @@ function openEntry(options={},reviewReturn=null){
 function closeEntry(){navigate(entryReturn.name,entryReturn,true)}
 function commitEntryList(nextState){drafts.setAction(app.querySelector("form"));if(!beforeCommit())throw Error("Save cancelled. Your unsaved transaction remains.");store.save(nextState);}
 function stateContext(){const state=store.getState();return {state,date:dateFor(state),privacy:effectivePrivacy(),reminderLeadDays:store.getPreferences().reminderLeadDays??3,backupReminder:store.getBackupReminder(),onChange:save,onListChange:commitEntryList,navigate,openEntry,closeEntry,announce,confirmDiscard:discardInternal,clearDraft:()=>drafts.clear()}}
-function renderNav(){nav.hidden=route.name==='entry';nav.style.display=route.name==='entry'?'none':'';let n=route.name;if(n==='search')n='activity';if(n==='income')n=route.incomeBack==='more'?'more':'home';if(['accounts','settings','legal','categories'].includes(n))n='home';if(['bills','trends','summary','lookback','forecast','health','dashboard','reports','lists','reimbursements','payees','favourites','tags'].includes(n))n='more';nav.innerHTML=[['home','Home','home'],['activity','Activity','calendar'],['entry','Add','plus'],['budget','Budget','budget'],['more','More','more']].map(([key,label,ico])=>'<button type="button" data-route="'+key+'" class="'+(n===key?'active':'')+'" '+(n===key?'aria-current="page"':'')+'>'+(key==='entry'?'<span class="add-icon">'+icon(ico)+'</span>':icon(ico))+'<span>'+label+'</span></button>').join('');nav.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>b.dataset.route==='entry'?openQuickAdd():navigate(b.dataset.route)))}
+function renderNav(){nav.hidden=route.name==='entry';nav.style.display=route.name==='entry'?'none':'';let n=route.name;if(n==='search')n='activity';if(n==='income')n=route.incomeBack==='more'?'more':'home';if(['accounts','settings','legal','categories'].includes(n))n='home';if(['bills','trends','summary','lookback','forecast','health','dashboard','reports','lists','reimbursements','payees','favourites','tags'].includes(n))n='more';nav.innerHTML=[['home','Home','home'],['activity','Activity','calendar'],['entry','Add','plus'],['budget','Budget','budget'],['more','More','more']].map(([key,label,ico])=>'<button type="button" data-route="'+key+'" class="'+(n===key?'active':'')+'" '+(n===key?'aria-current="page"':'')+(key==='entry'?' aria-label="Add transaction"':'')+'>'+(key==='entry'?'<span class="add-icon">'+icon(ico)+'</span>':icon(ico))+'<span>'+label+'</span></button>').join('');nav.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>b.dataset.route==='entry'?openQuickAdd():navigate(b.dataset.route)))}
 function closeQuickAdd(){
  const dialog=quickAddDialog;if(!dialog)return;quickAddDialog=null;
  if(dialog.open)dialog.close();dialog.remove();

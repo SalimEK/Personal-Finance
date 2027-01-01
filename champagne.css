@@ -307,3 +307,15 @@ body[data-page="activity"] .v-month button.v-day:not(.v-selected)[data-heat]:not
 
 /* Approved option 45: Pearl Beige calendar surface, original recess and day styling. */
 body[data-page="activity"] .v-month{background:linear-gradient(145deg,#eee7da,#faf5eb)!important}
+
+/* Approved option 74: gold plus, centered in the full navigation touch target, caption hidden visually. */
+
+#nav button[data-route="entry"]{position:relative;gap:0!important}
+#nav .add-icon{width:40px!important;height:40px!important;padding:9px!important;display:grid;place-items:center;position:relative}
+body[data-page="home"] #nav .add-icon,body[data-page="accounts"]:has(.pf-account-list) #nav .add-icon{width:34px!important;height:34px!important;padding:7px!important}
+#nav .add-icon svg{width:100%;height:100%}
+#nav .add-icon{background:var(--finance-highlight-fill)!important;box-shadow:2px 3px 5px #69523044,inset 1px 1px 2px #ffffff55!important;color:#30200e!important}
+#nav button[data-route="entry"] > span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+#nav .add-icon .icon{display:grid;place-items:center;flex:none}
+#nav .add-icon svg{display:block}
