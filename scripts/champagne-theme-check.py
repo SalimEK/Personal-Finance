@@ -35,8 +35,11 @@ with sync_playwright() as p:
  route('accounts',accountId='bank');assert gradient('[data-account-transfer]')==EXPECTED;shot('account')
  pg.locator('[data-account-expense]').click()
  assert pg.locator('.pf-calc-save').is_disabled()
- assert pg.locator('.pf-calc-save').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(230, 234, 240)'
+ assert pg.locator('.pf-calc-save').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(226, 217, 202)'
  pg.locator('[name=categoryId]').select_option('groceries')
+ for sel in ['[data-tip-row]','[data-reimburse-row]','[data-entry-recurrence]','[data-split-toggle]','[data-save-another]','[data-calc-save],.pf-calc-save']:
+  assert pg.locator(sel).first.evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(226, 217, 202)',sel
+ shot('transaction-disabled')
  pg.locator('[name=amount]').fill('125.45');pg.locator('[name=amount]').blur()
  pg.get_by_role('button',name='Supermarket',exact=True).click()
  pg.locator('[name=tipAmount]').click();pg.locator('[data-calc-key="5"]').click();pg.locator('.pf-calc-save').click()
@@ -44,6 +47,9 @@ with sync_playwright() as p:
  pg.locator('[name=reimbursementExpected]').click();pg.locator('[data-calc-key="2"]').click();pg.locator('[data-calc-key="0"]').click();pg.locator('.pf-calc-save').click()
  for sel in ['.pf-kind-tabs button.selected','.pf-subchips button.selected','[data-tip-row]','[data-reimburse-row]','.pf-calc-save','[data-save-another]']:
   assert gradient(sel)==EXPECTED,(sel,gradient(sel))
+ assert gradient('.pf-subchips button:not(.selected)')=='none'
+ assert pg.locator('.pf-subchips button:not(.selected)').first.evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgba(0, 0, 0, 0)'
+ assert pg.locator('.pf-subchips button:not(.selected)').first.evaluate('(e)=>getComputedStyle(e).boxShadow')=='none'
  shot('transaction')
  pg.locator('[data-entry-recurrence]').click();shot('recurring-popup');pg.locator('.pf-recurrence-dialog header button').click()
  pg.locator('[data-split-toggle]').click();shot('split-popup');pg.locator('[data-entry-popup="split-category"] header button').click()

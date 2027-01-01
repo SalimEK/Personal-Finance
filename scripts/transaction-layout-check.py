@@ -46,14 +46,14 @@ with sync_playwright() as p:
  pg.locator('[data-calc-key="C"]').click()
  assert pg.locator('[name=tipAmount]').is_disabled()
  assert pg.locator('[name=tipAmount]').get_attribute('placeholder') is None
- assert pg.locator('[data-tip-row]').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(230, 234, 240)'
+ assert pg.locator('[data-tip-row]').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(226, 217, 202)'
  warnings=[]
  pg.on('dialog',lambda d:warnings.append(d.message))
  assert pg.locator('[data-reimburse-full]').is_disabled()
  assert pg.locator('[name=reimbursementExpected]').is_disabled()
- assert pg.locator('[data-reimburse-row]').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(230, 234, 240)'
+ assert pg.locator('[data-reimburse-row]').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(226, 217, 202)'
  assert pg.locator('[data-entry-recurrence]').is_disabled()
- assert pg.locator('[data-entry-recurrence]').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(230, 234, 240)'
+ assert pg.locator('[data-entry-recurrence]').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(226, 217, 202)'
  pg.locator('[data-calc-key="2"]').click()
  assert pg.locator('[data-reimburse-full]').is_enabled() and pg.locator('[name=reimbursementExpected]').is_enabled()
  assert pg.locator('[name=payee]').input_value()==''
@@ -101,7 +101,7 @@ with sync_playwright() as p:
  split=pg.locator('.pf-highlight-toggle').filter(has=pg.locator('[name=splitPayment]'))
  assert split.locator('input').evaluate('(e)=>getComputedStyle(e).opacity')=='0'
  assert split.locator('input').is_disabled() and pg.locator('[data-split-toggle]').is_disabled()
- assert split.evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(230, 234, 240)'
+ assert split.evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(226, 217, 202)'
  pg.locator('[data-calc-key="2"]').click()
  pg.locator('[data-calc-key="0"]').click()
  assert split.locator('input').is_enabled() and pg.locator('[data-split-toggle]').is_enabled()
@@ -377,7 +377,7 @@ with sync_playwright() as p:
  pg.locator('[data-account-expense]').click()
  save=pg.locator('.pf-calc-save');another=pg.locator('[data-save-another]')
  assert save.is_disabled() and another.is_disabled()
- assert save.evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(230, 234, 240)'
+ assert save.evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(226, 217, 202)'
  pg.locator('[data-calc-key="7"]').click()
  assert save.is_disabled() and another.is_disabled()
  pg.locator('select[name=categoryId]').select_option('groceries')

@@ -14,9 +14,9 @@
  --champ-recess:inset 3px 3px 6px rgba(105,82,48,.27),inset -3px -3px 6px #fffdf7,0 1px 1px #fffdf7;
  --champ-report:linear-gradient(145deg,#fffdf7,#f3ebe0);
  --champ-report-shadow:5px 7px 13px #8f725255,-3px -3px 9px #fffdf7,inset 1px 1px 1px #fff9;
- --champ-muted-disabled:#929dab;
- --champ-disabled:#e6eaf0;
- --champ-disabled-border:#c8d0da;
+ --champ-muted-disabled:#827466;
+ --champ-disabled:#e2d9ca;
+ --champ-disabled-border:#cbbda9;
 }
 
  html {background-color:#e9dfd0;background-image:linear-gradient(#e9dfd0 0px,#e9dfd0 145px,#f3ece1 min(100dvh,100%),#f3ece1 100%);background-attachment:scroll;background-size:100% 100%;background-repeat:no-repeat}
@@ -89,7 +89,7 @@
  .pf-redesigned-entry .pf-inline-amount.filled label,.pf-redesigned-entry .pf-inline-amount.filled small,.pf-redesigned-entry .pf-inline-amount.filled button {color:#30200e!important}
  .pf-redesigned-entry .pf-inline-amount.filled>input {background:#fffdf7!important;color:#322f2a!important;box-shadow:var(--champ-recess)!important}
  .pf-redesigned-entry [data-save-another] {background:var(--finance-highlight-fill)!important;color:#30200e!important;box-shadow:3px 4px 7px rgba(105,82,48,.27),inset 1px 1px 2px #ffffff66!important}
- .pf-redesigned-entry :is(.pf-entry-action,.pf-calculator>button,[data-save-another]):disabled,.pf-redesigned-entry .pf-inline-amount.amount-disabled {background:#e6eaf0!important;color:#929dab!important;box-shadow:none!important;opacity:1!important}
+ .pf-redesigned-entry :is(.pf-entry-action,.pf-calculator>button,[data-save-another]):disabled,.pf-redesigned-entry .pf-inline-amount.amount-disabled {background:var(--champ-disabled)!important;border-color:var(--champ-disabled-border)!important;color:var(--champ-muted-disabled)!important;box-shadow:none!important;opacity:1!important}
 
 /* Sculpted reports, dashboard charts and headings. */
 .pf-view{--v-ink:#332b23;--v-muted:#6d6051;--v-blue:#876027;--v-line:#d4c4b077;gap:15px;}
@@ -172,9 +172,10 @@ dialog::backdrop{background:#46382c70!important}
 .pf-setting-details summary,.pf-setting-state,.pf-view button.v-quiet{color:var(--accent)}
 .pf-legal-pdf-scroll{background:var(--champ-base);border-color:var(--champ-shade)}
 /* Preserve the semantic red and green meanings instead of converting them
-   to highlight gold. Grey is always disabled, never an active state. */
+   to highlight gold. Muted warm taupe is always disabled, never an active state. */
 :is(button.danger,button.pf-danger,button.v-danger,button.pf-setting-button.danger,button.v-tag-danger){background:linear-gradient(145deg,#fff6f8,#f4dce3)!important;border-color:#e6aaba!important;color:#a63f53!important;box-shadow:var(--champ-raised)}
-:is(.pf-entry,.pf-view,.pf-settings,dialog) :is(button,input:not([type=checkbox]):not([type=radio]),select,textarea):disabled,
+:is(button,input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]),select,textarea):disabled,
+:is(button,input,select,textarea)[aria-disabled="true"],
 .pf-redesigned-entry .pf-inline-amount.amount-disabled,
 .pf-redesigned-entry .pf-inline-amount.amount-disabled>input,
 .pf-redesigned-entry .pf-highlight-toggle:has(input:disabled),
@@ -224,3 +225,13 @@ body[data-page="home"] .coin-native-amount{display:block}
 .pf-view .v-month button.v-day.v-selected{box-shadow:var(--champ-raised)!important}
 .pf-view button[data-month],.pf-view button[data-action="today"]{background:var(--champ-button)!important;box-shadow:var(--champ-raised);border-color:transparent;border-radius:14px;color:var(--accent)!important}
 .pf-view button[data-month]{min-width:44px;min-height:44px;font-size:22px;padding:3px 8px}
+
+/* Disabled controls use a single warm material, including native locked
+   fields and controls outside the transaction form. Preserve checkbox shape
+   and the intentionally invisible split-payment state toggles. */
+button:disabled :is(small,span,strong,label),button[aria-disabled="true"] :is(small,span,strong,label),
+.pf-inline-amount.amount-disabled :is(label,small,span,strong){color:var(--champ-muted-disabled)!important}
+.pf-inline-amount.amount-disabled>button:disabled{background:transparent!important;border-color:transparent!important}
+:is(input:not([type=checkbox]):not([type=radio]),select,textarea):disabled{ -webkit-text-fill-color:var(--champ-muted-disabled); }
+input:is([type=checkbox],[type=radio]):disabled{accent-color:var(--champ-muted-disabled);cursor:not-allowed}
+.pf-subchips button:not(.selected):not(:disabled){background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:var(--accent)!important}

@@ -15,7 +15,7 @@
 .pf-field>span{display:block;margin:0 0 7px;}
 .pf-field input,.pf-field select,.pf-field textarea{appearance:auto;width:100%;max-width:100%;box-sizing:border-box;border:1px solid #d8c8b4;border-radius:12px;padding:11px 12px;font:inherit;font-size:16px;line-height:1.4;color:#322f2a;background:#fff;min-height:46px;outline:none;}
 .pf-field input:focus,.pf-field select:focus,.pf-field textarea:focus{border-color:#a99170;box-shadow:0 0 0 3px #c4af9233;}
-.pf-field input:disabled,.pf-field select:disabled{background:#f0f4fa;color:#6d6254;}
+.pf-field input:disabled,.pf-field select:disabled{background:var(--champ-disabled);color:var(--champ-muted-disabled);}
 .pf-field small,.pf-entry-note,.pf-amount-card p,.pf-inline-note{font-size:.8rem;color:#6d6254;line-height:1.52;font-weight:400;display:block;margin:7px 0 0;}
 .pf-optional{font-weight:400;color:#6d6254;}
 .pf-amount-card input{background:transparent;padding:8px 0;border:0;border-bottom:1px solid #e9dfd0;border-radius:0;font-size:2.65rem;font-weight:750;letter-spacing:-.03em;min-height:62px;color:#322f2a;}
@@ -621,7 +621,7 @@ body[data-page=entry] #app {padding-bottom:var(--app-form-bottom);}
 .pf-inline-amount>label{font-size:13px;font-weight:700;min-width:0;line-height:1.12}
 .pf-inline-amount label small{display:block;font-size:10px;color:#6d6254;font-weight:400;margin-top:3px}
 .pf-inline-amount>input{border:1px solid #d8c8b4;border-radius:10px;width:31%;max-width:135px;min-width:0;height:33px;padding:5px 8px;font-size:16px;font-weight:700;background:white;text-align:right}
-.pf-inline-amount>input:disabled{background:#f0f4fa;color:#8b9db1}
+.pf-inline-amount>input:disabled{background:var(--champ-disabled);color:var(--champ-muted-disabled)}
 .pf-inline-reimb{display:flex;align-items:center;gap:5px}
 .pf-kind-explanation{margin:auto 0;text-align:center;color:#6d6254;font-size:13px;padding:8px}
 .pf-redesigned-entry .pf-calculator{position:static;background:transparent;padding:0;gap:5px}
@@ -730,8 +730,8 @@ button.pf-verification-row:active{background:#f3ebe0}
 .pf-recurrence-dialog .pf-field :is(input,select){font-size:16px}
 
 /* Disabled Recurring uses an explicit grey treatment, not a hidden error. */
-.pf-redesigned-entry [data-entry-recurrence]:disabled{background:#e6eaf0;border-color:#c8d0da;color:#929dab;opacity:1;cursor:not-allowed}
-.pf-redesigned-entry [data-entry-recurrence]:disabled small{color:#929dab}
+.pf-redesigned-entry [data-entry-recurrence]:disabled{background:var(--champ-disabled);border-color:var(--champ-disabled-border);color:var(--champ-muted-disabled);opacity:1;cursor:not-allowed}
+.pf-redesigned-entry [data-entry-recurrence]:disabled small{color:var(--champ-muted-disabled)}
 
 /* Both inline amount rows have identical vertical insets and borders. */
 .pf-redesigned-entry .pf-inline-amount{padding-block:2px;min-height:37px}
@@ -756,19 +756,19 @@ button.pf-verification-row:active{background:#f3ebe0}
 .pf-recurrence-dialog [data-installment-fields] .pf-secondary{margin-top:8px;min-height:44px;padding:8px}
 
 /* The two Save actions use the same disabled state as Recurring. */
-.pf-calculator>button.pf-calc-save:disabled,.pf-calculator-entry [data-save-another]:disabled{background:#e6eaf0;border-color:#c8d0da;color:#929dab;opacity:1;cursor:not-allowed;box-shadow:none}
+.pf-calculator>button.pf-calc-save:disabled,.pf-calculator-entry [data-save-another]:disabled{background:var(--champ-disabled);border-color:var(--champ-disabled-border);color:var(--champ-muted-disabled);opacity:1;cursor:not-allowed;box-shadow:none}
 .pf-payee-dialog footer:has([data-payee-clear]){display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px}
 .pf-payee-dialog footer:has([data-payee-clear]) button{padding-inline:8px}
 
 /* Included tip is unavailable before a positive expense and rejects over-limit typing. */
-.pf-redesigned-entry .pf-inline-amount.amount-disabled{background:#e6eaf0;color:#929dab;box-shadow:none}
-.pf-redesigned-entry .pf-inline-amount.amount-disabled small{color:#929dab}
-.pf-redesigned-entry .pf-inline-amount.amount-disabled>input{background:#e6eaf0;border-color:#c8d0da;color:#929dab;opacity:1;cursor:not-allowed}
+.pf-redesigned-entry .pf-inline-amount.amount-disabled{background:var(--champ-disabled);color:var(--champ-muted-disabled);box-shadow:none}
+.pf-redesigned-entry .pf-inline-amount.amount-disabled small{color:var(--champ-muted-disabled)}
+.pf-redesigned-entry .pf-inline-amount.amount-disabled>input{background:var(--champ-disabled);border-color:var(--champ-disabled-border);color:var(--champ-muted-disabled);opacity:1;cursor:not-allowed}
 .pf-redesigned-entry [data-tip-warning]{margin:3px 0;padding:2px 5px;font-size:12px;line-height:1.25;color:#d12f39;font-weight:700}
 .pf-redesigned-entry [data-tip-warning][hidden]{display:none}
 .pf-redesigned-entry [data-transaction-error]{padding:7px 10px;font-size:12px;line-height:1.3;flex:none}
 
-.pf-redesigned-entry .pf-inline-amount.amount-disabled>button{color:#929dab;opacity:1;cursor:not-allowed}
+.pf-redesigned-entry .pf-inline-amount.amount-disabled>button{color:var(--champ-muted-disabled);opacity:1;cursor:not-allowed}
 
 /* Extra entry details use centered, safe-area-bound dialogs, never inline expansion. */
 .pf-entry-popup.pf-detail-popup{box-sizing:border-box;inset:var(--app-page-top) 0 var(--app-form-bottom);margin:auto;width:min(calc(100% - 28px),520px);height:fit-content;max-height:calc(100dvh - var(--app-page-top) - var(--app-form-bottom));padding:15px;border-radius:24px;overflow:hidden;background:#fffdf7}
@@ -785,11 +785,11 @@ button.pf-verification-row:active{background:#f3ebe0}
 .pf-redesigned-entry .pf-calculator>[data-calc-currency].filled{background:var(--finance-highlight-fill);border-color:var(--finance-highlight-border);color:#30200e}
 
 /* Split and amount-dependent detail actions share the disabled treatment. */
-.pf-redesigned-entry [data-split-toggle]:disabled,.pf-redesigned-entry .pf-highlight-toggle:has(input:disabled),.pf-redesigned-entry .pf-transfer-fee:has(input[name=withTransferFee]:disabled){background:#e6eaf0;border-color:#c8d0da;color:#929dab;opacity:1;cursor:not-allowed}
-.pf-redesigned-entry .pf-transfer-fee:has(input[name=withTransferFee]:disabled) label{color:#929dab}
+.pf-redesigned-entry [data-split-toggle]:disabled,.pf-redesigned-entry .pf-highlight-toggle:has(input:disabled),.pf-redesigned-entry .pf-transfer-fee:has(input[name=withTransferFee]:disabled){background:var(--champ-disabled);border-color:var(--champ-disabled-border);color:var(--champ-muted-disabled);opacity:1;cursor:not-allowed}
+.pf-redesigned-entry .pf-transfer-fee:has(input[name=withTransferFee]:disabled) label{color:var(--champ-muted-disabled)}
 
 /* Later split fields are inactive until previous rows leave a positive remainder. */
-.pf-detail-popup .pf-split-row :is(input,select,button):disabled,.pf-detail-popup :is([data-split-add],[data-payment-add]):disabled{background:#e6eaf0;border-color:#c8d0da;color:#929dab;opacity:1;cursor:not-allowed}
+.pf-detail-popup .pf-split-row :is(input,select,button):disabled,.pf-detail-popup :is([data-split-add],[data-payment-add]):disabled{background:var(--champ-disabled);border-color:var(--champ-disabled-border);color:var(--champ-muted-disabled);opacity:1;cursor:not-allowed}
 
 /* Rapid calculator taps enter digits instead of triggering Safari double-tap
    zoom. The manipulation gesture still permits pan and pinch zoom. */

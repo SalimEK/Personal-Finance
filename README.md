@@ -185,3 +185,6 @@ Option 45 applies the selected warm, sculpted Champagne Pearl surfaces and metal
 ### Build 78 — Complete theme package and calendar finish
 
 Includes the required Champagne stylesheet in the website package and verifies every offline-cache asset exists in the release. The calendar gains recessed month grid surfaces and sculpted navigation.
+
+### Build 79 — Warm inactive states
+Disabled fields and buttons use muted champagne taupe throughout the app. Unselected subcategory chips are transparent; selected chips retain the original Champagne 45 gold.
