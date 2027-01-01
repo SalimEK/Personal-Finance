@@ -203,3 +203,6 @@ Four-pixel masthead clearance below the status area with no dashboard displaceme
 
 ### Build 84 — 1.0.83
 Applies approved Option 26 on every account ledger: the Available to spend card finish with the account-specific name and raised icon color. Homepage circles, financial data, balances and controls are unchanged.
+
+### Build 85 — 1.0.84
+Consistent top-left More navigation across all fourteen menu sections; Income returns to its actual Home or More entry point, and nested detail views retain their contextual parent navigation.

@@ -51,7 +51,9 @@ function mutate(ctx,fn){const draft=clone(ctx.state);const result=fn(draft);ctx.
 function mountError(container,error){let target=container.querySelector('[data-view-error]');if(!target){target=document.createElement('p');target.className='v-error';target.dataset.viewError='';container.prepend(target)}target.textContent=error?.message||String(error)}
 function wrap(action,container){return ev=>{try{action(ev)}catch(error){mountError(container,error)}}}
 function bind(container,selector,type,action){container.querySelectorAll(selector).forEach(el=>el.addEventListener(type,wrap(ev=>action(ev,el),container)))}
-function header(title,text){return '<header><h1>'+e(title)+'</h1><p>'+e(text)+'</p></header>'}
+function header(title,text,back=''){return '<header>'+back+'<h1>'+e(title)+'</h1><p>'+e(text)+'</p></header>'}
+const moreBack=()=>btn('‹ More','data-more-back','v-quiet');
+function bindMore(container,ctx){bind(container,'[data-more-back]','click',()=>ctx.navigate('more'))}
 function card(html,extra=''){return '<section class="v-card '+extra+'">'+html+'</section>'}
 
 function renderActivity(container,ctx,date){
@@ -237,12 +239,13 @@ function renderTrends(container,ctx,date){
  const priorRecorded=prior.transactions.length>0;const delta=newest.expenses-prior.expenses,pct=!priorRecorded||prior.expenses===0?'N/A':(delta>=0?'+':'')+(100*delta/Math.abs(prior.expenses)).toFixed(1)+'%';
  const label=f.basis==='elapsed'?'Same elapsed days':'Closed periods';
  const keys=[...new Set(rows.flatMap(r=>Object.keys(r.groups)))].sort((a,b)=>Math.abs(newest.groups[b]||0)-Math.abs(newest.groups[a]||0));
- let html=header('Spending trends','Compare actual spending consistently across periods. Transfers never count as income or expense.');
+ let html=header('Spending trends','Compare actual spending consistently across periods. Transfers never count as income or expense.',moreBack());
  html+=card('<h2>Compare periods</h2><div class="v-filter">'+[['cycle','Payday cycles'],['month','Calendar months']].map(([v,l])=>btn(l,'data-trend-period="'+v+'"',selectedClass(f.period===v))).join('')+'</div><div class="v-filter">'+[3,6,12].map(n=>btn(String(n)+' prior','data-trend-count="'+n+'"',selectedClass(f.count===n))).join('')+'</div><div class="v-filter">'+[['elapsed','Same elapsed days'],['closed','Completed periods']].map(([v,l])=>btn(l,'data-trend-basis="'+v+'"',selectedClass(f.basis===v))).join('')+'</div><p>'+e(f.basis==='elapsed'?'The current period is compared with prior periods over the same number of elapsed days, capped at each period’s end.':'Only completed periods are included; the open period is excluded.')+'</p><div class="v-grid2">'+field('Category','<select data-filter="category">'+opts([['','All categories'],...ctx.state.categories.map(x=>[x.id,x.name])],f.category)+'</select>')+field('Account','<select data-filter="account">'+opts([['','All accounts'],...ctx.state.accounts.map(x=>[x.id,x.name])],f.account)+'</select>')+field('Payee','<select data-filter="payee">'+opts([['','All payees'],...C.uniquePayees([...ctx.state.payees,...ctx.state.transactions.map(x=>x.payee)]).sort((a,b)=>a.localeCompare(b)).map(x=>[C.payeeKey(x),x])],f.payee)+'</select>')+field('Subcategory','<select data-filter="subcategory">'+opts([['','All subcategories'],...[...new Set(ctx.state.categories.filter(c=>!f.category||c.id===f.category).flatMap(c=>c.subcategories))].sort().map(x=>[x,x])],f.subcategory)+'</select>')+field('Breakdown by','<select data-filter="group">'+opts([['category','Category'],['subcategory','Subcategory'],['payee','Payee'],['account','Account']],f.group)+'</select>')+'</div>');
  html+=card('<p>'+e(label+' · '+titleDate(newest.start,false)+' – '+titleDate(newest.end))+'</p><div class="v-row"><strong class="v-value">'+e(baseAmount(newest.expenses,ctx))+'</strong><span class="v-badge '+(delta>0?'v-overdue':'v-paid')+'">'+e(ctx.privacy?'•••':pct)+'</span></div><p>'+e(priorRecorded?'Prior: '+baseAmount(prior.expenses,ctx)+' · Change: '+baseAmount(delta,ctx):'No matching prior records')+'</p><div class="v-grid2"><div><p>Income received</p><strong>'+e(baseAmount(newest.income,ctx))+'</strong></div><div><p>Net cash flow</p><strong>'+e(baseAmount(newest.income-newest.expenses,ctx))+'</strong></div></div>','v-glass');
  html+=card('<h2>Net spending by period</h2><p>Posted expenses less refunds and reimbursements, converted using each transaction’s recorded exchange rate. Linked returns reduce the original payee’s spending.</p>'+rows.map(r=>'<div class="v-chart-row"><div class="v-row"><span class="v-muted">'+e(titleDate(r.start,false)+' – '+titleDate(r.end,false))+'</span><strong class="v-number">'+e(baseAmount(r.expenses,ctx))+'</strong></div><div class="v-track '+(r.expenses<0?'v-over':'')+'" aria-hidden="true"><span style="width:'+(ctx.privacy?0:Math.abs(r.expenses)/max*100)+'%"></span></div></div>').join(''));
  html+=card('<h2>Breakdown: '+e({category:'category',subcategory:'subcategory',payee:'payee',account:'account'}[f.group])+'</h2><p>Most recent two comparison periods.</p><div class="v-list">'+(keys.map(k=>{const a=newest.groups[k]||0,b=prior.groups[k]||0;return '<div class="v-list-item"><div class="v-row"><strong>'+e(k)+'</strong><strong>'+e(baseAmount(a,ctx))+'</strong></div><p>'+e(priorRecorded?'Prior '+baseAmount(b,ctx)+' · Change '+baseAmount(a-b,ctx):'No matching prior records')+'</p></div>'}).join('')||'<div class="v-empty">No matching expenses in these periods.</div>')+'</div>');
  container.innerHTML=html;
+ bindMore(container,ctx);
  for(const key of ['period','count','basis'])bind(container,'[data-trend-'+key+']','click',(_,el)=>{f[key]=key==='count'?Number(el.dataset['trend'+key[0].toUpperCase()+key.slice(1)]):el.dataset['trend'+key[0].toUpperCase()+key.slice(1)];renderTrends(container,ctx,date)});
  bind(container,'[data-filter]','change',(_,el)=>{f[el.dataset.filter]=el.value;if(el.dataset.filter==='category')f.subcategory='';renderTrends(container,ctx,date)});
 }
@@ -308,7 +311,7 @@ function renderBills(container,ctx,date){
  const state=ctx.state,cycle=C.cycleFor(date,state.settings.payday),derived=C.derive(state,date);
  const occurrences=derived.bills.filter(o=>o.dueDate>=cycle.start);const older=derived.bills.filter(o=>o.dueDate<cycle.start);
  const b=state.bills.find(x=>x.id===editingBill)||null,accounts=state.accounts.filter(a=>(!a.archived&&a.active!==false)||a.id===b?.accountId),categories=state.categories.filter(c=>(!c.archived&&c.active!==false)||c.id===b?.categoryId);
- let html=header('Bills','Recurring obligations, subscriptions and installments.');
+ let html=header('Bills','Recurring obligations, subscriptions and installments.',moreBack());
  html+=card('<p>Remaining fixed bills · '+e(titleDate(cycle.start,false)+' – '+titleDate(cycle.end,false))+'</p><strong class="v-value">'+e(baseAmount(derived.remainingBills,ctx))+'</strong><p>Manual bills require confirmation. Opt-in automatic recording posts the expected expense on its due date, or catches up when reopened. It does not check or charge your bank.</p>','v-glass');
  const lead=Math.max(0,Math.min(30,Number.isInteger(ctx.reminderLeadDays)?ctx.reminderLeadDays:3));
  const near=C.occurrences(state,date,plus(date,lead),date).filter(o=>!['paid','skipped'].includes(o.status));
@@ -333,6 +336,7 @@ function renderBills(container,ctx,date){
  }
  html+=card('<h2>Reminders</h2><p>Overdue and upcoming bills appear here and in your Activity calendar while the app is open. Calendar reminder exports can be added to your device calendar; notifications depend on your calendar settings. No live bank connection or background charge detection.</p>');
  container.innerHTML=html;
+ bindMore(container,ctx);
  entryEvents(container,ctx);occurrenceEvents(container,ctx,date);
  bind(container,'[data-new-bill]','click',()=>{if(ctx.confirmDiscard?.()===false)return;if(!accounts.length||!categories.length){mountError(container,new Error('Create an account and a category before adding bills.'));return}editingBill='new';renderBills(container,ctx,date);container.querySelector('[data-bill-form]').scrollIntoView?.({block:'center'})});
  bind(container,'[data-bill-edit]','click',(_,el)=>{if(ctx.confirmDiscard?.()===false)return;editingBill=el.dataset.billEdit;renderBills(container,ctx,date);container.querySelector('[data-bill-form]').scrollIntoView?.({block:'center'})});
@@ -472,7 +476,7 @@ function dashboardChart(title,description,center,values,total,ctx,emptyText){
 function renderDashboard(container,ctx,date){
  const w=dateRange(ctx.state,date,visualPeriod),r=C.spendingReport(ctx.state,w),d=C.derive(ctx.state,date);
  const refunds=r.refunds,gross=r.grossExpenses, breakdown=dashboardBreakdowns(ctx.state,r);
- let html=header('Dashboards','Visual overview of your actual finances.');
+ let html=header('Dashboards','Visual overview of your actual finances.',moreBack());
  html+=card('<div class="v-row"><h2>Period</h2><div>'+periodSelect(visualPeriod,'data-dashboard-period')+'</div></div><p>'+e(titleDate(w.start,false)+' – '+titleDate(w.end))+'</p><div class="v-grid2"><div><p>Income received</p><strong class="v-value v-positive">'+e(baseAmount(r.income,ctx))+'</strong></div><div><p>Net expenses</p><strong class="v-value">'+e(baseAmount(r.expenses,ctx))+'</strong></div><div><p>Net cash flow</p><strong>'+e(baseAmount(r.net,ctx))+'</strong></div><div><p>Refunds</p><strong>'+e(baseAmount(refunds,ctx))+'</strong></div><div><p>Reimbursements received</p><strong>'+e(baseAmount(r.reimbursements,ctx))+'</strong></div></div>','v-glass');
  const grossLabel='Gross posted expenses; refunds and reimbursements are shown separately above.';
  html+=dashboardChart('Spending by category',grossLabel,'Total expenses',breakdown.category,gross,ctx,'No spending in this period.');
@@ -485,6 +489,7 @@ function renderDashboard(container,ctx,date){
  if(!d.cashKnown)html+=card('<p class="v-alert">Available spending is unknown: enter valuation rates for nonzero spendable foreign-currency balances in Accounts.</p>');
  html+=card(btn('Detailed reports','data-dashboard-reports','v-primary')+btn('Spending trends','data-dashboard-trends','v-quiet'));
  container.innerHTML=html;
+ bindMore(container,ctx);
  bind(container,'[data-dashboard-period]','change',(_,el)=>{visualPeriod=el.value;renderDashboard(container,ctx,date)});
  bind(container,'[data-dashboard-reports]','click',()=>ctx.navigate('reports'));
  bind(container,'[data-dashboard-trends]','click',()=>ctx.navigate('trends'));
@@ -515,7 +520,7 @@ function reportBreakdownChart(group,groups,ctx){
 function renderReports(container,ctx,date){
  if(!reportFilter){const current=dateRange(ctx.state,date,'cycle');reportFilter={mode:'cycle',...current,category:'',account:'',payee:'',subcategory:'',group:'category'}}
  const f=reportFilter;if(f.mode!=='custom')Object.assign(f,dateRange(ctx.state,date,f.mode));
- let html=header('Reports','Choose dates and filters for a precise breakdown of posted transactions.');
+ let html=header('Reports','Choose dates and filters for a precise breakdown of posted transactions.',moreBack());
  html+=card('<h2>Report filters</h2>'+field('Period',periodSelect(f.mode,'data-report-period',true))+'<form data-report-dates class="v-form"><div class="v-grid2">'+field('From','<input type="date" name="start" required value="'+e(f.start)+'">')+field('To','<input type="date" name="end" required value="'+e(f.end)+'">')+'</div>'+'<button type="submit" class="v-primary">Apply dates</button>'+'</form>'+(reportError?'<p class="v-error">'+e(reportError)+'</p>':'')+'<div class="v-grid2">'+field('Category','<select data-report-filter="category">'+opts([['','All categories'],...ctx.state.categories.map(x=>[x.id,x.name])],f.category)+'</select>')+field('Account','<select data-report-filter="account">'+opts([['','All accounts'],...ctx.state.accounts.map(x=>[x.id,x.name])],f.account)+'</select>')+field('Payee','<select data-report-filter="payee">'+opts([['','All payees'],...C.uniquePayees([...ctx.state.payees,...ctx.state.transactions.map(x=>x.payee)]).sort((a,b)=>a.localeCompare(b)).map(x=>[C.payeeKey(x),x])],f.payee)+'</select>')+field('Subcategory','<select data-report-filter="subcategory">'+opts([['','All subcategories'],...[...new Set(ctx.state.categories.filter(c=>!f.category||c.id===f.category).flatMap(c=>c.subcategories))].sort().map(x=>[x,x])],f.subcategory)+'</select>')+field('Breakdown by','<select data-report-filter="group">'+opts([['category','Category'],['subcategory','Subcategory'],['payee','Payee'],['account','Account']],f.group)+'</select>')+'</div>');
  const r=C.spendingReport(ctx.state,{start:f.start,end:f.end,categoryId:f.category||undefined,accountId:f.account||undefined,payee:f.payee||undefined,subcategory:f.subcategory||undefined});
  const groups=groupValues(r,f.group,ctx,f);
@@ -523,6 +528,7 @@ function renderReports(container,ctx,date){
  html+=reportBreakdownChart(f.group,groups,ctx);
  html+=card('<h2>Matching transactions</h2>'+(r.transactions.map(t=>'<div class="v-report-transaction"><p>'+e(titleDate(t.date))+'</p>'+displayTransaction(t,{...ctx,reportAllocations:r.allocationRows})+'</div>').join('')||'<div class="v-empty">No matching transactions.</div>'));
  container.innerHTML=html;
+ bindMore(container,ctx);
  bind(container,'[data-report-period]','change',(_,el)=>{if(ctx.confirmDiscard?.()===false){el.value=f.mode;return}f.mode=el.value;if(f.mode!=='custom')Object.assign(f,dateRange(ctx.state,date,f.mode));reportError='';renderReports(container,ctx,date)});
  bind(container,'[data-report-dates]','submit',(ev,form)=>{ev.preventDefault();const start=form.querySelector('[name=start]').value,end=form.querySelector('[name=end]').value;if(!start||!end||start>end){mountError(container,new Error('Choose a valid start and end date.'));return}try{C.spendingReport(ctx.state,{start,end});Object.assign(f,{mode:'custom',start,end});reportError='';ctx.clearDraft?.();renderReports(container,ctx,date)}catch(err){mountError(container,err)}});
  bind(container,'[data-report-filter]','change',(_,el)=>{if(ctx.confirmDiscard?.()===false){el.value=f[el.dataset.reportFilter];return}f[el.dataset.reportFilter]=el.value;if(el.dataset.reportFilter==='category')f.subcategory='';renderReports(container,ctx,date)});
@@ -532,8 +538,8 @@ function renderReports(container,ctx,date){
 function renderReimbursements(container,ctx,date){
  const claims=C.reimbursementClaims(ctx.state,date);
  const collected=sum(claims,c=>c.received),outstanding=sum(claims,c=>c.outstanding),net=sum(claims,c=>c.netCost),paid=sum(claims,c=>c.paid);
- let html=header('Reimbursements','Expected money stays pending until it is actually received. All totals below are in USD equivalent at the recorded rates.');
- html+=card(btn('‹ More','data-reimburse-back','v-quiet')+'<div class="v-grid2"><div><p>Outstanding</p><strong class="v-value">'+e(baseAmount(outstanding,ctx))+'</strong></div><div><p>Received</p><strong class="v-value v-positive">'+e(baseAmount(collected,ctx))+'</strong></div><div><p>Original expenses</p><strong>'+e(baseAmount(paid,ctx))+'</strong></div><div><p>Net cost after returns</p><strong>'+e(baseAmount(net,ctx))+'</strong></div></div>','v-glass');
+ let html=header('Reimbursements','Expected money stays pending until it is actually received. All totals below are in USD equivalent at the recorded rates.',btn('‹ More','data-reimburse-back','v-quiet'));
+ html+=card('<div class="v-grid2"><div><p>Outstanding</p><strong class="v-value">'+e(baseAmount(outstanding,ctx))+'</strong></div><div><p>Received</p><strong class="v-value v-positive">'+e(baseAmount(collected,ctx))+'</strong></div><div><p>Original expenses</p><strong>'+e(baseAmount(paid,ctx))+'</strong></div><div><p>Net cost after returns</p><strong>'+e(baseAmount(net,ctx))+'</strong></div></div>','v-glass');
  if(!claims.length)html+=card('<h2>No reimbursements yet</h2><p>Check Reimbursable during expense entry and enter the expected amount. Once the repayment arrives, record it here.</p>');
  for(const c of claims){
   const t=c.expense,category=t.allocations?.length?'Split expense':nameOf(ctx.state.categories,t.categoryId,'Expense'),account=nameOf(ctx.state.accounts,t.accountId,'Account');

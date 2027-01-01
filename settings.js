@@ -334,7 +334,7 @@ export async function activateUpdate(registration, serviceWorker, timeoutMs=2000
 
 export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNavigate=()=>{},listsOnly=false,focusSection=null,beforeCommit=()=>true,onCommitted=()=>{},confirmDiscard=()=>true,effectivePrivacy=()=>store.getPreferences().privacy==='private',onPrivacyChange=()=>{}}={}){
  let host=el('div','pf-settings');root.replaceChildren(host);
- let heading=node(el('header','pf-settings-heading'),btn('‹ Back',()=>onNavigate(listsOnly?'more':'home')),el('h1',null,listsOnly?'Category Manager':'Settings'));
+ let heading=node(el('header','pf-settings-heading'),btn(listsOnly?'‹ More':'‹ Back',()=>onNavigate(listsOnly?'more':'home')),el('h1',null,listsOnly?'Category Manager':'Settings'));
  host.append(heading);
  let notice=el('p','pf-setting-notice');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');notice.hidden=true;host.append(notice);
  function notify(message,error=false){notice.textContent=message?.message??String(message);notice.hidden=false;notice.classList.toggle('error',error)}

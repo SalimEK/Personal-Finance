@@ -92,7 +92,7 @@ export function renderSummary(container,ctx,route={}){
  container.classList.add('pf-view');
  const draw=()=>{
   const r=summaryReport(ctx.state,selected,asOf), label=summaryPeriods.find(x=>x[0]===selected)[1];
-  let html='<header><h1>Quick Summary</h1><p>Actual recorded income and spending in USD equivalent, as of '+e(displayDate(asOf))+'.</p></header>';
+  let html='<header><button type="button" class="v-quiet" data-summary-back>‹ More</button><h1>Quick Summary</h1><p>Actual recorded income and spending in USD equivalent, as of '+e(displayDate(asOf))+'.</p></header>';
   // All period totals are always visible. Select a row to expand its
   // breakdown and prior-period comparison below without hiding the overview.
   html+=card('<h2>At a glance</h2><p>Tap a period for the breakdown and comparison.</p><div role="group" aria-label="Summary period" style="display:grid;gap:6px">'+summaryPeriods.map(([key,title])=>{
@@ -110,6 +110,7 @@ export function renderSummary(container,ctx,route={}){
   }
   html+=card('<p>Income and refunds are shown on the date received. Net spending is gross expenses less refunds and reimbursements. Net cash flow is income less net spending. Transfers, balance adjustments, expected reimbursements and unpaid bills are not counted. Bank transfer fees are included in expenses. Historic amounts use the rates recorded when each transaction was posted.</p>');
   container.innerHTML=html;
+  container.querySelector('[data-summary-back]')?.addEventListener('click',()=>ctx.navigate('more'));
   container.querySelectorAll('[data-summary-period]').forEach(button=>button.addEventListener('click',()=>{if(button.dataset.summaryPeriod!==selected)ctx.navigate('summary',{period:button.dataset.summaryPeriod},true);}));
   container.querySelector('[data-summary-current]')?.addEventListener('click',()=>ctx.navigate('lookback',{start:r.start,end:r.end,showIncome:true}));
   container.querySelector('[data-summary-prior]')?.addEventListener('click',()=>ctx.navigate('lookback',{start:r.previous.start,end:r.previous.end,showIncome:true}));

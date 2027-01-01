@@ -11,6 +11,7 @@ function range(ctx,period){
 }
 export function renderIncome(root,ctx,params={}){
  const {state}=ctx,period=periodOptions.some(x=>x[0]===params.incomePeriod)?params.incomePeriod:'cycle';
+ const incomeBack=params.incomeBack==='more'?'more':'home';
  const selected=params.incomeCategoryId,all=selected===undefined,cat=selected===''?{id:'',name:'Uncategorised',subcategories:[]}:C.incomeCategories(state).find(c=>c.id===selected);
  const account=params.incomeAccount||'',payer=params.incomePayer||'',subcat=params.incomeSubcategory||'';
  const options=(items,value)=>items.map(([id,name])=>'<option value="'+e(id)+'"'+(String(value)===String(id)?' selected':'')+'>'+e(name)+'</option>').join('');
@@ -22,7 +23,7 @@ export function renderIncome(root,ctx,params={}){
   return '<div class="v-list-item"><div class="v-row"><strong class="v-wrap">'+e(t.payee||'Income')+'</strong><strong class="v-number v-positive">'+e(amount(ctx,t.amount,t.currency))+'</strong></div><div class="v-row"><span class="v-muted v-wrap">'+e([rowDate(t.date),category,t.incomeSubcategory,state.accounts.find(a=>a.id===t.accountId)?.name].filter(Boolean).join(' · '))+'</span><span class="v-transaction-actions">'+favouriteStar(state,t)+'<button type="button" class="v-quiet" data-income-tx="'+e(t.id)+'">View / edit</button></span></div></div>';
  }).join('');
  root.classList?.add('pf-view','pf-income-page');
- root.innerHTML='<header><button type="button" class="v-quiet" data-income-back>‹ '+(all?'Home':'Income')+'</button><h1>'+e(all?'Income':cat?.name||'Income category')+'</h1><p>Posted incoming money. Reimbursements stay linked to expenses.</p></header>'+
+ root.innerHTML='<header><button type="button" class="v-quiet" data-income-back>‹ '+(all?incomeBack==='more'?'More':'Home':'Income')+'</button><h1>'+e(all?'Income':cat?.name||'Income category')+'</h1><p>Posted incoming money. Reimbursements stay linked to expenses.</p></header>'+
  '<section class="v-card"><div class="v-row"><div><span class="v-muted">Income received</span><h2 class="v-positive">'+e(amount(ctx,report.income))+'</h2></div><button type="button" class="v-primary" data-income-add>＋ Add income</button></div>'+
  (all&&report.reimbursements?'<div class="v-row"><span>Linked reimbursements</span><strong>'+e(amount(ctx,report.reimbursements))+'</strong></div><div class="v-row"><span>Cash inflow (income + reimbursements)</span><strong>'+e(amount(ctx,report.cashInflows))+'</strong></div>':'')+
  '<p class="v-muted">'+e(rowDate(report.start)+' – '+rowDate(report.end))+'</p><div class="v-grid2"><label>Period<select data-income-period>'+options(periodOptions,period)+'</select></label><label>Account<select data-income-account>'+options([['','All accounts'],...state.accounts.map(a=>[a.id,a.name])],account)+'</select></label></div>'+
@@ -31,7 +32,7 @@ export function renderIncome(root,ctx,params={}){
  (all?'<section class="v-card"><div class="v-row"><h2>Income categories</h2><button type="button" class="v-quiet" data-income-manage>Manage categories</button></div>'+(categoryRows||'<div class="v-empty">No income categories yet. Create your own in Manage categories.</div>')+'</section>':'')+
  '<section class="v-card"><h2>Income history</h2>'+(report.transactions.length?'<div class="v-list">'+txRows(report.transactions)+'</div>':'<div class="v-empty">No income recorded for this selection.</div>')+'</section>'+
  (report.recovered.length?'<section class="v-card"><h2>Linked reimbursements</h2><p>These credits have already reduced their original expenses. They are not counted as earned income.</p><div class="v-list">'+txRows(report.recovered)+'</div></section>':'');
- root.querySelector('[data-income-back]')?.addEventListener('click',()=>all?ctx.navigate('home'):navigate({incomeCategoryId:undefined,incomeSubcategory:''}));
+ root.querySelector('[data-income-back]')?.addEventListener('click',()=>all?ctx.navigate(incomeBack):navigate({incomeCategoryId:undefined,incomeSubcategory:''}));
  root.querySelector('[data-income-manage]')?.addEventListener('click',()=>ctx.navigate('lists'));
  root.querySelector('[data-income-add]')?.addEventListener('click',()=>ctx.openEntry({type:'income',...(cat&&!cat.archived&&cat.id?{incomeCategoryId:cat.id,...(subcat?{incomeSubcategory:subcat}:{})}:{})}));
  root.querySelectorAll('[data-income-category]').forEach(b=>b.addEventListener('click',()=>navigate({incomeCategoryId:b.dataset.incomeCategory,incomeSubcategory:''})));
