@@ -31,9 +31,16 @@ jobs:
         working-directory: source
         run: |
           mkdir -p ../site/fonts ../site/assets
-          cp index.html app.js styles.css core.js currency-data.js views.js health-insights.js report-summary.js report-trends.js report-lookback.js forecast.js income.js views.css entry.js recurrence.js payees.js favourites.js tags.js tags-data.js bulk.js bulk-data.js external-import.js entry.css settings.js settings.css legal.js legal-content.js drafts.js sw.js manifest.webmanifest version.json icon.svg icon-180.png icon-192.png icon-512.png LICENSE .nojekyll ../site/
+          cp index.html app.js styles.css core.js currency-data.js views.js health-insights.js report-summary.js report-trends.js report-lookback.js forecast.js income.js views.css entry.js recurrence.js payees.js favourites.js tags.js tags-data.js bulk.js bulk-data.js external-import.js entry.css settings.js settings.css champagne.css legal.js legal-content.js drafts.js sw.js manifest.webmanifest version.json icon.svg icon-180.png icon-192.png icon-512.png LICENSE .nojekyll ../site/
           cp fonts/*.ttf fonts/*-OFL.txt ../site/fonts/
           cp assets/stamilevo-finance-wordmark.svg assets/Stamilevo-Finance-Legal-Package.pdf assets/finance-legal-page-*.png ../site/assets/
+          node --input-type=module - <<'JS'
+          import { readFileSync, existsSync } from 'node:fs';
+          const script = readFileSync('sw.js','utf8');
+          const assets = script.match(/const ASSETS=\[([^\]]+)\]/)?.[1].match(/'[^']+'/g).map(s=>s.slice(1,-1));
+          if (!assets) throw Error('Service-worker asset list not found');
+          for (const asset of assets) if (!existsSync('../site/'+asset)) throw Error('Missing published runtime file: '+asset);
+          JS
       - name: Upload static site
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:

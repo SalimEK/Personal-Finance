@@ -181,3 +181,7 @@ Expenses, income and refunds use a large DM Sans amount, a matching currency sym
 ### Build 77 — Classic Champagne Polished
 
 Option 45 applies the selected warm, sculpted Champagne Pearl surfaces and metallic selection/action finish across Home, entry, popups, accounts, Settings, management and reporting. Category tiles are separated. Charts retain their actual data and semantic series colours, with sculpted tracks, reflective segmented bars and raised chart surfaces. The previous blue Build 76 is preserved separately. No ledger rules or stored records change.
+
+### Build 78 — Complete theme package and calendar finish
+
+Includes the required Champagne stylesheet in the website package and verifies every offline-cache asset exists in the release. The calendar gains recessed month grid surfaces and sculpted navigation.

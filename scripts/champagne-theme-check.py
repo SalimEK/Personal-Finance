@@ -31,6 +31,7 @@ with sync_playwright() as p:
  assert pg.locator('.category-grid.white-block').evaluate('(e)=>parseFloat(getComputedStyle(e).columnGap)')>0
  assert pg.locator('.account-coin[data-currency="LBP"] .coin-native-amount').inner_text()=='13,425,000'
  shot('home')
+ assert pg.evaluate('document.documentElement.scrollHeight===innerHeight')
  route('accounts',accountId='bank');assert gradient('[data-account-transfer]')==EXPECTED;shot('account')
  pg.locator('[data-account-expense]').click()
  assert pg.locator('.pf-calc-save').is_disabled()
@@ -49,6 +50,14 @@ with sync_playwright() as p:
  # Leave the unsaved fictional draft; this is an isolated browser.
  for name in ['accounts','settings','more','activity','search','income','budget','bills','dashboard','reports','health','trends','summary','lookback','forecast','categories','lists','reimbursements','payees','favourites','tags','legal']:
   route(name);shot(name)
+  if name=='activity':
+   assert gradient('.v-day.v-selected')==EXPECTED
+   assert pg.locator('.v-month').evaluate('(e)=>getComputedStyle(e).boxShadow').startswith('rgb') or 'inset' in pg.locator('.v-month').evaluate('(e)=>getComputedStyle(e).boxShadow')
+   title=pg.locator('.v-card h2').first.inner_text()
+   pg.locator('[data-month="-1"]').click();assert pg.locator('.v-card h2').first.inner_text()!=title
+   pg.locator('[data-month="1"]').click();assert pg.locator('.v-card h2').first.inner_text()==title
+   pg.locator('[data-action="today"]').click();assert gradient('.v-day.v-selected')==EXPECTED
+   shot('calendar')
   if name=='dashboard':
    assert pg.locator('.finance-donut').first.evaluate('(e)=>getComputedStyle(e).backgroundImage').startswith('conic-gradient')
    track=pg.locator('.v-track>span').first

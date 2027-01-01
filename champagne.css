@@ -217,3 +217,10 @@ body[data-page="home"] .coin-native-amount{display:block}
 }
 
 .pf-view svg[aria-label^="Period comparison chart"] rect[fill="#e7eff9"]{fill:#f2e4cc;stroke:#bfa77d}
+
+/* Calendar: a recessed month well and raised navigation, with dates,
+   selected-day gold, financial amounts and semantic bill dots unchanged. */
+.pf-view .v-month{background:var(--champ-surface);box-shadow:var(--champ-recess);border-radius:17px;padding:4px 2px}
+.pf-view .v-month button.v-day.v-selected{box-shadow:var(--champ-raised)!important}
+.pf-view button[data-month],.pf-view button[data-action="today"]{background:var(--champ-button)!important;box-shadow:var(--champ-raised);border-color:transparent;border-radius:14px;color:var(--accent)!important}
+.pf-view button[data-month]{min-width:44px;min-height:44px;font-size:22px;padding:3px 8px}
