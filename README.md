@@ -194,3 +194,6 @@ Restores the unselected subcategory chip shape in a warm, non-white finish; coor
 
 ### Build 81 — 1.0.80
 Approved Crimson Jewel emblem, matching Settings-gold Finance lettering, larger aligned emblem, and bare metallic Settings cog. All PWA icon sizes updated. No record or storage changes.
+
+### Build 82 — 1.0.81
+Approved Polished Gold emblem, Finance wordmark in identical metallic gold, updated Apple touch and manifest icons with versioned URLs. Existing app identity and stored records remain intact.

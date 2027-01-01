@@ -32,8 +32,8 @@ test('legacy record and backup identifiers remain unchanged and new exports carr
 test('approved common masthead uses the exact shared vector, approved icon and stable compact dimensions',async()=>{
  const {createHash}=await import('node:crypto');
  const digest=name=>createHash('sha256').update(readFileSync(new URL(name,import.meta.url))).digest('hex');
- assert.equal(digest('./assets/stamilevo-finance-wordmark.svg'),'a9900c416cb0655ea3e86bff78e405fdd949d545d484a574f12482b25a648b15');
- assert.equal(digest('./icon-180.png'),'49943fc4dc947f5d648e6a12125d8042dadf5d5129617bbdb7786ba013187d9c');
+ assert.equal(digest('./assets/stamilevo-finance-wordmark.svg'),'7eecea98a7eb81c02d8fd71e943d6c23667099792e279233e5a46f4288ca6e0d');
+ assert.equal(digest('./icon-180.png'),'074288d2afa6710f8b24a4e979f8f464855cd6e227a24eccd097a88ea3f1399c');
  assert.match(read('./assets/stamilevo-finance-wordmark.svg'),/aria-label="Stamilevo: Finance"/);
  const src=read('./app.js'),css=read('./styles.css');
  assert.match(src,/aria-label="Stamilevo: Finance"><img class="brand-wordmark"/);
@@ -79,12 +79,19 @@ test('actual entry point renders the new header plus complete demo dashboard wit
  }finally{for(const k of ['localStorage','document','window','history','location'])delete globalThis[k]}
 });
 
-test('approved Settings gold lettering and continuous safe-area champagne protect header legibility',()=>{
+test('approved Polished Gold lettering and continuous safe-area champagne protect header legibility',()=>{
  const svg=read('./assets/stamilevo-finance-wordmark.svg'),css=read('./styles.css'),html=read('./index.html');
  assert.match(svg,/fill="url\(#brandMetal\)" mask="url\(#letters\)"/);
- for(const color of ['#fff5d7','#f6db9b','#dcb06b','#b08240','#ebca8c','#7e1030']){
+ for(const color of ['#8a6418','#d6b45a','#debb61','#855f1c']){
   assert.ok(svg.includes(color));
  }
+ const icon=read('./icon.svg');
+ const iconGradient=icon.match(/<linearGradient id="bg"[^>]*>.*?<\/linearGradient>/)[0];
+ const lettering=svg.match(/<linearGradient id="brandMetal"[^>]*>.*?<\/linearGradient>/)[0];
+ assert.equal(lettering,iconGradient.replace('id="bg"','id="brandMetal"'));
+ assert.match(html,/rel="apple-touch-icon" href="icon-180.png\?v=82"/);
+ const manifest=JSON.parse(read('./manifest.webmanifest'));
+ assert.ok(manifest.icons.every(x=>x.src.endsWith('?v=82')));
  for(const color of ['#fff5d7','#f6db9b','#dcb06b','#b08240','#ebca8c']){
   assert.ok(read('./champagne.css').includes('stop-color:'+color));
  }
