@@ -196,7 +196,9 @@ with sync_playwright() as p:
  assert pg.locator('[name=splitCategory1]').is_disabled() and pg.locator('[name=splitAmount1]').is_disabled() and catpopup.locator('[data-split-fill]').is_disabled()
  pg.locator('[name=splitAmount0]').fill('17')
  assert pg.locator('[name=splitCategory1]').is_enabled()
+ assert pg.locator('[name=splitCategory1] option[value=groceries]').count()==0
  pg.locator('[name=splitCategory1]').select_option('home')
+ assert pg.locator('[name=splitCategory0] option[value=home]').count()==0
  pg.locator('[data-split-fill="1"]').click()
  assert pg.locator('[name=splitAmount1]').input_value()=='3'
  pg.locator('[name=splitAmount1]').fill('2')
@@ -205,9 +207,12 @@ with sync_playwright() as p:
  pg.locator('[name=splitAmount1]').fill('')
  assert pg.locator('[name=splitCategory2]').is_disabled()
  pg.locator('[name=splitAmount1]').fill('2')
+ assert pg.locator('[name=splitCategory2] option[value=groceries], [name=splitCategory2] option[value=home]').count()==0
  pg.locator('[name=splitCategory2]').select_option('health')
+ assert pg.locator('[name=splitCategory0] option[value=health], [name=splitCategory1] option[value=health]').count()==0
  assert catpopup.locator('[data-split-fill]').count()==1 and catpopup.locator('[data-split-fill]').get_attribute('data-split-fill')=='2'
  catpopup.locator('[data-split-remove="2"]').click()
+ assert pg.locator('[name=splitCategory0] option[value=health], [name=splitCategory1] option[value=health]').count()==2
  assert catpopup.locator('[data-split-fill]').count()==1 and catpopup.locator('[data-split-fill]').get_attribute('data-split-fill')=='1'
  catpopup.locator('[data-split-add]').click()
  pg.locator('[name=splitCategory2]').select_option('health')
@@ -274,25 +279,25 @@ with sync_playwright() as p:
  assert pg.locator('[data-entry-recurrence]').is_enabled()
  pg.locator('[data-calc-key="0"]').click()
  assert pg.locator('[name=tipAmount]').is_enabled()
- pg.locator('[name=tipAmount]').fill('21')
+ pg.locator('[name=tipAmount]').evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}",'21')
  assert pg.locator('[name=tipAmount]').input_value()==''
  assert pg.locator('[data-tip-warning]').is_visible() and 'Tip cannot exceed' in pg.locator('[data-tip-warning]').inner_text()
- pg.locator('[name=tipAmount]').fill('2')
+ pg.locator('[name=tipAmount]').evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}",'2')
  assert not pg.locator('[data-tip-warning]').is_visible()
- pg.locator('[name=tipAmount]').fill('25')
+ pg.locator('[name=tipAmount]').evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}",'25')
  assert pg.locator('[name=tipAmount]').input_value()=='2'
  assert pg.locator('[data-tip-warning]').is_visible()
- pg.locator('[name=tipAmount]').fill('3')
+ pg.locator('[name=tipAmount]').evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}",'3')
  assert not pg.locator('[data-tip-warning]').is_visible()
- pg.locator('[name=tipAmount]').fill('2')
+ pg.locator('[name=tipAmount]').evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}",'2')
  assert pg.locator('[name=tipAmount]').evaluate('(e)=>parseFloat(getComputedStyle(e).fontSize)')>=16
  pg.locator('[name=tipAmount]').blur()
  assert pg.evaluate('visualViewport.scale')==1
  assert 'filled' in pg.locator('[data-tip-row]').get_attribute('class')
  assert pg.locator('[data-tip-row]').evaluate('(e)=>getComputedStyle(e).backgroundColor')==transfer_fill
- pg.locator('[name=tipAmount]').fill('')
+ pg.locator('[name=tipAmount]').evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}",'')
  assert 'filled' not in pg.locator('[data-tip-row]').get_attribute('class')
- pg.locator('[name=tipAmount]').fill('2')
+ pg.locator('[name=tipAmount]').evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}",'2')
  assert pg.locator('[name=reimbursementExpected]').is_enabled()
  assert pg.locator('[name=reimbursementExpected]').get_attribute('placeholder') is None
  pg.locator('[data-reimburse-full]').click()
@@ -303,7 +308,7 @@ with sync_playwright() as p:
  assert 'filled' not in pg.locator('[data-reimburse-row]').get_attribute('class')
  assert pg.locator('[data-reimburse-full]').get_attribute('aria-pressed')=='false'
  pg.locator('[data-reimburse-full]').click()
- pg.locator('[name=reimbursementExpected]').fill('10')
+ pg.locator('[name=reimbursementExpected]').evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}",'10')
  insets=pg.evaluate('''()=>['[data-tip-row]','[data-reimburse-row]'].map(s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),a=e.querySelector('input').getBoundingClientRect();return [Math.round(a.top-r.top),Math.round(r.bottom-a.bottom),Math.round(r.height)]})''')
  assert insets[0]==insets[1] and insets[0][0]==insets[0][1],insets
  assert pg.evaluate("Math.round(document.querySelector('[data-reimburse-row]').getBoundingClientRect().top-document.querySelector('[data-tip-row]').getBoundingClientRect().bottom)")==5
@@ -377,7 +382,7 @@ with sync_playwright() as p:
  assert save.is_disabled() and another.is_disabled()
  pg.locator('select[name=categoryId]').select_option('groceries')
  assert save.is_enabled() and another.is_enabled()
- pg.locator('[name=tipAmount]').fill('5')
+ pg.locator('[name=tipAmount]').evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}",'5')
  pg.locator('[data-calc-key="C"]').click()
  assert pg.locator('[name=tipAmount]').is_disabled()
  assert pg.locator('[data-reimburse-full]').is_disabled() and pg.locator('[name=reimbursementExpected]').is_disabled()
@@ -390,7 +395,7 @@ with sync_playwright() as p:
  assert msg.evaluate('(e)=>{let r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight}')
  another.click()
  assert msg.is_visible() and 'cannot exceed' in msg.inner_text()
- pg.locator('[name=tipAmount]').fill('')
+ pg.locator('[name=tipAmount]').evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}",'')
  assert not msg.is_visible()
  pg.locator('[data-calc-key="C"]').click()
  pg.locator('[data-calc-key="7"]').click()

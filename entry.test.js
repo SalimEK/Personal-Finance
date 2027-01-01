@@ -834,3 +834,17 @@ test('amount dashboard uses actual category budget without including the draft o
  renderEntry(h.root,h.ctx,{type:'expense',categoryId:'dining-out'});
  assert.doesNotMatch(h.root.innerHTML,/class="pf-amount-budget"/);
 });
+
+test('split category choices exclude every selection in other allocations; duplicate submission is rejected',()=>{
+ const h=harness(demoState());renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries',accountId:'cash'});
+ const optionsFor=i=>h.root.innerHTML.match(new RegExp('<select name="splitCategory'+i+'"[^>]*>([\\s\\S]*?)</select>'))?.[1]||'';
+ h.root.set('amount','100');h.root.querySelector('[data-split-toggle]').click();
+ assert.doesNotMatch(optionsFor(1),/value="groceries"/);
+ h.root.set('splitAmount0','40');h.root.set('splitCategory1','home');h.root.controls.splitCategory1.onchange();
+ assert.doesNotMatch(optionsFor(0),/value="home"/);h.root.set('splitAmount1','25');h.root.querySelector('[data-split-add]').click();
+ assert.doesNotMatch(optionsFor(2),/value="(?:groceries|home)"/);
+ h.root.set('splitCategory2','health');h.root.controls.splitCategory2.onchange();
+ assert.doesNotMatch(optionsFor(0),/value="health"/);assert.doesNotMatch(optionsFor(1),/value="health"/);
+ h.root.set('splitAmount2','35');h.root.set('splitCategory2','home');
+ assert.throws(()=>h.root.submit(),/different category/);
+});

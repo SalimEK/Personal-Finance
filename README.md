@@ -173,3 +173,7 @@ Expenses, income and refunds use a large DM Sans amount, a matching currency sym
 ### Build 75 — balanced edit layouts
 
 - Share available vertical space around edit transaction controls, distribute account fields through the card, and evenly space the adjustment editor. The continuous document gradient retains the blue status area and pale bottom on long screens.
+
+### Build 76 — distinct category allocations and shared inline keypad
+- Every selected split category disappears from the other allocation selectors, including three or more rows. A removed or changed category becomes available again; duplicate submissions are rejected without changing existing ledger records.
+- Tip and Reimbursable amounts use the existing calculator on the same screen. Done returns the keypad to the transaction amount without saving, and the iOS numeric keyboard no longer covers the app keypad.

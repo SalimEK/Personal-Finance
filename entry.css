@@ -864,3 +864,7 @@ button.pf-verification-row:active{background:#eaf2fb}
  .pf-account-editor>.pf-entry-form:has(.pf-entry-actions):not(:has([data-delete-account]))>*{grid-column:1/-1}
  .pf-account-editor>.pf-entry-form:has(.pf-entry-actions):not(:has([data-delete-account]))>:is(.pf-primary,.pf-entry-actions){grid-column:auto}
 }
+/* The existing calculator edits the active inline amount, without invoking a
+   second numeric keyboard or changing the transaction amount. */
+.pf-redesigned-entry .pf-inline-amount>input.pf-keypad-target{border-color:#426590;box-shadow:0 0 0 2px #426590;outline:none}
+.pf-redesigned-entry .pf-calculator>button:disabled{cursor:not-allowed}
