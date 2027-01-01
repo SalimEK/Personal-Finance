@@ -236,3 +236,6 @@ Renames More to Insights with a matching line-chart icon, four financial groups 
 
 ### Build 95 — 1.0.94
 Settings is a standalone destination: no redundant back arrow at its root, and no highlighted primary tab in Settings, Category Manager, Payee Manager or License & Legal. Contextual Settings back buttons remain in its subpages. No data migration.
+
+### Build 96 — 1.0.95
+Restore the exact pre-Insights navigation geometry and original in-flow Home and account-list bars. Home calendar and legend remain fully unobstructed; Insights matches Activity and Budget without changing them. Preserve all newer Settings and Insights functionality. Verify safe top clearance and unblurred headings on every route and account/transaction form. No data migration.

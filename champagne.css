@@ -312,7 +312,7 @@ body[data-page="activity"] .v-month{background:linear-gradient(145deg,#eee7da,#f
 
 #nav button[data-route="entry"]{position:relative;gap:0!important}
 #nav .add-icon{width:40px!important;height:40px!important;padding:9px!important;display:grid;place-items:center;position:relative}
-@media(max-width:600px){#nav .add-icon{width:34px!important;height:34px!important;padding:7px!important}}
+body[data-page="home"] #nav .add-icon,body[data-page="accounts"]:has(.pf-account-list) #nav .add-icon{width:34px!important;height:34px!important;padding:7px!important}
 #nav .add-icon svg{width:100%;height:100%}
 #nav .add-icon{background:var(--finance-highlight-fill)!important;box-shadow:2px 3px 5px #69523044,inset 1px 1px 2px #ffffff55!important;color:#30200e!important}
 #nav button[data-route="entry"] > span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -357,14 +357,6 @@ body[data-page="activity"] .v-month{background:linear-gradient(145deg,#eee7da,#f
 .pf-settings-menu .pf-settings-import-export>.pf-setting-card{background:none;box-shadow:none;border:0;margin:0;padding:0;gap:10px}
 .pf-settings-menu .pf-settings-import-export>.pf-setting-card+.pf-setting-card{border-top:1px solid #94784d26;border-radius:0;padding-top:12px}
 .pf-settings-menu .pf-settings-import-export>.pf-setting-card>h2{font-size:15px;color:var(--accent)}
-
-/* One continuous champagne surface behind the pinned bar, including the
-   iPhone bottom safe area. Scrollable content remains accessible above it. */
-body:has(#nav:not([hidden])):not(:has(.pf-account-editor,.pf-account-reconcile))::after{
- content:"";position:fixed;z-index:19;pointer-events:none;left:0;right:0;bottom:0;
- height:calc(var(--nav-bottom) + var(--nav-height) + 6px);
- background:linear-gradient(to bottom,#f3ece100,#f3ece1 10px,#f3ece1);
-}
 
 .pf-settings-menu-item+.pf-settings-direct-row,.pf-settings-direct-row+.pf-settings-direct-row,.pf-settings-direct-row+.pf-settings-menu-item{border-top:1px solid #e9dfd0!important}
 

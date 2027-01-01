@@ -16,9 +16,10 @@ with sync_playwright() as p:
  def route(name,extra={}):
   page.evaluate('r=>{history.pushState(r,"","#"+r.name);window.dispatchEvent(new PopStateEvent("popstate",{state:r}));window.scrollTo(0,0)}',dict(name=name,**extra))
  def inspect(name,fit=False,verify=False):
-  a=page.evaluate('''()=>({top:getComputedStyle(document.querySelector("#app")).paddingTop,first:Math.round(document.querySelector("#app").firstElementChild.getBoundingClientRect().top),width:document.documentElement.scrollWidth,h:document.documentElement.scrollHeight,list:Math.round(document.querySelector(".pf-verification-rows")?.getBoundingClientRect().height||0),error:!!document.querySelector("#error-home")})''')
+  a=page.evaluate('''()=>({top:getComputedStyle(document.querySelector("#app")).paddingTop,first:Math.round(document.querySelector("#app").firstElementChild.getBoundingClientRect().top),width:document.documentElement.scrollWidth,h:document.documentElement.scrollHeight,list:Math.round(document.querySelector(".pf-verification-rows")?.getBoundingClientRect().height||0),error:!!document.querySelector("#error-home"), headingTop:(()=>{const e=[...document.querySelectorAll('#app h1,#app header,#app .pf-transaction-header')].find(x=>x.getBoundingClientRect().height>0);return e?Math.round(e.getBoundingClientRect().top):null})(), blurred:(()=>{let e=[...document.querySelectorAll('#app h1,#app header,#app .pf-transaction-header')].find(x=>x.getBoundingClientRect().height>0);while(e){if(getComputedStyle(e).filter.includes('blur('))return true;e=e.parentElement}return false})()})''')
   print(name,top,a,flush=True)
   assert a['top']==('85px' if top else '31px') and a['width']<=430 and not a['error'],(name,a)
+  assert a['first']>=max(5,top)+25 and (a['headingTop'] is None or a['headingTop']>=max(5,top)+25) and not a['blurred'],(name,a)
   if fit: assert a['h']<=height,(name,a)
   if verify: assert a['list']>=192,(name,a)
  for height,top,bottom in [(932,59,34),(873,0,0),(873,0,34)]:
@@ -26,6 +27,10 @@ with sync_playwright() as p:
   page.evaluate('([t,b])=>{document.documentElement.style.setProperty("--finance-form-top",t+"px");document.documentElement.style.setProperty("--finance-form-bottom",b+"px")}',[top,bottom])
   for r in routes:
    route(r);inspect(r)
+  for kind in ['income','refund','transfer']:
+   route('entry',{'options':{'type':kind,'accountId':'bank'}});inspect('entry-'+kind)
+  for selector,name in [('[data-edit-account]','edit-account'),('[data-account-adjustment]','adjust-account')]:
+   route('accounts',{'accountId':'bank'});page.locator(selector).click();inspect(name)
   route('accounts',{'accountId':'bank'})
   inspect('ledger')
   page.locator('[data-account-verify]').click();inspect('verify',True,True)
