@@ -239,3 +239,6 @@ Settings is a standalone destination: no redundant back arrow at its root, and n
 
 ### Build 96 — 1.0.95
 Restore the exact pre-Insights navigation geometry and original in-flow Home and account-list bars. Home calendar and legend remain fully unobstructed; Insights matches Activity and Budget without changing them. Preserve all newer Settings and Insights functionality. Verify safe top clearance and unblurred headings on every route and account/transaction form. No data migration.
+
+### Build 97 — 1.0.96
+Keep the approved Home and account-list layout unchanged. On mobile scrolling screens, use the same bar width, height, icons, and measured Home bottom gap; opaque champagne safe-area cover prevents scrolling content below the bar. Verify the entire Home calendar remains visible, every other tab matches the reference geometry, and navigation is accessible. No data migration.

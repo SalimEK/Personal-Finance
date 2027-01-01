@@ -362,3 +362,29 @@ body[data-page="home"] #nav .add-icon,body[data-page="accounts"]:has(.pf-account
 
 /* Settings is a standalone destination, not a selected primary tab. */
 .pf-settings-menu .more-page-header h1{font-size:26px;line-height:1.15;letter-spacing:-.45px}
+
+/* Match the approved Home bar on long, scrolling pages ONLY.
+   Keep the Home and account-list document-flow rules completely intact. */
+@media(max-width:600px){
+ body:not([data-page="home"]):not(:has(.pf-account-list)){
+  --secondary-nav-gap:var(--finance-home-nav-gap,max(6px,calc(var(--app-safe-bottom) - 21px)));
+  --secondary-nav-height:54px;
+ }
+ body:not([data-page="home"]):not(:has(.pf-account-list)) #nav{
+  bottom:var(--secondary-nav-gap);width:calc(100% - 28px);
+  min-height:var(--secondary-nav-height);height:var(--secondary-nav-height);padding:1px 0
+ }
+ body:not([data-page="home"]):not(:has(.pf-account-list)) #nav button{gap:2px;font-size:10px;min-height:49px}
+ body:not([data-page="home"]):not(:has(.pf-account-list)) #nav .icon{width:19px;height:19px}
+ body:not([data-page="home"]):not(:has(.pf-account-list)) #nav .add-icon{width:34px!important;height:34px!important;padding:7px!important}
+ /* Opaque continuation of the page background below and behind the bar.
+    Avoid showing transactions, labels or scrolling text beneath it. */
+ body:not([data-page="home"]):not(:has(.pf-account-list,.pf-account-editor,.pf-account-reconcile)):has(#nav:not([hidden]))::after{
+  content:"";position:fixed;z-index:19;left:0;right:0;bottom:0;
+  height:calc(var(--secondary-nav-gap) + var(--secondary-nav-height) + 8px);
+  background:linear-gradient(to bottom,#f3ece100,#f3ece1 8px,#f3ece1);
+ }
+ html:has(body:not([data-page="home"]):not(:has(.pf-account-list,.pf-account-editor,.pf-account-reconcile)) #nav:not([hidden])){
+  scroll-padding-bottom:calc(var(--finance-home-nav-gap,13px) + 66px)
+ }
+}

@@ -12,7 +12,7 @@ import {renderTags} from './tags.js';
 import {renderEntry,renderAccounts,styledMoneyText} from './entry.js';
 import {renderLegal} from './legal.js';
 import {createDraftGuard,isFinanceStorageEvent} from './drafts.js';
-const VERSION='1.0.95';
+const VERSION='1.0.96';
 const app=document.querySelector('#app'), nav=document.querySelector('#nav'), toastEl=document.querySelector('#toast');
 let store;
 try{store=createStore({storage:localStorage,makeEmpty:createState,makeDemo:demoState,validate:validateState});}
@@ -86,6 +86,7 @@ function navigate(name,params={},replace=false){
  if(!routes.has(name))name='home';
  if(name==='entry'){openEntry(params);return;}
  if(!drafts.discard())return;
+ syncHomeNavReference();
  route={name,...params};const {verifyActual,...historyRoute}=route;if(replace)history.replaceState(historyRoute,'',location.pathname+location.search+'#'+name);else history.pushState(historyRoute,'',location.pathname+location.search+'#'+name);render();if(!route.focusSection)window.scrollTo(0,0)
 }
 function openEntry(options={},reviewReturn=null){
@@ -101,7 +102,18 @@ function openEntry(options={},reviewReturn=null){
 function closeEntry(){navigate(entryReturn.name,entryReturn,true)}
 function commitEntryList(nextState){drafts.setAction(app.querySelector("form"));if(!beforeCommit())throw Error("Save cancelled. Your unsaved transaction remains.");store.save(nextState);}
 function stateContext(){const state=store.getState();return {state,date:dateFor(state),privacy:effectivePrivacy(),reminderLeadDays:store.getPreferences().reminderLeadDays??3,backupReminder:store.getBackupReminder(),onChange:save,onListChange:commitEntryList,navigate,openEntry,closeEntry,announce,confirmDiscard:discardInternal,clearDraft:()=>drafts.clear()}}
-function renderNav(){nav.hidden=route.name==='entry';nav.style.display=route.name==='entry'?'none':'';let n=route.name;if(n==='search')n='activity';if(n==='income')n=route.incomeBack==='more'?'more':'home';if(['accounts','categories'].includes(n))n='home';if(['settings','legal','lists','payees'].includes(n))n=null;if(['bills','trends','summary','lookback','forecast','health','dashboard','reports','reimbursements','favourites','tags'].includes(n))n='more';nav.innerHTML=[['home','Home','home'],['activity','Activity','calendar'],['entry','Add','plus'],['budget','Budget','budget'],['more','Insights','insights']].map(([key,label,ico])=>'<button type="button" data-route="'+key+'" class="'+(n===key?'active':'')+'" '+(n===key?'aria-current="page"':'')+(key==='entry'?' aria-label="Add transaction"':'')+'>'+(key==='entry'?'<span class="add-icon">'+icon(ico)+'</span>':icon(ico))+'<span>'+label+'</span></button>').join('');nav.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>b.dataset.route==='entry'?openQuickAdd():navigate(b.dataset.route)))}
+// The approved Home bar is in-flow. Read its actual viewport bottom gap,
+ // then use that reference for the fixed bar on scrolling pages. Home itself
+ // never consumes this variable and its layout stays untouched.
+function syncHomeNavReference(){
+ if(route.name!=='home'||!nav.getBoundingClientRect||!document.documentElement?.style?.setProperty)return;
+ const height=window.innerHeight||document.documentElement.clientHeight;
+ if(!height||window.innerWidth>600)return;
+ const bottom=nav.getBoundingClientRect().bottom+(window.scrollY||0);
+ const gap=Math.max(6,Math.min(48,Math.round(height-bottom)));
+ document.documentElement.style.setProperty('--finance-home-nav-gap',gap+'px');
+}
+function renderNav(){nav.hidden=route.name==='entry';nav.style.display=route.name==='entry'?'none':'';let n=route.name;if(n==='search')n='activity';if(n==='income')n=route.incomeBack==='more'?'more':'home';if(['accounts','categories'].includes(n))n='home';if(['settings','legal','lists','payees'].includes(n))n=null;if(['bills','trends','summary','lookback','forecast','health','dashboard','reports','reimbursements','favourites','tags'].includes(n))n='more';nav.innerHTML=[['home','Home','home'],['activity','Activity','calendar'],['entry','Add','plus'],['budget','Budget','budget'],['more','Insights','insights']].map(([key,label,ico])=>'<button type="button" data-route="'+key+'" class="'+(n===key?'active':'')+'" '+(n===key?'aria-current="page"':'')+(key==='entry'?' aria-label="Add transaction"':'')+'>'+(key==='entry'?'<span class="add-icon">'+icon(ico)+'</span>':icon(ico))+'<span>'+label+'</span></button>').join('');nav.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>b.dataset.route==='entry'?openQuickAdd():navigate(b.dataset.route)));syncHomeNavReference()}
 function closeQuickAdd(){
  const dialog=quickAddDialog;if(!dialog)return;quickAddDialog=null;
  if(dialog.open)dialog.close();dialog.remove();
@@ -240,6 +252,8 @@ window.addEventListener('storage',event=>{
 });
 function checkRollover(){if(lastRenderDate===today())return;try{if(store.getMode()==='demo'){lastRenderDate=today();return}}catch{return}if(drafts.dirty){if(!drafts.stale){drafts.conflict();announce('A new day has started. Your draft is preserved; reopen before saving.')}return}render(true)}
 window.addEventListener('focus',checkRollover);
+window.addEventListener('resize',syncHomeNavReference);
+document.fonts?.ready?.then?.(syncHomeNavReference);
 document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)checkRollover()});
 window.setInterval?.(checkRollover,30000);
 window.addEventListener('beforeunload',event=>{if(drafts.dirty){event.preventDefault();event.returnValue=''}});
