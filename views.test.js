@@ -150,3 +150,13 @@ test('calendar spending intensity uses exact posted USD net spending, not schedu
  const priv=render('activity',s,{privacy:true,selectedDate:'2026-12-28'});
  assert.doesNotMatch(priv,/data-heat=|v-heat-legend/);
 });
+
+test('calendar marks the current date independently from selection and privacy',()=>{
+ const s=demoState();
+ for(const privacy of [false,true]){
+   const html=render('activity',s,{selectedDate:'2026-12-27',privacy});
+   assert.match(html,/data-day="2026-12-28"[^>]*aria-pressed="false"[^>]*aria-current="date"[^>]*><span class="v-today-marker"/);
+   assert.match(html,/data-day="2026-12-27"[^>]*aria-pressed="true"/);
+   assert.equal((html.match(/aria-current="date"/g)||[]).length,1);
+ }
+});

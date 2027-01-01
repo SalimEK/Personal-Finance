@@ -77,8 +77,8 @@ function renderActivity(container,ctx,date){
  for(let d=first;d<=last;d=plus(d,1)){
    const daily=expense(d), dailyOcc=occByDate(d), dots=[...new Set(dailyOcc.map(o=>statusClass(o.status)))];
    const scheduled=sum(dailyOcc.filter(o=>!['paid','skipped'].includes(o.status)),o=>o.usdMinor);const scheduleClass=dailyOcc.some(o=>['overdue','failed'].includes(o.status))?'v-negative':'v-blue';
-   const label=titleDate(d)+(daily?', spent '+baseAmount(daily,ctx):'')+(dailyOcc.length?', '+dailyOcc.map(o=>statusLabel(o.status,o.mode)).join(', '):'');
-   grid+='<button class="v-day '+selectedClass(d===chosen)+' '+(d.slice(0,7)!==month.slice(0,7)?'v-other':'')+'" data-day="'+d+'" type="button"'+(!ctx.privacy?' data-heat="'+calendarHeatLevel(daily)+'"':'')+' aria-label="'+e(label)+'" aria-pressed="'+String(d===chosen)+'"><strong>'+parseInt(d.slice(8),10)+'</strong><small>'+(daily?e(truncAmount(daily,ctx)):'—')+'</small>'+(scheduled?'<small class="'+scheduleClass+'">'+e(truncAmount(scheduled,ctx))+'*</small>':'')+'<span class="v-dots">'+dots.map(s=>'<i class="v-dot v-'+s+'"></i>').join('')+'</span></button>';
+   const label=titleDate(d)+(d===today?', today':'')+(daily?', spent '+baseAmount(daily,ctx):'')+(dailyOcc.length?', '+dailyOcc.map(o=>statusLabel(o.status,o.mode)).join(', '):'');
+   grid+='<button class="v-day '+selectedClass(d===chosen)+' '+(d.slice(0,7)!==month.slice(0,7)?'v-other':'')+'" data-day="'+d+'" type="button"'+(!ctx.privacy?' data-heat="'+calendarHeatLevel(daily)+'"':'')+' aria-label="'+e(label)+'" aria-pressed="'+String(d===chosen)+'"'+(d===today?' aria-current="date"':'')+'>'+(d===today?'<span class="v-today-marker" aria-hidden="true">Today</span>':'')+'<strong>'+parseInt(d.slice(8),10)+'</strong><small>'+(daily?e(truncAmount(daily,ctx)):'—')+'</small>'+(scheduled?'<small class="'+scheduleClass+'">'+e(truncAmount(scheduled,ctx))+'*</small>':'')+'<span class="v-dots">'+dots.map(s=>'<i class="v-dot v-'+s+'"></i>').join('')+'</span></button>';
  }
  const txDay=tx.filter(t=>t.date===chosen), selectedOcc=allOcc.filter(o=>o.dueDate===chosen||o.paidDate===chosen);
  const summary=C.spendingReport(ctx.state,{start:chosen,end:chosen});

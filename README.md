@@ -209,3 +209,6 @@ Consistent top-left More navigation across all fourteen menu sections; Income re
 
 ### Build 86 — 1.0.85
 Approved Deep Recess calendar with Metallic Sunlit Amber heatmap (option 42). Four fixed USD-equivalent daily posted net-spending levels, with no heat on nonpositive spending or in privacy mode. The selected date and bill status remain distinct. No data migration.
+
+### Build 87 — 1.0.86
+Calendar today marker: a small TODAY label and bronze outline stay on the current app date, independent of selected day, heat intensity and privacy mode. No data changes.

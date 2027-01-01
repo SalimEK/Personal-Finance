@@ -294,3 +294,13 @@ body[data-page="activity"] .v-month button.v-day:not(.v-selected)[data-heat="4"]
 body[data-page="activity"] .v-month button.v-day:not(.v-selected)[data-heat]:not([data-heat="0"]){box-shadow:1px 2px 4px #76512426,inset 1px 1px 2px #fffaf366!important;color:#241d17!important}
 body[data-page="activity"] .v-month button.v-day:not(.v-selected)[data-heat]:not([data-heat="0"]) .v-dot{box-shadow:0 0 0 1px #fffaf3b0}
 
+
+/* Today is separate from the selected date or heatmap intensity. */
+.pf-view .v-month .v-day[aria-current="date"]{
+ position:relative;outline:1.5px solid #89602c;outline-offset:-2px;
+}
+.pf-view .v-month .v-day[aria-current="date"] .v-today-marker{
+ font-size:7px;line-height:1;letter-spacing:.2px;font-weight:800;
+ text-transform:uppercase;color:#68451e;
+}
+.pf-view .v-month .v-day[aria-current="date"]{gap:1px}
