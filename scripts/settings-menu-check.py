@@ -15,13 +15,15 @@ with sync_playwright() as p:
             if not d.evaluate('e=>e.open'): d.locator('summary').click()
             return d
         assert page.locator('.pf-settings-group').count()==5
+        assert page.locator('#app header button').count()==0
+        assert page.locator('#nav button[aria-current]').count()==0
         assert page.locator('.pf-settings-menu-item').count()==11
         assert page.locator('.pf-settings-menu-item[open]').count()==0
         assert page.locator('.pf-settings-menu-row.more-row .more-icon svg').count()==13
         assert page.evaluate('document.documentElement.scrollWidth')<=width
         page.evaluate('document.fonts.ready')
         if width==430:
-            page.screenshot(path='/tmp/finance94-settings-overview.jpg',type='jpeg',quality=94)
+            page.screenshot(path='/tmp/finance95-settings-overview.jpg',type='jpeg',quality=94)
         real=page.evaluate("localStorage.getItem('personal-finance.v1.real')")
         expand('demo').get_by_role('button',name='Explore demo',exact=True).click()
         page.get_by_role('button',name='Settings',exact=True).click()
@@ -33,7 +35,7 @@ with sync_playwright() as p:
         assert style(reset)==style(update),(style(reset),style(update))
         if width==430:
             page.evaluate("window.scrollTo(0,document.querySelector('[data-detail=\"settings:demo\"]').getBoundingClientRect().top+window.scrollY-110)")
-            page.screenshot(path='/tmp/finance94-settings-demo.jpg',type='jpeg',quality=94)
+            page.screenshot(path='/tmp/finance95-settings-demo.jpg',type='jpeg',quality=94)
         reset.click()
         assert demo.get_by_text('Replace only your demo data with the original sample records?').is_visible()
         demo.get_by_role('button',name='Cancel',exact=True).click()
@@ -45,15 +47,17 @@ with sync_playwright() as p:
         # Test real section edit and an existing Home -> backup deep link.
         expand('backup').get_by_role('button',name='Weekly',exact=True).click()
         assert section('backup').evaluate('e=>e.open')
-        page.get_by_role('button',name='Back',exact=True).click()
+        page.locator('#nav [data-route="home"]').click()
         page.locator('[data-backup-reminder]').click()
         assert section('backup').evaluate('e=>e.open')
         assert section('backup').get_by_role('button',name='Confirm external copy verified').is_visible()
         page.locator('[data-settings-route="lists"]').click()
         assert page.locator('#app h1').inner_text()=='Category Manager'
+        assert page.locator('#nav button[aria-current]').count()==0
         page.get_by_role('button',name='‹ Settings',exact=True).click()
         page.locator('[data-settings-route="payees"]').click()
         assert page.locator('#app h1').inner_text()=='Payee Manager'
+        assert page.locator('#nav button[aria-current]').count()==0
         page.get_by_role('button',name='Settings',exact=True).click()
         assert page.locator('#app h1').inner_text()=='Settings'
         # Only the payday belongs here, while financial targets remain in Budget.

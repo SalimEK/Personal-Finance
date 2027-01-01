@@ -334,7 +334,7 @@ export async function activateUpdate(registration, serviceWorker, timeoutMs=2000
 
 export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNavigate=()=>{},listsOnly=false,focusSection=null,beforeCommit=()=>true,onCommitted=()=>{},confirmDiscard=()=>true,effectivePrivacy=()=>store.getPreferences().privacy==='private',onPrivacyChange=()=>{},menuIcon=()=>''}={}){
  let host=el('div','pf-settings');root.replaceChildren(host);
- let heading=node(el('header','pf-settings-heading'),btn(listsOnly?'‹ Settings':'‹ Back',()=>onNavigate(listsOnly?'settings':'home')),el('h1',null,listsOnly?'Category Manager':'Settings'));
+ let heading=listsOnly?node(el('header','pf-settings-heading'),btn('‹ Settings',()=>onNavigate('settings')),el('h1',null,'Category Manager')):node(el('header','more-page-header'),el('h1',null,'Settings'));
  host.append(heading);
  let notice=el('p','pf-setting-notice');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');notice.hidden=true;host.append(notice);
  function notify(message,error=false){notice.textContent=message?.message??String(message);notice.hidden=false;notice.classList.toggle('error',error)}
@@ -531,10 +531,6 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
  // expands independently. Saved fields, confirmations and backup deep links
  // retain their existing handlers; refresh() preserves expanded sections.
  host.className+=' pf-settings-menu';
- heading.className='page-heading';
- const back=btn('‹',()=>onNavigate('home'));
- back.className='back';back.setAttribute('aria-label','Back');
- heading.replaceChildren(back,el('h1',null,'Settings'));
  const importExport=node(el('div','pf-settings-import-export'),csv,external);
  const sections=[
   ['Money & setup',[

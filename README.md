@@ -233,3 +233,6 @@ Compact Settings index with twelve expandable rows grouped into Money & setup, P
 
 ### Build 94 — 1.0.93
 Renames More to Insights with a matching line-chart icon, four financial groups and contextual return labels. Category and Payee Managers now have direct Settings links, and payday is edited in Settings while monthly targets remain in Budget. Settings shares the Insights menu cards, icons and chevrons. Primary navigation uses the same pinned size, safe area, and centered gold plus across routes; Insights has no parent arrow. No data migration.
+
+### Build 95 — 1.0.94
+Settings is a standalone destination: no redundant back arrow at its root, and no highlighted primary tab in Settings, Category Manager, Payee Manager or License & Legal. Contextual Settings back buttons remain in its subpages. No data migration.

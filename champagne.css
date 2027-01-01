@@ -367,3 +367,6 @@ body:has(#nav:not([hidden])):not(:has(.pf-account-editor,.pf-account-reconcile))
 }
 
 .pf-settings-menu-item+.pf-settings-direct-row,.pf-settings-direct-row+.pf-settings-direct-row,.pf-settings-direct-row+.pf-settings-menu-item{border-top:1px solid #e9dfd0!important}
+
+/* Settings is a standalone destination, not a selected primary tab. */
+.pf-settings-menu .more-page-header h1{font-size:26px;line-height:1.15;letter-spacing:-.45px}
