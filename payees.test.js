@@ -81,7 +81,7 @@ test('manager add, restore, rename historical-only, remove and collision checks 
  assert.throws(()=>updateManagedPayee(n,'add',null,'OTHER'),/already exists/);
  assert.throws(()=>updateManagedPayee(n,'add',null,'   '),/required/);
 });
-test('actual application More navigation reaches the payee report and detail',async()=>{
+test('actual application payee report route and detail retain manager operations',async()=>{
  const {createStore}=await import('./settings.js');
  const map=new Map();const storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
  const store=createStore({storage});store.getState();store.enterDemo();store.getState();store.save(make());
@@ -105,12 +105,11 @@ test('actual application More navigation reaches the payee report and detail',as
   querySelectorAll(s){return this.buttons[s]||[]}
   querySelector(s){return this.querySelectorAll(s)[0]||null}
  }
- const app=new Screen(),nav=new Screen(),toast=new Screen();let route;
- Object.assign(globalThis,{localStorage:storage,document:{querySelector:s=>({'#app':app,'#nav':nav,'#toast':toast})[s],body:{dataset:{}},addEventListener(){}},window:{addEventListener(){},scrollTo(){},scrollY:0,confirm:()=>true},history:{pushState:s=>{route=s},replaceState:s=>{route=s}},location:{protocol:'file:',pathname:'/',search:''},requestAnimationFrame:fn=>fn()});
+ const app=new Screen(),nav=new Screen(),toast=new Screen();let route,pop;
+ Object.assign(globalThis,{localStorage:storage,document:{querySelector:s=>({'#app':app,'#nav':nav,'#toast':toast})[s],body:{dataset:{}},addEventListener(){}},window:{addEventListener(n,fn){if(n==='popstate')pop=fn},scrollTo(){},scrollY:0,confirm:()=>true},history:{pushState:s=>{route=s},replaceState:s=>{route=s}},location:{protocol:'file:',pathname:'/',search:''},requestAnimationFrame:fn=>fn()});
  try{
   await import('./app.js');
-  nav.querySelectorAll('[data-route]').find(b=>b.dataset.route==='more').click();assert.equal(route.name,'more');
-  app.querySelectorAll('[data-route]').find(b=>b.dataset.route==='payees').click();assert.equal(route.name,'payees');assert.match(app.innerHTML,/Lifetime net spending/);assert.match(app.innerHTML,/Payee Manager/);assert.doesNotMatch(app.innerHTML,/data-payees-manage/);
+  route={name:'payees'};pop({state:route});assert.equal(route.name,'payees');assert.match(app.innerHTML,/Lifetime net spending/);assert.match(app.innerHTML,/Payee Manager/);assert.doesNotMatch(app.innerHTML,/data-payees-manage/);
   app.querySelector('[data-payee-name]').value='QA New';app.querySelector('[data-payee-form]').events.submit({preventDefault(){}});assert.ok(store.getState().payees.includes('QA New'));assert.match(app.innerHTML,/QA New/);
   app.querySelectorAll('[data-payee-key]').find(b=>b.dataset.payeeKey==='qa doctor').click();assert.equal(route.payeeKey,'qa doctor');assert.match(app.innerHTML,/Spending history/);
   assert.ok(app.querySelectorAll('[data-payee-transaction]').length>0);

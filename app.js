@@ -12,7 +12,7 @@ import {renderTags} from './tags.js';
 import {renderEntry,renderAccounts,styledMoneyText} from './entry.js';
 import {renderLegal} from './legal.js';
 import {createDraftGuard,isFinanceStorageEvent} from './drafts.js';
-const VERSION='1.0.92';
+const VERSION='1.0.93';
 const app=document.querySelector('#app'), nav=document.querySelector('#nav'), toastEl=document.querySelector('#toast');
 let store;
 try{store=createStore({storage:localStorage,makeEmpty:createState,makeDemo:demoState,validate:validateState});}
@@ -40,6 +40,7 @@ const glyphs={
  close:'<path d="m5 5 14 14M19 5 5 19"/>',
  plus:'<path d="M12 3v18M3 12h18"/>',
  budget:'<circle cx="12" cy="12" r="10"/><path d="M12 2v10l8 6M12 12l-8 6"/>',
+ insights:'<path d="M3 3v18h18M6 15l5-6 4 4 6-8m-5 0h5v5"/>',
  more:'<circle cx="4" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="20" cy="12" r="1"/>',
  bank:'<path d="m2 7 10-6 10 6H2zm1 14h18M5 9v9m7-9v9m7-9v9"/>',
  wallet:'<rect x="2" y="5" width="20" height="15" rx="2"/><path d="M2 9h20m-7 6h7"/>',
@@ -52,7 +53,17 @@ const glyphs={
  tag:'<path d="M3 3h8l10 10-8 8L3 11V3Z"/><circle cx="8" cy="8" r="1"/>',
  arrow:'<path d="M2 12h19m-7-7 7 7-7 7"/>',
  star:'<path d="m12 2 3 6.8 7.4.8-5.5 5 1.6 7.4-6.5-3.8-6.5 3.8 1.6-7.4-5.5-5 7.4-.8Z"/>',
- check:'<path d="m3 12 6 6L21 6"/>'
+ check:'<path d="m3 12 6 6L21 6"/>',
+ eye:'<path d="M2 12s3.6-6.4 10-6.4 10 6.4 10 6.4-3.6 6.4-10 6.4S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/>',
+ shield:'<path d="M12 2 21 6v6c0 5-4 8-9 10-5-2-9-5-9-10V6l9-4Z"/><path d="m8 12 3 3 5-5"/>',
+ bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 3 7 3 9H3c0-2 3-3 3-9m3 12h6"/>',
+ database:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/>',
+ refresh:'<path d="M20 7a9 9 0 0 0-15-2L2 8m0-5v5h5m-3 9a9 9 0 0 0 15 2l3-3m0 5v-5h-5"/>',
+ file:'<path d="M6 2h8l5 5v15H6zM14 2v6h5M9 12h7m-7 4h7"/>',
+ currency:'<path d="M12 2v20m5-15c-1-2-3-3-5-3-3 0-5 1.5-5 4s2 3 5 4 5 2 5 4-2 4-5 4c-3 0-5-1-6-3"/>',
+ list:'<path d="M8 5h13M8 12h13M8 19h13M3 5h1m-1 7h1m-1 7h1"/>',
+ flask:'<path d="M9 2h6m-5 0v8L4 19a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-9V2M7 15h10"/>'
+
 };
 function icon(name){return '<span class="icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(glyphs[name]||glyphs.wallet)+'</svg></span>'}
 function privacyEye(hidden){const label=hidden?'Reveal financial amounts':'Hide financial amounts';return '<button type="button" class="privacy-eye" data-privacy-eye aria-label="'+label+'" title="'+label+'" aria-pressed="'+hidden+'"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.4 10-6.4 10 6.4 10 6.4-3.6 6.4-10 6.4S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/>'+(hidden?'<path d="M3 3l18 18" stroke-width="2.1"/>':'')+'</svg></button>'}
@@ -90,7 +101,7 @@ function openEntry(options={},reviewReturn=null){
 function closeEntry(){navigate(entryReturn.name,entryReturn,true)}
 function commitEntryList(nextState){drafts.setAction(app.querySelector("form"));if(!beforeCommit())throw Error("Save cancelled. Your unsaved transaction remains.");store.save(nextState);}
 function stateContext(){const state=store.getState();return {state,date:dateFor(state),privacy:effectivePrivacy(),reminderLeadDays:store.getPreferences().reminderLeadDays??3,backupReminder:store.getBackupReminder(),onChange:save,onListChange:commitEntryList,navigate,openEntry,closeEntry,announce,confirmDiscard:discardInternal,clearDraft:()=>drafts.clear()}}
-function renderNav(){nav.hidden=route.name==='entry';nav.style.display=route.name==='entry'?'none':'';let n=route.name;if(n==='search')n='activity';if(n==='income')n=route.incomeBack==='more'?'more':'home';if(['accounts','settings','legal','categories'].includes(n))n='home';if(['bills','trends','summary','lookback','forecast','health','dashboard','reports','lists','reimbursements','payees','favourites','tags'].includes(n))n='more';nav.innerHTML=[['home','Home','home'],['activity','Activity','calendar'],['entry','Add','plus'],['budget','Budget','budget'],['more','More','more']].map(([key,label,ico])=>'<button type="button" data-route="'+key+'" class="'+(n===key?'active':'')+'" '+(n===key?'aria-current="page"':'')+(key==='entry'?' aria-label="Add transaction"':'')+'>'+(key==='entry'?'<span class="add-icon">'+icon(ico)+'</span>':icon(ico))+'<span>'+label+'</span></button>').join('');nav.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>b.dataset.route==='entry'?openQuickAdd():navigate(b.dataset.route)))}
+function renderNav(){nav.hidden=route.name==='entry';nav.style.display=route.name==='entry'?'none':'';let n=route.name;if(n==='search')n='activity';if(n==='income')n=route.incomeBack==='more'?'more':'home';if(['accounts','settings','legal','categories','lists','payees'].includes(n))n='home';if(['bills','trends','summary','lookback','forecast','health','dashboard','reports','reimbursements','favourites','tags'].includes(n))n='more';nav.innerHTML=[['home','Home','home'],['activity','Activity','calendar'],['entry','Add','plus'],['budget','Budget','budget'],['more','Insights','insights']].map(([key,label,ico])=>'<button type="button" data-route="'+key+'" class="'+(n===key?'active':'')+'" '+(n===key?'aria-current="page"':'')+(key==='entry'?' aria-label="Add transaction"':'')+'>'+(key==='entry'?'<span class="add-icon">'+icon(ico)+'</span>':icon(ico))+'<span>'+label+'</span></button>').join('');nav.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>b.dataset.route==='entry'?openQuickAdd():navigate(b.dataset.route)))}
 function closeQuickAdd(){
  const dialog=quickAddDialog;if(!dialog)return;quickAddDialog=null;
  if(dialog.open)dialog.close();dialog.remove();
@@ -112,7 +123,7 @@ function openQuickAdd(){
   dialog.innerHTML='<div class="quick-add-grip" aria-hidden="true"></div><header class="quick-add-header"><h1 id="quick-add-title">'+(editing?'Edit favourites':'Add transaction')+'</h1><button type="button" class="quick-add-close" data-quick-close aria-label="Close">'+icon('close')+'</button></header>'
    +'<div class="quick-add-scroll">'+(editing?'<p class="quick-add-instruction">Choose '+max+' categories for the homepage and quick entry. <strong>'+selected.length+' / '+max+'</strong></p><div class="quick-add-grid">'+active.map(c=>tile(c,true)).join('')+'</div>':
    (source.favouriteTransactions?.length?'<button type="button" class="quick-add-favourite-link" data-quick-favourites>'+icon('star')+' Favourite transactions ›</button>':'')+'<div class="quick-add-section-title"><h2>Favourites</h2><button type="button" data-quick-edit>Edit favourites</button></div><div class="quick-add-grid">'+favorites.map(c=>tile(c)).join('')+'</div>'
-   +(others.length?'<h2 class="quick-add-other-title">Other expense categories</h2><div class="quick-add-grid">'+others.map(c=>tile(c,true)).join('')+'</div>':'')+(!active.length?'<p class="quick-add-instruction">No active expense categories. Open Category Manager in More.</p>':''))+'<p class="quick-add-error" role="status"></p></div>'
+   +(others.length?'<h2 class="quick-add-other-title">Other expense categories</h2><div class="quick-add-grid">'+others.map(c=>tile(c,true)).join('')+'</div>':'')+(!active.length?'<p class="quick-add-instruction">No active expense categories. Open Category Manager in Settings.</p>':''))+'<p class="quick-add-error" role="status"></p></div>'
    +'<footer class="quick-add-footer">'+(editing?'<button type="button" class="secondary" data-quick-cancel>Cancel</button><button type="button" class="primary" data-quick-save'+(selected.length!==max?' disabled':'')+'>Save favourites</button>':'<button type="button" class="quick-add-income" data-quick-kind="income">'+icon('income')+'<span>Add income</span></button><button type="button" class="quick-add-transfer" data-quick-kind="transfer">'+icon('transfer')+'<span>Transfer</span></button>')+'</footer>';
   const sc=dialog.querySelector('.quick-add-scroll');if(sc)sc.scrollTop=prev;
  }
@@ -167,27 +178,24 @@ function renderHome(ctx){
 }
 function renderMore(ctx){
  const sections=[
-  ['Where do I stand?',[
+  ['Financial overview',[
    ['Quick summary','Today, week, month, payday cycle and year','summary','calendar'],
    ['Dashboards','Visual spending, income and budget charts','dashboard','budget'],
    ['Financial health','Net worth, balance history and savings progress','health','chart']]],
-  ['Where is my money going?',[
+  ['Spending analysis',[
    ['Spending trends','Compare periods and find what changed','trends','chart'],
    ['Lookback','Custom dates, spending breakdowns and classifications','lookback','chart'],
-   ['Detailed reports','Transaction filters and visual breakdowns','reports','chart']]],
-  ['What’s coming?',[
+   ['Detailed reports','Transaction filters and visual breakdowns','reports','chart'],
+   ['Tags','Group spending across categories','tags','tag']]],
+  ['Planning',[
    ['Recurring bills','Manage scheduled payments and subscriptions','bills','calendar'],
    ['Cash-flow forecast','Commitments and projected account balances','forecast','arrow']]],
   ['Money management',[
    ['Income','View incoming money by category','income','income'],
-   ['Favourites','Reuse your regular transaction templates','favourites','star'],
-   ['Reimbursements','Track expected and received expense repayments','reimbursements','income']]],
-  ['Organisation',[
-   ['Payee Manager','Manage payees and see lifetime spending','payees','wallet'],
-   ['Tags','Group spending across categories','tags','tag'],
-   ['Category Manager','Manage expense and income categories, with totals','lists','settings']]]
+   ['Reimbursements','Track expected and received expense repayments','reimbursements','income'],
+   ['Favourites','Reuse your regular transaction templates','favourites','star']]]
  ];
- app.innerHTML='<header class="page-heading"><button class="back" data-route="home" aria-label="Back">‹</button><h1>More</h1></header><p class="muted">Financial insights and money management</p>'+sections.map(([heading,entries])=>'<section class="more-section"><h2>'+heading+'</h2><div class="card more-menu">'+entries.map(([n,desc,r,ico])=>'<button class="list-row more-row" data-route="'+r+'"><span class="more-icon">'+icon(ico)+'</span><span><strong>'+n+'</strong><small class="muted">'+desc+'</small></span><span class="more-chevron">›</span></button>').join('')+'</div></section>').join('');app.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.route,b.dataset.route==='income'?{incomeBack:'more'}:{})))
+ app.innerHTML='<header class="more-page-header"><h1>Insights</h1><p class="muted">Financial insights and money management</p></header>'+sections.map(([heading,entries])=>'<section class="more-section"><h2>'+heading+'</h2><div class="card more-menu">'+entries.map(([n,desc,r,ico])=>'<button class="list-row more-row" data-route="'+r+'"><span class="more-icon">'+icon(ico)+'</span><span><strong>'+n+'</strong><small class="muted">'+desc+'</small></span><span class="more-chevron">›</span></button>').join('')+'</div></section>').join('');app.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.route,b.dataset.route==='income'?{incomeBack:'more'}:{})))
 }
 function catchUpBills(){
  if(drafts.dirty)return;
@@ -204,7 +212,7 @@ function render(preserve=false){
  const top=window.scrollY;lastRenderDate=today();
  document.body.dataset.page=route.name;
  try{
-  catchUpBills();app.className='';if(route.name==='legal'){renderLegal(app,{store,onBack:()=>navigate('settings'),beforeCommit,onCommitted:()=>drafts.clear()});renderNav();return}if(route.name==='settings'||route.name==='lists'){renderSettings(app,{store,version:VERSION,effectivePrivacy,onPrivacyChange:applyPrivacyPreference,onChange:()=>{},onNavigate:navigate,listsOnly:route.name==='lists',focusSection:route.focusSection,beforeCommit,onCommitted:()=>drafts.clear(),confirmDiscard:discardInternal});renderNav();if(preserve)requestAnimationFrame(()=>window.scrollTo(0,top));return}const ctx=stateContext();if(route.name==='home')renderHome(ctx);
+  catchUpBills();app.className='';if(route.name==='legal'){renderLegal(app,{store,onBack:()=>navigate('settings'),beforeCommit,onCommitted:()=>drafts.clear()});renderNav();return}if(route.name==='settings'||route.name==='lists'){renderSettings(app,{store,version:VERSION,menuIcon:icon,effectivePrivacy,onPrivacyChange:applyPrivacyPreference,onChange:()=>{},onNavigate:navigate,listsOnly:route.name==='lists',focusSection:route.focusSection,beforeCommit,onCommitted:()=>drafts.clear(),confirmDiscard:discardInternal});renderNav();if(preserve)requestAnimationFrame(()=>window.scrollTo(0,top));return}const ctx=stateContext();if(route.name==='home')renderHome(ctx);
   else if(route.name==='more')renderMore(ctx);
   
   else if(route.name==='lookback')renderLookback(app,ctx,route);

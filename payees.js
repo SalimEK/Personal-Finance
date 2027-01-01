@@ -114,7 +114,7 @@ export function renderPayees(container,ctx,selectedKey=''){
       +(selected.transactions.map(t=>transactionMarkup(t,ctx)).join('')||'<div class="v-empty">No expense, refund or reimbursement records.</div>')+'</section>';
    container.querySelectorAll('[data-payee-transaction]').forEach(el=>el.addEventListener('click',()=>ctx.openEntry({transactionId:el.dataset.payeeTransaction})));
  }else{
-   container.innerHTML=header('Payee Manager','Lifetime net spending by payee, in USD equivalent.','More')
+   container.innerHTML=header('Payee Manager','Lifetime net spending by payee, in USD equivalent.','Settings')
      +managerForm(null)
      +'<section class="v-card v-payees-intro"><label class="v-payee-search-label">Search payees<input type="search" data-payees-search placeholder="Search by name…" autocomplete="off"></label><p>Net spent = expenses minus refunds and reimbursements. Past transactions retain their original exchange rates.</p><p data-payees-count role="status">'+rows.length+' payees</p></section><div data-payees-results>'+groupedMarkup(rows,ctx)+'</div>';
    bindRows(container,ctx);
@@ -126,6 +126,6 @@ export function renderPayees(container,ctx,selectedKey=''){
      bindRows(container,ctx);
    });
  }
- container.querySelector('[data-payees-back]')?.addEventListener('click',()=>ctx.navigate(selected?'payees':'more'));
+ container.querySelector('[data-payees-back]')?.addEventListener('click',()=>ctx.navigate(selected?'payees':'settings'));
  bindManager(container,ctx,selected);
 }

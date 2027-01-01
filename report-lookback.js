@@ -213,7 +213,7 @@ export function renderLookback(root,ctx,route={}){
     (entries.length>model.limit?btn('Show more','data-lb-more','v-primary'):''));
   }
   const wasOpen=root.querySelector('[data-lb-class-details]')?.open;
-  root.innerHTML='<header><button type="button" class="v-quiet" data-lb-back>‹ More</button><h1>Lookback</h1><p>Review actual financial history across dates, categories, accounts, people and events.</p></header>'+controls+classify+(model.error?'<p class="v-error" role="alert">'+esc(model.error)+'</p>':'')+body;
+  root.innerHTML='<header><button type="button" class="v-quiet" data-lb-back>‹ Insights</button><h1>Lookback</h1><p>Review actual financial history across dates, categories, accounts, people and events.</p></header>'+controls+classify+(model.error?'<p class="v-error" role="alert">'+esc(model.error)+'</p>':'')+body;
   if(wasOpen&&root.querySelector('[data-lb-class-details]'))root.querySelector('[data-lb-class-details]').open=true;
   rememberRoute(route,model);
   const q=sel=>root.querySelector(sel),on=(sel,type,fn)=>q(sel)?.addEventListener(type,fn),one=(sel,fn)=>on(sel,'click',fn);

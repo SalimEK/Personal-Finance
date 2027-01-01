@@ -92,7 +92,7 @@ export function renderSummary(container,ctx,route={}){
  container.classList.add('pf-view');
  const draw=()=>{
   const r=summaryReport(ctx.state,selected,asOf), label=summaryPeriods.find(x=>x[0]===selected)[1];
-  let html='<header><button type="button" class="v-quiet" data-summary-back>‹ More</button><h1>Quick Summary</h1><p>Actual recorded income and spending in USD equivalent, as of '+e(displayDate(asOf))+'.</p></header>';
+  let html='<header><button type="button" class="v-quiet" data-summary-back>‹ Insights</button><h1>Quick Summary</h1><p>Actual recorded income and spending in USD equivalent, as of '+e(displayDate(asOf))+'.</p></header>';
   // All period totals are always visible. Select a row to expand its
   // breakdown and prior-period comparison below without hiding the overview.
   html+=card('<h2>At a glance</h2><p>Tap a period for the breakdown and comparison.</p><div role="group" aria-label="Summary period" style="display:grid;gap:6px">'+summaryPeriods.map(([key,title])=>{

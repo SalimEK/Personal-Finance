@@ -1,22 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createStore} from './settings.js';
-test('More exposes exactly one Payee Manager and one Category Manager, without the former combined title',async()=>{
+test('Insights excludes configuration managers; Settings exposes exactly one direct link to each',async()=>{
  const m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
  const store=createStore({storage});store.enterDemo();store.getState();
- const node=()=>({dataset:{},style:{},classList:{add(){}},innerHTML:'',className:'',hidden:false,querySelector(){return null},querySelectorAll(){return []}});
- const root=node(),nav=node(),toast=node();let pop;
- globalThis.localStorage=storage;
- globalThis.document={querySelector:s=>({'#app':root,'#nav':nav,'#toast':toast})[s],body:node()};
+ class El{
+  constructor(tag){this.tagName=tag;this.children=[];this.listeners={};this.dataset={};this.style={};this.classList={add(){},toggle(){}};this.innerHTML='';this.className='';this.hidden=false}
+  append(...xs){this.children.push(...xs)}replaceChildren(...xs){this.children=xs}
+  addEventListener(k,fn){this.listeners[k]=fn}setAttribute(){}querySelector(){return null}querySelectorAll(){return []}
+  all(fn){return (fn(this)?[this]:[]).concat(this.children.flatMap(x=>x.all?.(fn)||[]))}
+ }
+ const root=new El('root'),nav=new El('nav'),toast=new El('toast');let pop,route;
+ globalThis.localStorage=storage;globalThis.document={querySelector:s=>({'#app':root,'#nav':nav,'#toast':toast})[s],body:new El('body'),createElement:t=>new El(t)};
  globalThis.window={addEventListener(n,f){if(n==='popstate')pop=f},scrollY:0,scrollTo(){}};
  globalThis.history={replaceState(){},pushState(){}};globalThis.location={protocol:'file:',pathname:'/',search:''};
  try{
   await import('./app.js?test-manager-nav');
-  pop({state:{name:'more'}});
-  assert.equal((root.innerHTML.match(/<strong>Payee Manager<\/strong>/g)||[]).length,1);
-  assert.equal((root.innerHTML.match(/<strong>Category Manager<\/strong>/g)||[]).length,1);
-  assert.match(root.innerHTML,/data-route="payees"/);assert.match(root.innerHTML,/data-route="lists"/);
-  assert.doesNotMatch(root.innerHTML,/Categories &amp; Payees|<strong>Payees<\/strong>/);
+  pop({state:{name:'more'}});assert.doesNotMatch(root.innerHTML,/data-route="(?:payees|lists)"/);assert.match(root.innerHTML,/<h1>Insights<\/h1>/);
+  const {renderSettings}=await import('./settings.js');renderSettings(root,{store,onNavigate:r=>{route=r}});
+  for(const key of ['lists','payees']){
+   const rows=root.all(e=>e.dataset.settingsRoute===key);assert.equal(rows.length,1);
+   rows[0].listeners.click();assert.equal(route,key);
+  }
+  assert.equal(root.all(e=>e.textContent==='Expected monthly income (USD)').length,0);
+  assert.equal(root.all(e=>e.textContent==='Monthly savings target (USD)').length,0);
  }finally{for(const k of ['localStorage','document','window','history','location'])delete globalThis[k]}
 });
 

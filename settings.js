@@ -332,15 +332,15 @@ export async function activateUpdate(registration, serviceWorker, timeoutMs=2000
  });
 }
 
-export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNavigate=()=>{},listsOnly=false,focusSection=null,beforeCommit=()=>true,onCommitted=()=>{},confirmDiscard=()=>true,effectivePrivacy=()=>store.getPreferences().privacy==='private',onPrivacyChange=()=>{}}={}){
+export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNavigate=()=>{},listsOnly=false,focusSection=null,beforeCommit=()=>true,onCommitted=()=>{},confirmDiscard=()=>true,effectivePrivacy=()=>store.getPreferences().privacy==='private',onPrivacyChange=()=>{},menuIcon=()=>''}={}){
  let host=el('div','pf-settings');root.replaceChildren(host);
- let heading=node(el('header','pf-settings-heading'),btn(listsOnly?'‹ More':'‹ Back',()=>onNavigate(listsOnly?'more':'home')),el('h1',null,listsOnly?'Category Manager':'Settings'));
+ let heading=node(el('header','pf-settings-heading'),btn(listsOnly?'‹ Settings':'‹ Back',()=>onNavigate(listsOnly?'settings':'home')),el('h1',null,listsOnly?'Category Manager':'Settings'));
  host.append(heading);
  let notice=el('p','pf-setting-notice');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');notice.hidden=true;host.append(notice);
  function notify(message,error=false){notice.textContent=message?.message??String(message);notice.hidden=false;notice.classList.toggle('error',error)}
  const run=(fn,mutates=true)=>{try{if(mutates&&!beforeCommit())return;return fn()}catch(e){notify(e,true)}};
  const confirmAction=(container,message,action,notifyFn)=>confirmLine(container,message,()=>{if(beforeCommit())action()},notifyFn);
- const refresh=(message)=>{onCommitted();let expanded=[...host.querySelectorAll('details[open]')].map(d=>d.dataset.detail).filter(Boolean),top=window.scrollY;onChange();if(host.isConnected)renderSettings(root,{store,onChange,version,onNavigate,listsOnly,beforeCommit,onCommitted,confirmDiscard,effectivePrivacy,onPrivacyChange});for(let d of root.querySelectorAll('details'))if(expanded.includes(d.dataset.detail))d.open=true;requestAnimationFrame(()=>window.scrollTo(0,top));if(message){let n=root.querySelector('.pf-setting-notice');if(n){n.textContent=message;n.hidden=false;}}};
+ const refresh=(message)=>{onCommitted();let expanded=[...host.querySelectorAll('details[open]')].map(d=>d.dataset.detail).filter(Boolean),top=window.scrollY;onChange();if(host.isConnected)renderSettings(root,{store,onChange,version,onNavigate,listsOnly,beforeCommit,onCommitted,confirmDiscard,effectivePrivacy,onPrivacyChange,menuIcon});for(let d of root.querySelectorAll('details'))if(expanded.includes(d.dataset.detail))d.open=true;requestAnimationFrame(()=>window.scrollTo(0,top));if(message){let n=root.querySelector('.pf-setting-notice');if(n){n.textContent=message;n.hidden=false;}}};
  const edit=(fn,message='Saved.')=>run(()=>{store.update(fn);refresh(message)});
  let state,prefs,mode;
  try{prefs=store.getPreferences();mode=store.getMode()}catch(e){
@@ -433,15 +433,19 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
  let legal=card(host,'License & Legal','Review the End User License Agreement, privacy, intellectual property and third-party notices. Read the offline PDF and manage your acknowledgement.');
  legal.append(btn('Open License & Legal',()=>onNavigate('legal'),'primary'));
 
- const managers=card(host,'Custom lists','Manage spending and income categories in Category Manager, and names in Payee Manager.');
- managers.append(btn('Category Manager',()=>onNavigate('lists')),btn('Payee Manager',()=>onNavigate('payees')));
-
- let plan=card(host,'Pay cycle','Set your payday and monthly targets. Expected salary is a plan, not money received.');
+ let plan=card(host,'Payday','Set the day your pay cycle begins. Monthly income, spending and savings targets are edited in Budget.');
  if(state){
-  let payday=field('Payday (day of month)','number',state.settings.payday),income=field('Expected monthly income (USD)','number',dollar(state.settings.expectedIncome)),savings=field('Monthly savings target (USD)','number',dollar(state.settings.savingsTarget));
-  validAmountInput(payday.inp,1,31);validAmountInput(income.inp,0,undefined,'.01');validAmountInput(savings.inp,0,undefined,'.01');
-  let form=el('form','pf-setting-form');form.append(payday.wrap,income.wrap,savings.wrap);if(effectivePrivacy()){income.wrap.hidden=savings.wrap.hidden=true;let reveal=btn('Show planned amounts',()=>{let shown=!income.wrap.hidden;income.wrap.hidden=savings.wrap.hidden=shown;reveal.textContent=shown?'Show planned amounts':'Hide planned amounts'});form.append(reveal)}let save=btn('Save pay cycle',()=>{},'primary');save.type='submit';form.append(save);
-  form.addEventListener('submit',e=>{e.preventDefault();edit(s=>{let p=Number(payday.inp.value);if(!Number.isInteger(p)||p<1||p>31)throw Error('Payday must be between 1 and 31.');s.settings.payday=p;s.settings.expectedIncome=usdMinor(income.inp.value);s.settings.savingsTarget=usdMinor(savings.inp.value);return s})});plan.append(form);
+  let payday=field('Payday (day of month)','number',state.settings.payday);
+  validAmountInput(payday.inp,1,31);
+  let form=el('form','pf-setting-form');form.append(payday.wrap);
+  let save=btn('Save payday',()=>{},'primary');save.type='submit';form.append(save);
+  form.addEventListener('submit',e=>{
+   e.preventDefault();const p=Number(payday.inp.value);
+   if(!Number.isInteger(p)||p<1||p>31){notify('Payday must be between 1 and 31.',true);return}
+   if(p!==state.settings.payday&&!window.confirm('Change payday? All date comparisons will follow the new cycle boundaries.'))return;
+   edit(s=>{s.settings.payday=p;return s},'Payday saved.');
+  });plan.append(form);
+  plan.append(btn('Open Budget',()=>onNavigate('budget')));
  }
 
  if(state){
@@ -527,40 +531,58 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
  // expands independently. Saved fields, confirmations and backup deep links
  // retain their existing handlers; refresh() preserves expanded sections.
  host.className+=' pf-settings-menu';
+ heading.className='page-heading';
+ const back=btn('‹',()=>onNavigate('home'));
+ back.className='back';back.setAttribute('aria-label','Back');
+ heading.replaceChildren(back,el('h1',null,'Settings'));
  const importExport=node(el('div','pf-settings-import-export'),csv,external);
  const sections=[
   ['Money & setup',[
-   ['pay-cycle','Pay cycle',state?'Day '+state.settings.payday:'',plan],
-   ['entry','Transaction entry','',entry],
-   ['currency','Currency Manager','',rates],
-   ['lists','Custom lists','',managers]]],
+   ['pay-cycle','Payday',state?'Day '+state.settings.payday:'Pay cycle start','calendar',plan],
+   ['entry','Transaction entry','Default account','wallet',entry],
+   ['currency','Currency Manager','Currencies and exchange rates','currency',rates]]],
+  ['Organisation',[
+   ['lists','Category Manager','Spending and income categories','list','lists'],
+   ['payees','Payee Manager','Manage payees and spending history','wallet','payees']]],
   ['Preferences',[
-   ['privacy','Privacy',prefs.privacy==='private'?'Private':'Standard',privacy],
-   ['reminders','Reminders',prefs.reminderLeadDays+' days',reminders]]],
+   ['privacy','Privacy',(prefs.privacy==='private'?'Private':'Standard')+' · launch visibility','eye',privacy],
+   ['reminders','Reminders',prefs.reminderLeadDays+' days before due date','bell',reminders]]],
   ['Data & storage',[
-   ['backup','Backup & restore',last?.mode===mode&&last.verifiedAt?'Verified copy':'No verified copy',backup],
-   ['csv','Import & export','CSV',importExport],
-   ['storage','Storage protection','',storage]]],
+   ['backup','Backup & restore',last?.mode===mode&&last.verifiedAt?'Verified copy':'No verified copy','database',backup],
+   ['csv','Import & export','CSV and external transactions','transfer',importExport],
+   ['storage','Storage protection','Local browser storage','shield',storage]]],
   ['Application',[
-   ['demo','Demo data',isDemo?'Active':'Off',demo],
-   ['updates','Application updates','v'+version,updates],
-   ['legal','License & Legal','',legal]]]
+   ['demo','Demo data',isDemo?'Active · fictional records':'Off · explore sample records','flask',demo],
+   ['updates','Application updates','Version '+version,'refresh',updates],
+   ['legal','License & Legal','Terms, privacy and notices','file',legal]]]
  ];
  const groups=sections.map(([title,rows])=>{
-  const group=el('section','pf-setting-card pf-settings-group');
-  group.append(el('h2','pf-settings-group-title',title));
-  for(const [key,label,meta,content] of rows){
+  const group=el('section','more-section pf-settings-group');
+  group.append(el('h2',null,title));
+  const menu=el('div','card more-menu');
+  group.append(menu);
+  for(const [key,label,meta,ico,content] of rows){
    if(!content)continue;
+   if(typeof content==='string'){
+    const row=btn('',()=>onNavigate(content));
+    row.className='list-row more-row pf-settings-menu-row pf-settings-direct-row';
+    row.dataset.settingsRoute=content;
+    const badge=el('span','more-icon');badge.setAttribute('aria-hidden','true');badge.innerHTML=menuIcon(ico);
+    const copy=el('span');copy.append(el('strong',null,label),el('small','muted',meta));
+    const chevron=el('span','more-chevron','›');chevron.setAttribute('aria-hidden','true');
+    row.append(badge,copy,chevron);menu.append(row);continue;
+   }
    const detail=el('details','pf-settings-menu-item');
    detail.dataset.detail='settings:'+key;
-   const summary=el('summary','pf-settings-menu-row');
-   summary.append(el('span','pf-settings-menu-label',label));
-   if(meta)summary.append(el('span','pf-settings-menu-meta',meta));
-   summary.append(el('span','pf-settings-menu-chevron'));
+   const summary=el('summary','list-row more-row pf-settings-menu-row');
+   const badge=el('span','more-icon');badge.setAttribute('aria-hidden','true');badge.innerHTML=menuIcon(ico);
+   const copy=el('span');copy.append(el('strong',null,label),el('small','muted',meta));
+   const chevron=el('span','more-chevron','›');chevron.setAttribute('aria-hidden','true');
+   summary.append(badge,copy,chevron);
    content.className+=' pf-settings-menu-content';
    detail.append(summary,content);
    if(focusSection===key)detail.open=true;
-   group.append(detail);
+   menu.append(detail);
   }
   return group;
  });

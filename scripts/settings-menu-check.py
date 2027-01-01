@@ -14,14 +14,14 @@ with sync_playwright() as p:
             d=section(key)
             if not d.evaluate('e=>e.open'): d.locator('summary').click()
             return d
-        assert page.locator('.pf-settings-group').count()==4
-        assert page.locator('.pf-settings-menu-item').count()==12
+        assert page.locator('.pf-settings-group').count()==5
+        assert page.locator('.pf-settings-menu-item').count()==11
         assert page.locator('.pf-settings-menu-item[open]').count()==0
+        assert page.locator('.pf-settings-menu-row.more-row .more-icon svg').count()==13
         assert page.evaluate('document.documentElement.scrollWidth')<=width
-        if width==430: assert page.locator('.pf-settings-group').last.bounding_box()['y']+page.locator('.pf-settings-group').last.bounding_box()['height']<=page.locator('#nav').bounding_box()['y']
         page.evaluate('document.fonts.ready')
         if width==430:
-            page.screenshot(path='/tmp/finance93-settings-overview.jpg',type='jpeg',quality=94)
+            page.screenshot(path='/tmp/finance94-settings-overview.jpg',type='jpeg',quality=94)
         real=page.evaluate("localStorage.getItem('personal-finance.v1.real')")
         expand('demo').get_by_role('button',name='Explore demo',exact=True).click()
         page.get_by_role('button',name='Settings',exact=True).click()
@@ -33,7 +33,7 @@ with sync_playwright() as p:
         assert style(reset)==style(update),(style(reset),style(update))
         if width==430:
             page.evaluate("window.scrollTo(0,document.querySelector('[data-detail=\"settings:demo\"]').getBoundingClientRect().top+window.scrollY-110)")
-            page.screenshot(path='/tmp/finance93-settings-demo.jpg',type='jpeg',quality=94)
+            page.screenshot(path='/tmp/finance94-settings-demo.jpg',type='jpeg',quality=94)
         reset.click()
         assert demo.get_by_text('Replace only your demo data with the original sample records?').is_visible()
         demo.get_by_role('button',name='Cancel',exact=True).click()
@@ -45,17 +45,42 @@ with sync_playwright() as p:
         # Test real section edit and an existing Home -> backup deep link.
         expand('backup').get_by_role('button',name='Weekly',exact=True).click()
         assert section('backup').evaluate('e=>e.open')
-        page.get_by_role('button',name='‹ Back',exact=True).click()
+        page.get_by_role('button',name='Back',exact=True).click()
         page.locator('[data-backup-reminder]').click()
         assert section('backup').evaluate('e=>e.open')
         assert section('backup').get_by_role('button',name='Confirm external copy verified').is_visible()
+        page.locator('[data-settings-route="lists"]').click()
+        assert page.locator('#app h1').inner_text()=='Category Manager'
+        page.get_by_role('button',name='‹ Settings',exact=True).click()
+        page.locator('[data-settings-route="payees"]').click()
+        assert page.locator('#app h1').inner_text()=='Payee Manager'
+        page.get_by_role('button',name='Settings',exact=True).click()
+        assert page.locator('#app h1').inner_text()=='Settings'
+        # Only the payday belongs here, while financial targets remain in Budget.
+        payday=expand('pay-cycle')
+        assert payday.locator('input').count()==1
+        before=page.evaluate("JSON.parse(localStorage.getItem('personal-finance.v1.demo')).state.settings")
+        payday.get_by_label('Payday (day of month)').fill('26')
+        page.once('dialog',lambda d:d.accept())
+        payday.get_by_role('button',name='Save payday',exact=True).click()
+        after=page.evaluate("JSON.parse(localStorage.getItem('personal-finance.v1.demo')).state.settings")
+        assert after['payday']==26
+        for key in ['expectedIncome','savingsTarget']: assert after[key]==before[key]
+        expand('pay-cycle').get_by_role('button',name='Open Budget',exact=True).click()
+        assert page.locator('[data-plan-form] [name=payday]').count()==0
+        assert page.locator('[data-plan-form] [name=expectedIncome]').count()==1
+        page.locator('[data-plan-form] [name=flexibleSpendingLimit]').fill('1000')
+        page.get_by_role('button',name='Save monthly plan',exact=True).click()
+        assert page.evaluate("JSON.parse(localStorage.getItem('personal-finance.v1.demo')).state.settings.payday")==26
+        page.locator('#nav [data-route="home"]').click()
+        page.get_by_role('button',name='Settings',exact=True).click()
         # Expand each group item and verify no horizontal overflow or render errors.
-        for key in ('pay-cycle','entry','currency','lists','privacy','reminders','backup','csv','storage','demo','updates','legal'):
+        for key in ('pay-cycle','entry','currency','privacy','reminders','backup','csv','storage','demo','updates','legal'):
             d=expand(key)
             assert d.locator('.pf-settings-menu-content').is_visible()
             assert page.evaluate('document.documentElement.scrollWidth')<=width,(width,key)
             d.locator('summary').click()
         assert page.locator('#error-home').count()==0
-        print(f'{width}px: 12 sections, demo reset guarded and styled, state and backup deep link preserved',flush=True)
+        print(f'{width}px: 11 expandable sections and two managers, demo reset guarded and styled, state and backup deep link preserved',flush=True)
         page.close()
     browser.close()

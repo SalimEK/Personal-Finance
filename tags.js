@@ -42,7 +42,7 @@ export function renderTags(root,ctx,selectedKey,selectedYear='all'){
  const s=ctx.state,asOf=ctx.date||s.settings?.demoDate||today(),year=selectedYear==='all'||/^\d{4}$/.test(String(selectedYear))?String(selectedYear):'all';
  const rows=tagTotals(s,{asOf,year}),selected=rows.find(r=>r.key===selectedKey);
  const nav=(key,tagYear=year)=>ctx.navigate('tags',{...(key?{tagKey:key}:{}),tagYear});
- const back='<button type="button" class="v-quiet" data-tags-back>‹ '+(selected?'Tags':'More')+'</button>';
+ const back='<button type="button" class="v-quiet" data-tags-back>‹ '+(selected?'Tags':'Insights')+'</button>';
  const header='<header>'+back+'<h1>'+esc(selected?.name||'Tags')+'</h1><p>'+esc(selected?'Spending tagged with '+selected.name+'.':'Group expenses across categories, for occasions and projects.')+'</p></header>';
  const manage=selected&&!isPresetTag(selected.name)?'<details class="v-card v-tag-manage"><summary>Manage tag</summary><form data-tag-rename class="v-form"><label>Rename<input name="name" required maxlength="80" value="'+esc(selected.name)+'"></label><button class="v-primary" type="submit">Rename</button></form>'+
   (rows.length>1?'<form data-tag-merge class="v-form"><label>Merge into<select name="target" required><option value="">Choose another tag…</option>'+rows.filter(r=>r.key!==selected.key).map(r=>'<option value="'+esc(r.name)+'">'+esc(r.name)+'</option>').join('')+'</select></label><button class="v-quiet" type="submit">Merge tags</button></form>':'')+

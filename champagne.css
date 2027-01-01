@@ -312,7 +312,7 @@ body[data-page="activity"] .v-month{background:linear-gradient(145deg,#eee7da,#f
 
 #nav button[data-route="entry"]{position:relative;gap:0!important}
 #nav .add-icon{width:40px!important;height:40px!important;padding:9px!important;display:grid;place-items:center;position:relative}
-body[data-page="home"] #nav .add-icon,body[data-page="accounts"]:has(.pf-account-list) #nav .add-icon{width:34px!important;height:34px!important;padding:7px!important}
+@media(max-width:600px){#nav .add-icon{width:34px!important;height:34px!important;padding:7px!important}}
 #nav .add-icon svg{width:100%;height:100%}
 #nav .add-icon{background:var(--finance-highlight-fill)!important;box-shadow:2px 3px 5px #69523044,inset 1px 1px 2px #ffffff55!important;color:#30200e!important}
 #nav button[data-route="entry"] > span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -336,27 +336,34 @@ body[data-page="home"] #nav .add-icon,body[data-page="accounts"]:has(.pf-account
 /* Compress the advanced plan without changing input sizes or the existing theme. */
 .v-plan-advanced summary{font-weight:700;color:var(--accent);cursor:pointer;padding:5px 0}.v-plan-advanced[open]{display:grid;gap:7px}.v-plan-advanced .v-grid2{margin-top:7px}
 
-/* Settings overview: grouped, independently expandable rows; existing form
-   controls retain the approved champagne material at every level. */
+/* Settings uses the same More menu section, card, row, icon and chevron
+   components. Compact spacing keeps navigation readable with minimal scroll. */
 .pf-settings.pf-settings-menu{padding-top:0;padding-bottom:0}
-.pf-settings-menu .pf-settings-heading{margin-bottom:12px}
-.pf-settings-menu .pf-settings-group{gap:0;padding:6px 14px 3px;margin-bottom:9px;border-radius:19px}
-.pf-settings-menu .pf-settings-group-title{font-size:14px;font-weight:750;color:var(--accent);padding:0 2px 1px}
-.pf-settings-menu-item+.pf-settings-menu-item{border-top:1px solid #94784d26}
-.pf-settings-menu-row{display:flex;align-items:center;min-height:44px;gap:8px;cursor:pointer;list-style:none;padding:6px 2px;box-sizing:border-box}
+.pf-settings-menu .page-heading{margin-bottom:14px}
+.pf-settings-menu .page-heading h1{font-size:24px}
+.pf-settings-menu .more-section{margin-bottom:12px}
+.pf-settings-menu .more-section h2{font-size:13px;font-weight:750;letter-spacing:.02em;margin:0 4px 7px;color:var(--accent)}
+.pf-settings-menu .more-menu{padding:3px 14px}
+.pf-settings-menu-item+.pf-settings-menu-item{border-top:1px solid #e9dfd0}
+.pf-settings-menu-row{list-style:none;cursor:pointer;padding:7px 1px;min-height:52px;box-sizing:border-box;border:0!important}
 .pf-settings-menu-row::-webkit-details-marker{display:none}
-.pf-settings-menu-label{font-size:15px;font-weight:650;color:var(--ink);flex:1;min-width:0}
-.pf-settings-menu-meta{font-size:12px;color:var(--muted);text-align:right}
-.pf-settings-menu-chevron{display:block;flex:none;width:7px;height:7px;border-right:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:rotate(-45deg);margin-inline:3px 4px;transition:transform .15s}
-.pf-settings-menu-item[open]>.pf-settings-menu-row .pf-settings-menu-chevron{transform:rotate(45deg)}
-.pf-settings-menu-item[open]>.pf-settings-menu-row .pf-settings-menu-label{color:var(--accent)}
+.pf-settings-menu-row .more-chevron{display:block;text-align:center;transition:transform .15s}
+.pf-settings-menu-item[open]>.pf-settings-menu-row .more-chevron{transform:rotate(90deg)}
 .pf-settings-menu .pf-settings-menu-content{background:none;box-shadow:none;border:0;border-radius:0;padding:5px 2px 14px;margin:0;gap:10px;scroll-margin-top:calc(var(--app-safe-top) + 15px)}
 .pf-settings-menu .pf-settings-menu-content>h2{display:none}
 .pf-settings-menu .pf-setting-notice{top:calc(var(--app-safe-top) + 6px)}
 .pf-settings-menu .pf-setting-footer{padding-top:0}
-@media(max-width:360px){.pf-settings-menu .pf-settings-group{padding-inline:11px}.pf-settings-menu-label{font-size:14px}.pf-settings-menu-meta{font-size:11px}}
-
 .pf-settings-menu .pf-settings-import-export{display:grid;gap:12px}
 .pf-settings-menu .pf-settings-import-export>.pf-setting-card{background:none;box-shadow:none;border:0;margin:0;padding:0;gap:10px}
 .pf-settings-menu .pf-settings-import-export>.pf-setting-card+.pf-setting-card{border-top:1px solid #94784d26;border-radius:0;padding-top:12px}
 .pf-settings-menu .pf-settings-import-export>.pf-setting-card>h2{font-size:15px;color:var(--accent)}
+
+/* One continuous champagne surface behind the pinned bar, including the
+   iPhone bottom safe area. Scrollable content remains accessible above it. */
+body:has(#nav:not([hidden])):not(:has(.pf-account-editor,.pf-account-reconcile))::after{
+ content:"";position:fixed;z-index:19;pointer-events:none;left:0;right:0;bottom:0;
+ height:calc(var(--nav-bottom) + var(--nav-height) + 6px);
+ background:linear-gradient(to bottom,#f3ece100,#f3ece1 10px,#f3ece1);
+}
+
+.pf-settings-menu-item+.pf-settings-direct-row,.pf-settings-direct-row+.pf-settings-direct-row,.pf-settings-direct-row+.pf-settings-menu-item{border-top:1px solid #e9dfd0!important}

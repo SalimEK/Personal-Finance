@@ -86,7 +86,7 @@ export function renderFinancialHealth(root,ctx){
   const chart=lineChart(worth,p=>p.netWorth,ctx,'Reconstructed net worth history');
   const account=s.accounts.find(a=>a.id===accountId);
   const opts=(rows,value)=>rows.map(([key,label])=>'<option value="'+e(key)+'"'+(String(key)===String(value)?' selected':'')+'>'+e(label)+'</option>').join('');
-  root.innerHTML='<header><button type="button" class="v-quiet" data-health-back>‹ More</button><h1>Financial health</h1><p>See how your wealth and savings develop over time.</p></header>'+
+  root.innerHTML='<header><button type="button" class="v-quiet" data-health-back>‹ Insights</button><h1>Financial health</h1><p>See how your wealth and savings develop over time.</p></header>'+
    card('<div class="v-row"><h2>History</h2><label>Show<select data-health-period>'+opts([[3,'3 months'],[6,'6 months'],[12,'12 months']],count)+'</select></label></div><p>Current period through '+e(dateLabel(date))+'. Earlier periods use their recorded closing balances.</p>')+
    card(details('Net worth & account balances','<div class="v-grid2">'+metric('Assets',money(now.assets,ctx))+metric('Liabilities',money(now.liabilities,ctx))+metric('Net worth',money(now.netWorth,ctx))+'</div>'+chart+
     '<p>Reconstructed from saved opening balances and ledger movements, valued using current account exchange rates (not historical market prices). Missing valuation rates are shown as unavailable.</p>'+

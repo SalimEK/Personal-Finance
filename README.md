@@ -230,3 +230,6 @@ Monthly spending plan with independent flexible spending ceiling, known-bill res
 
 ### Build 93 — 1.0.92
 Compact Settings index with twelve expandable rows grouped into Money & setup, Preferences, Data & storage, and Application. All existing forms and confirmation safeguards retained; mobile backup deep link opens its section. Demo reset button matches Check for updates. No data migration.
+
+### Build 94 — 1.0.93
+Renames More to Insights with a matching line-chart icon, four financial groups and contextual return labels. Category and Payee Managers now have direct Settings links, and payday is edited in Settings while monthly targets remain in Budget. Settings shares the Insights menu cards, icons and chevrons. Primary navigation uses the same pinned size, safe area, and centered gold plus across routes; Insights has no parent arrow. No data migration.
