@@ -157,12 +157,17 @@ test('fully populated 14-account, 12-month forecast reconciles native balances a
  assert.equal(JSON.stringify(s),before);
 });
 
-test('forecast uses an independent flexible ceiling and estimates only additional planned bills',()=>{
+test('forecast uses actual recurring bills and category estimates rather than obsolete caps',()=>{
  const s=base();bill(s);s.settings.flexibleSpendingLimit=25000;s.settings.plannedBillsTotal=80000;s.budgets={groceries:10000};
  const r=cashFlowForecast(s,{date,months:1,includeIncome:false,includeFlexible:true});
- const extras=r.commitments.filter(e=>e.kind==='planned');
- assert.equal(extras.length,1);assert.equal(extras[0].amount,20000);assert.equal(extras[0].estimated,true);
- assert.equal(extras[0].accountId,null);
- assert.ok(r.flexible.reduce((n,e)=>n+e.amount,0)>=25000);
+ assert.equal(r.commitments.filter(e=>e.kind==='planned').length,0);
+ assert.ok(r.flexible.reduce((n,e)=>n+e.amount,0)>0);
+ assert.ok(r.flexible.reduce((n,e)=>n+e.amount,0)<25000);
  assert.equal(s.transactions.length,0);
+});
+test('future income scenario override never changes actual balances or saved estimate',()=>{
+ const s=base(),before=JSON.stringify(s);
+ const r=cashFlowForecast(s,{date,months:1,expectedIncome:123400});
+ assert.equal(r.income[0].amount,123400);assert.equal(JSON.stringify(s),before);
+ assert.equal(cashFlowForecast(s,{date,months:1,expectedIncome:0}).income.length,0);
 });

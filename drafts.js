@@ -3,7 +3,7 @@ export const isFinanceStorageEvent=event=>event?.key===null||typeof event?.key==
 export function editScope(el){
  if(!el?.closest)return null;
  const form=el.closest('form');
- if((form?.matches?.('.pf-entry-form')||form?.matches?.('[data-recurrence-setup]')))return 'entry-or-account-form'; // redrawn on currency/account changes
+ if((form?.matches?.('.pf-entry-form')||form?.matches?.('[data-recurrence-setup]')||form?.matches?.('[data-next-estimate-form]')||form?.matches?.('[data-category-warning-form]')))return 'entry-or-account-form'; // redrawn on currency/account changes
  return form||el.closest('.pf-draft-field-group')||el.closest('.pf-setting-list-row')||el.closest('[data-detail]')||el.closest('.pf-setting-card')||null;
 }
 export function createDraftGuard(confirm=message=>window.confirm(message)){

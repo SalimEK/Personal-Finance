@@ -253,3 +253,10 @@ Keep the approved Home and account-list layout unchanged. On mobile scrolling sc
 - Fixed and variable recurring bills share one schedule. Variable estimates appear on the calendar and never auto-post; optional last-three-payment averages support future estimates.
 - Budget uses actual received income, confirmed bills (paid actuals + unpaid fixed), unpaid variable estimates and desired savings to show the spending allowance and remainder. Existing reserves and caps remain protected.
 - Insights is reporting only. Recurring bills live under Budget; income/reimbursements under Activity; favourites in Add; tags in Settings.
+
+### Build 101 — 1.0.100
+- Confirm or override the next estimated variable bill after an actual payment. The confirmation is saved atomically with the payment, applied only to the next due date, and never changes smart estimation for later bills.
+- Monthly spending estimates show the remaining allocation above category bars and recalculate the total and row balances while editing.
+- Category estimates are envelopes rather than a second global cap; unallocated money covers category overages and unestimated expenses. Warn before saving over-budget transactions and flag only uncovered reserve shortages in the concise plan.
+- Carryover is shown in the main plan and rolls actual unused funds forward, with a separate transfer to savings. Forecast income moves to Insights. Legacy caps, manual aggregate bill reserves and buffers are no longer applied; old data remains intact.
+- Final allowance uses two cards and three progress bars; one scope control replaces advanced settings.

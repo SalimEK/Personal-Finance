@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createState,demoState,addTransaction} from './core.js';
-import {renderView,reportWindows,calendarHeatLevel,readMonthlyPlan,applyMonthlyPlan} from './views.js';
+import {renderView,reportWindows,calendarHeatLevel,readMonthlyPlan,applyMonthlyPlan,categoryAllocationBalance} from './views.js';
 function screen(){return {classList:{add(){}},querySelectorAll(){return []},querySelector(){return null},innerHTML:'',prepend(){throw Error('Rendering unexpectedly failed')}}}
 function render(name,state,extra={}){const root=screen();renderView(name,root,{state,date:state.settings.demoDate||'2026-12-28',privacy:false,onChange(){},navigate(){},openEntry(){},...extra});return root.innerHTML}
 test('all detail screens render using both empty and demo data',()=>{
@@ -161,13 +161,13 @@ test('calendar marks the current date independently from selection and privacy',
  }
 });
 
-test('budget distinguishes planned spending balance from available cash, and hides both in privacy mode',()=>{
- const s=demoState();s.settings.flexibleSpendingLimit=80000;s.settings.plannedBillsTotal=160000;
+test('budget removes obsolete settings and keeps amounts hidden in privacy mode',()=>{
+ const s=demoState();s.settings.flexibleSpendingLimit=80000;s.settings.plannedBillsTotal=160000;s.settings.buffer=10000;
  const html=render('budget',s);
- assert.match(html,/Monthly spending plan/);assert.match(html,/name="plannedBillsTotal"[^>]*value="1600"/);assert.match(html,/name="flexibleSpendingLimit"[^>]*value="800"/);
- assert.match(html,/Spending allowance remaining<\/p><strong[^>]*>\$728/);
- assert.match(html,/Recurring bills →/);assert.match(html,/Category limits together exceed/);
- assert.match(html,/class="v-value">\$578/);assert.doesNotMatch(render('budget',s,{privacy:true}),/name="plannedBillsTotal"|\$578|\$728/);
+ assert.match(html,/Monthly spending plan/);assert.doesNotMatch(html,/name="(?:plannedBillsTotal|flexibleSpendingLimit|buffer|expectedIncome)"|Advanced plan settings/);
+ assert.match(html,/Spending allowance remaining<\/p><strong[^>]*>\$934/);
+ assert.match(html,/Recurring bills →/);assert.match(html,/Carryover \(USD\)/);
+ assert.doesNotMatch(render('budget',s,{privacy:true}),/name="carryover"|\$934/);
 });
 
 test('Budget overview heading precedes cycle summary in both privacy modes',()=>{
@@ -181,13 +181,12 @@ test('monthly plan shows all calculated totals, preserves old manual overrides a
  assert.match(html,/data-plan-variable>\$144/);
  assert.match(html,/Desired savings \(USD\)/);
  assert.match(html,/data-plan-preview-amount[^>]*>\$1,156/);
- assert.match(html,/\$222 spent · \$934 remaining/);
- const f=new FormData();for(const [k,v] of Object.entries({expectedIncome:'3200',savingsTarget:'650',carryover:'0',buffer:'0',plannedBillsTotal:'',flexibleSpendingLimit:''}))f.set(k,v);
- let plan=readMonthlyPlan(f);assert.equal(plan.plannedBillsTotal,null);assert.equal(plan.flexibleSpendingLimit,null);
- applyMonthlyPlan(s,'2026-12-27',plan,'ongoing');assert.equal(s.settings.plannedBillsTotal,null);assert.equal(s.budgetPeriods['2026-12-27'].flexibleSpendingLimit,null);
- f.set('flexibleSpendingLimit','0');plan=readMonthlyPlan(f);assert.equal(plan.flexibleSpendingLimit,0);
- applyMonthlyPlan(s,'2026-12-27',plan,'once');assert.equal(s.settings.flexibleSpendingLimit,null);assert.equal(s.budgetPeriods['2026-12-27'].flexibleSpendingLimit,0);
- f.set('flexibleSpendingLimit','');assert.equal(readMonthlyPlan(f).flexibleSpendingLimit,null);
+ assert.match(html,/aria-valuetext="\$222 spent, \$934 remaining"/);
+ const f=new FormData();f.set('savingsTarget','650');f.set('carryover','100');
+ const plan=readMonthlyPlan(f);assert.deepEqual(plan,{savingsTarget:65000,carryover:10000});
+ applyMonthlyPlan(s,'2026-12-27',plan,'ongoing');assert.equal(s.settings.carryover,0);assert.equal(s.budgetPeriods['2026-12-27'].carryover,10000);assert.equal(s.settings.expectedIncome,320000);
+ f.set('savingsTarget','700');f.set('carryover','200');
+ applyMonthlyPlan(s,'2026-12-27',readMonthlyPlan(f),'once');assert.equal(s.settings.savingsTarget,65000);assert.equal(s.budgetPeriods['2026-12-27'].savingsTarget,70000);assert.equal(s.budgetPeriods['2026-12-27'].carryover,20000);
 });
 test('monthly plan updates confirmed bills and allowance when actual bills are paid',()=>{
  const s=demoState();
@@ -195,11 +194,22 @@ test('monthly plan updates confirmed bills and allowance when actual bills are p
  s.budgetPeriods['2026-12-27'].budgets.groceries+=5000;
  let html=render('budget',s);assert.match(html,/data-plan-confirmed>\$1,260/);assert.match(html,/data-plan-variable>\$144/);assert.match(html,/data-plan-preview-amount[^>]*>\$1,146/);
  s.settings.plannedBillsTotal=150000;s.settings.flexibleSpendingLimit=0;html=render('budget',s);
- assert.match(html,/name="plannedBillsTotal"[^>]*value="1500"[^>]*>/);assert.match(html,/name="flexibleSpendingLimit"[^>]*value="0"[^>]*>/);
- assert.match(html,/class="v-value">\$0/);
+ assert.doesNotMatch(html,/name="(?:plannedBillsTotal|flexibleSpendingLimit)"/);assert.match(html,/class="v-value">\$924/);
 });
 test('variable estimates are distinguished on the calendar and bill list',()=>{
  const s=demoState(),html=render('activity',s,{selectedDate:'2027-01-05'});
  assert.match(html,/~ Includes variable estimate/);assert.match(html,/estimated variable bill/);assert.match(html,/Est\. \$55/);
  const bills=render('bills',s);assert.match(bills,/Variable recurring bills/);assert.match(bills,/Est\. \$89/);
+});
+
+test('monthly spending estimates expose the allowance, allocated total and unallocated remainder',()=>{
+ const s=demoState(),html=render('budget',s);
+ assert.match(html,/Monthly spending estimates/);assert.match(html,/data-allocation-total>\$1,200/);assert.match(html,/data-allocation-balance class="v-negative">-\$88/);
+ assert.match(html,/data-plan-allocation-warning[^>]*>Plan shortfall \$88/);assert.match(html,/data-plan-category-total>\$1,200/);assert.match(html,/data-plan-reserve-amount[^>]*>\$0/);assert.match(html,/aria-valuetext="\$44 spent, \$44 over"/);assert.match(html,/data-category-estimate-remaining[^>]*>\$307 remaining/);
+ assert.deepEqual(categoryAllocationBalance(115600,{groceries:35000,fuel:20000,other:30000}),{allocated:85000,remaining:30600});
+ assert.deepEqual(categoryAllocationBalance(115600,{groceries:40000,fuel:20000,other:30000}),{allocated:90000,remaining:25600});
+ assert.deepEqual(categoryAllocationBalance(115600,{groceries:0}),{allocated:0,remaining:115600});
+ assert.throws(()=>categoryAllocationBalance(115600,{groceries:-1}));
+ assert.throws(()=>categoryAllocationBalance(115600,{groceries:Number.MAX_SAFE_INTEGER,fuel:1}));
+ assert.doesNotMatch(render('budget',s,{privacy:true}),/data-allocation-total|\$1,200/);
 });

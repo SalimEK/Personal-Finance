@@ -51,11 +51,11 @@ function flexibleEvents(s,date,end){
  }
  return events;
 }
-function incomeEvents(s,date,end,accountId){
+function incomeEvents(s,date,end,accountId,expectedIncome){
  const events=[];
  for(let day=C.cycleFor(date,s.settings.payday).next;day<=end;day=C.cycleFor(day,s.settings.payday).next){
   // The pay cycle underway (including today's payday) is never added again.
-  const amount=s.budgetPeriods?.[day]?.expectedIncome??s.settings.expectedIncome??0;
+  const amount=expectedIncome??s.budgetPeriods?.[day]?.expectedIncome??s.settings.expectedIncome??0;
   if(amount>0)events.push({id:'income@'+day,type:'income',date:day,name:'Estimated payday income',amount,currency:'USD',accountId,estimated:true});
  }
  return events;
@@ -111,7 +111,8 @@ export function cashFlowForecast(s,options={}){
   const extra=current?C.derive(s,date).additionalBillReserve:Math.max(0,plan.plannedBills-sum(C.occurrences(s,cy.start,cy.end,date).filter(o=>o.status!=='skipped'),o=>o.usdMinor));
   if(extra)commitments.push({id:'planned-bills@'+cy.start,type:'commitment',name:'Additional planned bills',date:cy.end,amount:extra,currency:'USD',accountId:null,estimated:true,kind:'planned'});
  }
- const income=includeIncome?incomeEvents(s,date,end,incomeAccountId):[],flexible=includeFlexible?flexibleEvents(s,date,end):[];
+ if(options.expectedIncome!==undefined&&options.expectedIncome!==null&&(!Number.isSafeInteger(options.expectedIncome)||options.expectedIncome<0))throw Error('Enter a valid expected income.');
+ const income=includeIncome?incomeEvents(s,date,end,incomeAccountId,options.expectedIncome):[],flexible=includeFlexible?flexibleEvents(s,date,end):[];
  const events=[...commitments,...income,...flexible].sort((a,b)=>a.date.localeCompare(b.date)||a.type.localeCompare(b.type)||a.id.localeCompare(b.id));
  const byDate=new Map();
  for(const ev of events){if(!byDate.has(ev.date))byDate.set(ev.date,[]);byDate.get(ev.date).push(ev);}
@@ -241,7 +242,7 @@ function scheduleMarkup(ctx,r){
 /** Integrate via renderForecast(app,ctx,route); use existing pf-view styling. */
 export function renderForecast(root,ctx,params={}){
  const date=ctx.date||ctx.state.settings.demoDate||C.today(),state=ctx.state;
- let selection={date,months:MONTHS.includes(Number(params.forecastMonths))?Number(params.forecastMonths):6,fx:params.forecastFx??state.settings.fx??'',includeIncome:params.forecastIncome!==false,includeFlexible:!!params.forecastFlexible,incomeAccountId:params.forecastIncomeAccount||null};
+ let selection={date,months:MONTHS.includes(Number(params.forecastMonths))?Number(params.forecastMonths):6,fx:params.forecastFx??state.settings.fx??'',includeIncome:params.forecastIncome!==false,includeFlexible:!!params.forecastFlexible,incomeAccountId:params.forecastIncomeAccount||null,expectedIncome:params.forecastExpectedIncome??null};
  const validAccounts=state.accounts.filter(a=>!isClosed(a));
  const extraCodes=C.availableCurrencies(state).filter(c=>c!=='USD'&&c!=='LBP');
  selection.rates=Object.fromEntries(extraCodes.map(c=>[c,params.forecastRates?.[c]??C.currencyRate(state,c)]));
@@ -252,17 +253,20 @@ export function renderForecast(root,ctx,params={}){
   root.innerHTML='<header><button type="button" class="v-quiet" data-forecast-back>‹ Insights</button><h1>Cash-flow forecast</h1><p>See how bills and your expected income might affect balances. This is a scenario, never a posted payment.</p></header>'+
   card('<h2>Scenario assumptions</h2><div class="v-grid2"><label>Horizon<select data-forecast-months>'+options(MONTHS.map(n=>[n,n+' month'+(n===1?'':'s')]),selection.months)+'</select></label><label>LBP per USD<input data-forecast-fx inputmode="decimal" autocomplete="off" placeholder="Optional rate" value="'+esc(selection.fx)+'"></label></div>'+extraCodes.map(c=>'<label>'+esc(c)+' per USD<input data-forecast-rate-'+c+' inputmode="decimal" autocomplete="off" placeholder="Optional rate" value="'+esc(selection.rates[c]||'')+'"></label>').join('')+
   '<label class="v-check"><input type="checkbox" data-forecast-income '+(selection.includeIncome?'checked':'')+'> Include expected income on future paydays</label>'+
-  '<label>Estimated income receiving account<select data-forecast-income-account '+(!selection.includeIncome?'disabled':'')+'>'+options([['','Unassigned · combined only'],...validAccounts.map(a=>[a.id,a.name+' · '+a.currency])],selection.incomeAccountId||'')+'</select></label><p>Income starts only at the next future payday. Already-recorded income is in your opening balances. Income is estimated from the pay-cycle plan; leave unassigned unless you know where it lands.</p>'+
-  '<label class="v-check"><input type="checkbox" data-forecast-flexible '+(selection.includeFlexible?'checked':'')+'> Include estimated flexible budget spending</label><p>Flexible estimates use the remaining current-cycle budget and configured future budgets. Additional known-bill reserves appear as unassigned cycle-end estimates. Transfers, savings targets and other unscheduled purchases are not assumed. No changes are saved.</p>'+
+  '<label>Expected income per future payday (USD)<input data-forecast-income-estimate inputmode="decimal" autocomplete="off" value="'+esc(ctx.privacy&&selection.expectedIncome===null?'':C.currencyInput(selection.expectedIncome??state.settings.expectedIncome??0,'USD'))+'"></label><button type="button" class="v-quiet" data-forecast-save-income>Save as forecast default</button>'+
+  '<label>Estimated income receiving account<select data-forecast-income-account '+(!selection.includeIncome?'disabled':'')+'>'+options([['','Unassigned · combined only'],...validAccounts.map(a=>[a.id,a.name+' · '+a.currency])],selection.incomeAccountId||'')+'</select></label><p>Income starts only at the next future payday. Already-recorded income is in your opening balances. Expected income is a forecast only, not current available money. Leave unassigned unless you know where it lands.</p>'+
+  '<label class="v-check"><input type="checkbox" data-forecast-flexible '+(selection.includeFlexible?'checked':'')+'> Include estimated flexible budget spending</label><p>Flexible estimates use the remaining current-cycle budget and configured future budgets. Transfers, savings targets and other unscheduled purchases are not assumed. Recalculating does not save or post anything.</p>'+
   '<p class="v-error" data-forecast-error hidden role="alert"></p><button type="button" class="v-primary" data-forecast-apply>Recalculate forecast</button>')+
   summaryMarkup(ctx,r)+commitmentsMarkup(state,date,ctx)+monthlyMarkup(ctx,r)+accountMarkup(ctx,r)+scheduleMarkup(ctx,r);
   const q=selector=>root.querySelector(selector);
   q('[data-forecast-back]')?.addEventListener('click',()=>ctx.navigate('more'));
   q('[data-forecast-bills]')?.addEventListener('click',()=>ctx.navigate('bills'));
   q('[data-forecast-income]')?.addEventListener('change',event=>{const account=q('[data-forecast-income-account]');if(account)account.disabled=!event.target.checked;});
+  const incomeEstimate=()=>{const raw=String(q('[data-forecast-income-estimate]')?.value??'').trim();if(!raw)return null;const n=C.parseMoney(raw,'USD');if(n<0)throw Error('Enter a nonnegative estimate.');return n;};
+  q('[data-forecast-save-income]')?.addEventListener('click',()=>{try{const draft=structuredClone(state);const amount=incomeEstimate();if(amount===null)throw Error('Enter your expected income first.');draft.settings.expectedIncome=amount;ctx.onChange(draft);ctx.announce?.('Forecast income default saved.');}catch(error){const el=q('[data-forecast-error]');el.hidden=false;el.textContent=error.message;}});
   q('[data-forecast-apply]')?.addEventListener('click',()=>{
    const draft={date,months:Number(q('[data-forecast-months]').value),fx:q('[data-forecast-fx]').value,rates:Object.fromEntries(extraCodes.map(c=>[c,q('[data-forecast-rate-'+c+']')?.value??''])),includeIncome:q('[data-forecast-income]').checked,includeFlexible:q('[data-forecast-flexible]').checked,incomeAccountId:q('[data-forecast-income-account]').value||null};
-   try{cashFlowForecast(state,draft);selection=draft;draw();}
+   try{draft.expectedIncome=incomeEstimate();cashFlowForecast(state,draft);selection=draft;draw();}
    catch(error){const el=q('[data-forecast-error]');if(el){el.hidden=false;el.textContent=error.message;}else ctx.announce?.(error.message);}
   });
  }

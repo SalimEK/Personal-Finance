@@ -85,7 +85,7 @@ test('verify existing expense via visible selection does not post twice; unlink 
 });
 test('declined add-to-bill offer leaves it pending and warns on new posting',async()=>{
  const C=await import('./core.js');const s=demoState();const h=harness(s);const n=s.transactions.length;
- globalThis.window={confirm:()=>false};
+ globalThis.window={confirm:message=>message.includes('Save anyway?')};
  try{
   renderEntry(h.root,h.ctx,{type:'expense',accountId:'bank'});h.root.set('amount','45');h.root.set('payee','Internet');h.root.set('categoryId','bills');h.root.submit();
   assert.equal(h.state.transactions.length,n+1);
@@ -623,12 +623,12 @@ test('currency warning prevents a mistaken USD amount from changing any records 
   const tx=h.state.transactions.at(-1);
   assert.equal(tx.amount,10000000);assert.equal(tx.currency,'USD');
   assert.equal(h.state.transactions.length,before.transactions.length+1);
-  assert.equal(prompts.length,2);
+  assert.equal(prompts.filter(x=>x.includes('Currency check')).length,2);
  }finally{delete globalThis.window}
 });
 test('ordinary USD and actual LBP amounts do not trigger currency confirmation',()=>{
  const h=harness(demoState());let prompts=0;
- globalThis.window={confirm:()=>{prompts++;return true}};
+ globalThis.window={confirm:message=>{if(message.includes('Currency check'))prompts++;return true}};
  try{
   renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries',accountId:'cash'});
   h.root.set('amount','9999.99');h.root.set('payee','USD QA vendor');h.root.submit();
@@ -642,7 +642,7 @@ test('ordinary USD and actual LBP amounts do not trigger currency confirmation',
 });
 test('currency confirmation checks calculator result and edited amount, not unchanged large transactions',()=>{
  const h=harness(demoState());let prompts=0,allow=false;
- globalThis.window={confirm:message=>{assert.match(message,/Currency check/);prompts++;return allow}};
+ globalThis.window={confirm:message=>{if(!message.includes('Currency check'))return true;prompts++;return allow}};
  try{
   renderEntry(h.root,h.ctx,{type:'expense',categoryId:'groceries',accountId:'cash'});
   h.root.set('amount','5000+5000');h.root.set('payee','Calculator QA vendor');h.root.submit();

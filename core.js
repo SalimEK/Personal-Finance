@@ -417,9 +417,11 @@ function normaliseEntry(s,input,existing={}){
     const expected=convertMoney(accountAmount,account.currency,target.currency,e.fx);
     e.toAmount=e.toAmount??expected;int(e.toAmount,'Destination amount');ensure(e.toAmount>0,'Destination amount must be greater than zero.');
     if(account.currency===target.currency)ensure(e.toAmount===accountAmount,'Same-currency transfers must balance.');
-    e.savingsContribution=Boolean(e.savingsContribution);delete e.categoryId;delete e.subcategory;delete e.refundOf;
+    e.savingsContribution=Boolean(e.savingsContribution);
+    if(e.carryoverSavings!==undefined)ensure(typeof e.carryoverSavings==='boolean','Invalid carryover savings flag.');
+    if(e.carryoverSavings){ensure(!['savings','reserve'].includes(account.kind)&&['savings','reserve'].includes(findAcc(s,e.toAccountId).kind),'Carryover must be moved from a spendable account to savings.');e.carryoverSavings=true;e.savingsContribution=false;}else delete e.carryoverSavings;delete e.categoryId;delete e.subcategory;delete e.refundOf;
   }else{
-    delete e.toAccountId;delete e.toAmount;delete e.savingsContribution;
+    delete e.toAccountId;delete e.toAmount;delete e.savingsContribution;delete e.carryoverSavings;
     if(e.type==='expense'||e.type==='refund'){
       const cat=findCat(s,e.categoryId);if(e.subcategory)ensure(cat.subcategories.includes(e.subcategory),'Invalid subcategory.'); else delete e.subcategory;
       if(e.type==='refund' && e.refundOf){
@@ -442,7 +444,7 @@ function normaliseEntry(s,input,existing={}){
     ensure(!e.occurrenceId&&!e.allocations&&!e.cashChange&&!e.tipAmount&&!e.reimbursementExpectedUSD&&!e.refundOf&&!e.reimbursement,'Linked transfer fee cannot contain another linked operation.');
   }else delete e.transferFeeOf;
   if(e.type==='adjustment')ensure(['increase','decrease'].includes(e.direction),'Choose adjustment direction.');else delete e.direction;
-  if(e.occurrenceId)ensure(e.type==='expense','Only expenses can settle a bill occurrence.');else {delete e.occurrence;delete e.autoRecorded;}
+  if(e.occurrenceId)ensure(e.type==='expense','Only expenses can settle a bill occurrence.');else {delete e.occurrence;delete e.autoRecorded;delete e.nextVariableEstimate;}
   if(e.autoRecorded!==undefined)ensure(e.autoRecorded===true&&e.occurrenceId,'Invalid automatic recording marker.');
   normaliseIncomeClassification(s,e,existing);
   normaliseReceipts(e);
@@ -512,15 +514,24 @@ export function variableBillEstimate(s,b,asOf=stateDate(s),before='9999-12-31'){
  const divisor=BigInt(rows.length),total=rows.reduce((n,t)=>n+BigInt(t.amount),0n);
  return {amount:Number((total+divisor/2n)/divisor),count:rows.length};
 }
+function confirmedVariableEstimate(s,o,asOf){
+ if(o.amountType!=='variable')return o;
+ const prior=s.transactions.filter(t=>t.type==='expense'&&t.occurrence?.billId===o.billId&&t.occurrence.dueDate<o.dueDate&&t.date<=asOf&&t.nextVariableEstimate?.dueDate===o.dueDate&&t.nextVariableEstimate.currency===o.currency)
+  .sort((a,b)=>b.occurrence.dueDate.localeCompare(a.occurrence.dueDate)||b.date.localeCompare(a.date)||(b.updatedAt||'').localeCompare(a.updatedAt||''))[0];
+ const base=o.estimateBaseAmount??o.amount;
+ if(!prior){if(o.estimateConfirmed&&o.estimateBaseAmount!==undefined){const plain={...o,amount:base,usdMinor:usdValue(base,o.currency,o.fx)};delete plain.estimateConfirmed;delete plain.estimateBaseAmount;return plain;}return o;}
+ const amount=prior.nextVariableEstimate.amount;
+ return {...o,amount,usdMinor:usdValue(amount,o.currency,o.fx),estimateConfirmed:true,estimateBaseAmount:base};
+}
 function occurrenceFromBill(s,b,d,asOf=stateDate(s)){
   const amount=b.kind==='installment'?installmentSchedule(b).find(x=>x.date===d)?.amount:b.amountType==='variable'?variableBillEstimate(s,b,asOf,d).amount:b.amount;
   const customWindow=b.frequency==='custom'&&['days','weeks'].includes(b.interval?.unit)?Math.min(7,Math.floor(b.interval.count*(b.interval.unit==='weeks'?7:1)/2)):undefined;
-  return {...(customWindow===undefined?{}:{matchWindow:customWindow}),id:occurrenceId(b.id,d),billId:b.id,name:b.name,dueDate:d,amount,currency:b.currency,fx:b.fx,usdMinor:usdValue(amount,b.currency,b.fx),accountId:b.accountId,categoryId:b.categoryId,subcategory:b.subcategory,payee:b.payee||b.name,mode:b.mode??'manual',...(b.kind?{kind:b.kind}:{}),...(b.amountType==='variable'?{amountType:'variable',estimateMethod:b.estimateMethod||'average'}:{}),...(b.autoRecordFrom?{autoRecordFrom:b.autoRecordFrom}:{})};
+  return confirmedVariableEstimate(s,{...(customWindow===undefined?{}:{matchWindow:customWindow}),id:occurrenceId(b.id,d),billId:b.id,name:b.name,dueDate:d,amount,currency:b.currency,fx:b.fx,usdMinor:usdValue(amount,b.currency,b.fx),accountId:b.accountId,categoryId:b.categoryId,subcategory:b.subcategory,payee:b.payee||b.name,mode:b.mode??'manual',...(b.kind?{kind:b.kind}:{}),...(b.amountType==='variable'?{amountType:'variable',estimateMethod:b.estimateMethod||'average'}:{}),...(b.autoRecordFrom?{autoRecordFrom:b.autoRecordFrom}:{})},asOf);
 }
 function occurrenceRaw(s,id){
   const linked=s.transactions.find(t=>t.occurrenceId===id);
   if(linked?.occurrence)return copy(linked.occurrence);
-  const snapshot=s.occurrenceSnapshots?.[id];if(snapshot)return copy(snapshot);
+  const snapshot=s.occurrenceSnapshots?.[id];if(snapshot)return confirmedVariableEstimate(s,copy(snapshot),stateDate(s));
   const i=id.lastIndexOf('@');ensure(i>0,'Invalid bill occurrence.');
   const bill=s.bills.find(b=>b.id===id.slice(0,i));ensure(bill,'Bill not found.');
   const date=id.slice(i+1);dateObj(date);ensure(billDates(bill,date,date).includes(date),'Bill is not scheduled for this date.');
@@ -540,9 +551,43 @@ export function occurrences(s,start,end,asOf=stateDate(s)){
     if(bill.active===false&&!bill.end)continue;
     for(const d of billDates(bill,start,end)){const o=occurrenceFromBill(s,bill,d,asOf);map.set(o.id,o);}
   }
-  for(const o of Object.values(s.occurrenceSnapshots??{}))if(inRange(o.dueDate,start,end))map.set(o.id,copy(o));
+  for(const o of Object.values(s.occurrenceSnapshots??{}))if(inRange(o.dueDate,start,end))map.set(o.id,confirmedVariableEstimate(s,copy(o),asOf));
   for(const t of s.transactions)if(t.occurrence&&inRange(t.occurrence.dueDate,start,end))map.set(t.occurrenceId,copy(t.occurrence));
   return [...map.values()].sort((a,b)=>a.dueDate.localeCompare(b.dueDate)||a.name.localeCompare(b.name)).map(o=>occurrenceStatus(s,o,asOf));
+}
+// A confirmed amount belongs to the next date only, attached to the payment that prompted it.
+export function nextVariableSchedule(s,b,start=stateDate(s),asOf=stateDate(s)){
+ if(!b||b.active===false||b.amountType!=='variable'||b.kind==='installment')return null;
+ dateObj(start);dateObj(asOf);
+ const unpaid=id=>!s.transactions.some(t=>t.occurrenceId===id)&&s.billStatuses[id]!=='skipped';
+ const snapshots=Object.values(s.occurrenceSnapshots??{}).filter(o=>o.billId===b.id&&o.amountType==='variable'&&o.dueDate>=start&&unpaid(o.id)).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
+ const begin=[start,b.start,b.effectiveStart||b.start].sort().at(-1);
+ let candidate=null;
+ for(let i=firstCadenceIndex(b,begin),d=cadenceDate(b,i);d<='9999-12-31'&&(!b.end||d<=b.end);i++,d=cadenceDate(b,i)){
+  if(unpaid(occurrenceId(b.id,d))){candidate=d;break;}
+ }
+ const earlier=snapshots[0];
+ if(earlier&&(!candidate||earlier.dueDate<candidate))return confirmedVariableEstimate(s,copy(earlier),asOf);
+ if(!candidate)return null;
+ const snapshot=s.occurrenceSnapshots?.[occurrenceId(b.id,candidate)];
+ const o=snapshot?confirmedVariableEstimate(s,copy(snapshot),asOf):occurrenceFromBill(s,b,candidate,asOf);
+ return o.amountType==='variable'?o:null;
+}
+export function nextVariableBillEstimate(s,transactionId,asOf=stateDate(s)){
+ const t=s.transactions.find(x=>x.id===transactionId);
+ if(t?.type!=='expense'||t.occurrence?.amountType!=='variable')return null;
+ const b=s.bills.find(x=>x.id===t.occurrence.billId),o=nextVariableSchedule(s,b,shiftDate(t.occurrence.dueDate,1),asOf);
+ if(!o)return null;
+ const count=b.estimateMethod==='manual'?0:variableBillEstimate(s,b,asOf,o.dueDate).count;
+ return {...o,count,method:o.estimateConfirmed?'confirmed':b.estimateMethod==='manual'?'manual':count?'average':'initial'};
+}
+export function confirmNextVariableEstimate(s,transactionId,dueDate,amount){
+ int(amount,'Next estimate');ensure(amount>0,'Enter a next estimate greater than zero.');
+ const proposal=nextVariableBillEstimate(s,transactionId);
+ ensure(proposal&&proposal.dueDate===dueDate,'The next bill has changed. Reopen and review it.');
+ const tx=s.transactions.find(t=>t.id===transactionId);
+ tx.nextVariableEstimate={dueDate,amount,currency:proposal.currency};
+ return tx.nextVariableEstimate;
 }
 // Preserve written payee labels, but use one consistent case-insensitive comparison key.
 export const payeeKey = value => text(value).normalize('NFC').toLowerCase();
@@ -675,7 +720,7 @@ export function unlinkBillExpense(s,txId){
   const t=s.transactions.find(t=>t.id===txId);ensure(t?.occurrenceId,'No linked bill payment.');
   const id=t.occurrenceId,o=occurrenceRaw(s,id);
   s.occurrenceSnapshots??={};s.occurrenceSnapshots[id]=o;
-  if(o.autoRecordFrom)s.billStatuses[id]='failed';delete t.occurrenceId;delete t.occurrence;delete t.autoRecorded;t.updatedAt=new Date().toISOString();
+  if(o.autoRecordFrom)s.billStatuses[id]='failed';delete t.occurrenceId;delete t.occurrence;delete t.autoRecorded;delete t.nextVariableEstimate;t.updatedAt=new Date().toISOString();
   return t;
 }
 export function payOccurrence(s,id,input={}){
@@ -882,13 +927,54 @@ export function setFavoriteCategories(s,ids){
 export function cycleSpendingPlan(s,start){
  const plan=s.budgetPeriods?.[start]??{},budgets=plan.budgets??s.budgets??{};
  const value=key=>Object.hasOwn(plan,key)?plan[key]:s.settings[key];
- const explicit=value('flexibleSpendingLimit')??null,plannedBills=value('plannedBillsTotal')??null;
+ const explicit=null,plannedBills=null; // legacy aggregate bill estimates are replaced by recurring bill schedules
  const categoryAllocated=sum(Object.values(budgets));
  return {explicit,plannedBills,categoryAllocated,limit:explicit??categoryAllocated,configured:explicit!==null||Object.keys(budgets).length>0};
 }
-export function derive(s,date=stateDate(s)){
+// Category allocations are envelopes within the allowance, not a second spending cap.
+export function categoryReserve(allowance,budgets={},categories=[]){
+ int(allowance,'Spending allowance');
+ const allocated=sum(Object.values(budgets).map(n=>int(n,'Category estimate')));
+ let overBudgetSpent=0,unallocatedSpent=0,allocatedSpent=0;
+ for(const c of categories){
+  const spent=Math.max(0,int(c.spent??0,'Category spending',true));
+  if(Object.hasOwn(budgets,c.id)){overBudgetSpent=int(overBudgetSpent+Math.max(0,spent-budgets[c.id]),'Over-budget spending');allocatedSpent=int(allocatedSpent+Math.min(spent,budgets[c.id]),'Allocated spending');}
+  else unallocatedSpent=int(unallocatedSpent+spent,'Unallocated spending');
+ }
+ const reserveUsed=int(overBudgetSpent+unallocatedSpent,'Reserve used'),plannedUnallocated=int(allowance-allocated,'Unallocated amount',true),remaining=int(plannedUnallocated-reserveUsed,'Reserve remaining',true);
+ return {allocated,allocatedSpent,plannedUnallocated,overBudgetSpent,unallocatedSpent,reserveUsed,remaining,shortfall:Math.max(0,-remaining),overAllocated:Math.max(0,-plannedUnallocated),uncoveredOverspend:Math.max(0,reserveUsed-Math.max(0,plannedUnallocated))};
+}
+export function categoryBudgetWarnings(before,after,date,asOf=stateDate(after)){
+ const cycle=cycleFor(date,after.settings.payday),reportDate=asOf<cycle.end?asOf:cycle.end;
+ const old=derive(before,reportDate),next=derive(after,reportDate),previous=new Map(old.categories.map(c=>[c.id,c.spent]));
+ const warnings=next.categories.filter(c=>c.limitConfigured&&c.spent>c.limit&&c.spent>(previous.get(c.id)??0)).map(c=>({categoryId:c.id,name:c.name,spent:c.spent,limit:c.limit,over:c.spent-c.limit}));
+ const newShortfall=next.budgetConfigured&&next.categoryReserve.shortfall>old.categoryReserve.shortfall&&next.flexibleSpent>old.flexibleSpent;
+ const globalOver=0; // no separate overall cap: the allowance is authoritative
+ return {warnings,newShortfall,globalOver,reserve:next.categoryReserve};
+}
+// Carry the prior cycle's actual unspent funds forward. Paid amounts are never
+// carried; unpaid scheduled obligations travel with their cash and are reserved again.
+export function carryoverForCycle(s,start){
+ const current=s.budgetPeriods?.[start];
+ if(current?.carryover!==undefined)return current.carryover;
+ if((s.settings.carryover??0)>0)return s.settings.carryover; // preserve a legacy manual seed until next plan save
+ const anchor=Object.keys(s.budgetPeriods??{}).filter(k=>k<start&&s.budgetPeriods[k].carryover!==undefined).sort().at(-1);
+ if(!anchor&&s.demo)return 0; // preserve existing demo's approved starting example
+ const previousEnd=shiftDate(start,-1);
+ let cycle=cycleFor(anchor||previousEnd,s.settings.payday),amount=anchor?s.budgetPeriods[anchor].carryover:0;
+ if(!anchor&&!s.transactions.some(t=>t.type==='income'&&inRange(t.date,cycle.start,cycle.end)))return 0;
+ while(cycle.start<start){
+  const previous=derive(s,cycle.end,{carryoverOverride:amount,skipPrior:true});
+  // Old unpaid scheduled bills remain in the next cycle. Carry their cash
+  // with the leftover to avoid reserving the same money twice.
+  amount=previous.cashKnown?Math.max(0,Math.min(previous.cashPlan+previous.remainingBills,previous.cashAfterReservations+previous.remainingBills)):0;
+  cycle=cycleFor(cycle.next,s.settings.payday);
+ }
+ return int(amount,'Carryover');
+}
+export function derive(s,date=stateDate(s),options={}){
   const cycle=cycleFor(date,s.settings.payday),current=spendingReport(s,{start:cycle.start,end:date});
-  const previous=priorCycles(s,date,1,true)[0], priorFlex=spendingReport(s,{start:previous.start,end:previous.end,flexibleOnly:true}), currentFlex=spendingReport(s,{start:cycle.start,end:date,flexibleOnly:true});
+  const previous=options.skipPrior?{transactions:[],expenses:0,flexibleSpent:0}:priorCycles(s,date,1,true)[0], priorFlex=options.skipPrior?{categories:[]}:spendingReport(s,{start:previous.start,end:previous.end,flexibleOnly:true}), currentFlex=spendingReport(s,{start:cycle.start,end:date,flexibleOnly:true});
   const plan=s.budgetPeriods?.[cycle.start]??{},budgets=plan.budgets??s.budgets;
   const priorKnown=previous.transactions.length>0;
   const categories=s.categories.map(c=>({...c,spent:currentFlex.categories.find(x=>x.id===c.id)?.spent??0,limit:Object.hasOwn(budgets,c.id)?budgets[c.id]:0,limitConfigured:Object.hasOwn(budgets,c.id),prior:priorFlex.categories.find(x=>x.id===c.id)?.spent??0,priorKnown}));
@@ -918,7 +1004,7 @@ export function derive(s,date=stateDate(s)){
   const savingsContributed=Math.max(0,contributionTotal-withdrawals);
   const savingsRemaining=Math.max(0,savingsTarget-savingsContributed);
   const expectedIncome=plan.expectedIncome??s.settings.expectedIncome??0;
-  const carryover=plan.carryover??s.settings.carryover??0,buffer=plan.buffer??s.settings.buffer??0;
+  const carryoverGross=options.carryoverOverride??carryoverForCycle(s,cycle.start),carryoverMoved=sum(saves.filter(t=>t.carryoverSavings&&!savingsAccount(t.accountId)&&savingsAccount(t.toAccountId)).map(postedUSD)),carryover=carryoverGross-carryoverMoved,buffer=0;
   // Savings contributions are real cash out of the income plan, but not expenses.
   // Replace the reservation with the contribution rather than adding spending capacity.
   const savingsUsed=Math.max(savingsTarget,savingsContributed);
@@ -927,7 +1013,8 @@ export function derive(s,date=stateDate(s)){
   const allowanceBeforeSpending=cashPlan+flexibleSpent;
   const spendingAllowance=Math.max(0,allowanceBeforeSpending);
   const allowanceRemaining=spendingAllowance-flexibleSpent;
-  const effectiveSpendingLimit=Math.min(spendingAllowance,budgetConfigured?flexibleBudget:Infinity);
+  const effectiveSpendingLimit=spendingAllowance;
+  const reserve=categoryReserve(spendingAllowance,budgets,categories);
   const effectiveSpendingRemaining=effectiveSpendingLimit-flexibleSpent;
   const accounts=accountBalances(s,date);
   let spendableCash=0;const unknownFXAccounts=[];
@@ -939,8 +1026,8 @@ export function derive(s,date=stateDate(s)){
   const cashKnown=unknownFXAccounts.length===0;
   // The total cannot be asserted when a nonzero spendable balance lacks a valuation rate.
   const cashAfterReservations=cashKnown?spendableCash-billReserveRemaining-savingsRemaining-buffer:null;
-  const available=cashKnown?Math.max(0,Math.min(cashPlan,budgetConfigured?flexibleRemaining:Infinity,cashAfterReservations)):null;
-  return {cycle,today:date,income:current.income,expectedIncome,expenses:current.expenses,grossExpenses:current.grossExpenses,refunds:current.refunds,reimbursements:current.reimbursements,remainingBills,fixedBillsRemaining,variableBillsRemaining,confirmedBills,billReserveRemaining,additionalBillReserve,fixedSpent,spendingAllowance,allowanceRemaining,allowanceBeforeSpending,effectiveSpendingLimit,effectiveSpendingRemaining,plannedBillsTotal:spendingPlan.plannedBills,explicitSpendingLimit:spendingPlan.explicit,categoryAllocated:spendingPlan.categoryAllocated,possibleUnlinkedBills,savingsTarget,savingsContributed,savingsRemaining,available,cashPlan,cashKnown,unknownFXAccounts,spendableCash:cashKnown?spendableCash:null,cashAfterReservations,deficit:cashKnown?Math.max(0,-Math.min(cashPlan,budgetConfigured?flexibleRemaining:Infinity,cashAfterReservations)):null,budgetConfigured,flexibleBudget,flexibleSpent,flexibleRemaining,priorExpenses:previous.expenses,priorKnown,priorFlexibleSpent:previous.flexibleSpent,categories,accounts,bills,unassigned:expectedIncome+carryover-current.expenses+flexibleSpent-billReserveRemaining-savingsUsed-flexibleBudget-buffer};
+  const available=cashKnown?Math.max(0,Math.min(cashPlan,cashAfterReservations)):null;
+  return {cycle,today:date,income:current.income,expectedIncome,carryover,carryoverGross,carryoverMoved,expenses:current.expenses,grossExpenses:current.grossExpenses,refunds:current.refunds,reimbursements:current.reimbursements,remainingBills,fixedBillsRemaining,variableBillsRemaining,confirmedBills,billReserveRemaining,additionalBillReserve,fixedSpent,spendingAllowance,allowanceRemaining,allowanceBeforeSpending,effectiveSpendingLimit,effectiveSpendingRemaining,plannedBillsTotal:spendingPlan.plannedBills,explicitSpendingLimit:spendingPlan.explicit,categoryAllocated:spendingPlan.categoryAllocated,categoryReserve:reserve,possibleUnlinkedBills,savingsTarget,savingsContributed,savingsRemaining,available,cashPlan,cashKnown,unknownFXAccounts,spendableCash:cashKnown?spendableCash:null,cashAfterReservations,deficit:cashKnown?Math.max(0,-Math.min(cashPlan,cashAfterReservations)):null,budgetConfigured,flexibleBudget,flexibleSpent,flexibleRemaining,priorExpenses:previous.expenses,priorKnown,priorFlexibleSpent:previous.flexibleSpent,categories,accounts,bills,unassigned:expectedIncome+carryover-current.expenses+flexibleSpent-billReserveRemaining-savingsUsed-flexibleBudget-buffer};
 }
 
 // Editing a recurrence takes effect prospectively; stable past occurrences are snapshots.
@@ -1301,6 +1388,7 @@ export function validateState(s){
     ensure(o.amountType===undefined||['fixed','variable'].includes(o.amountType),'Invalid planned bill amount type.');
     ensure(o.estimateMethod===undefined||['manual','average'].includes(o.estimateMethod),'Invalid planned estimate method.');
     if(o.amountType==='variable')ensure(o.mode==='manual'&&!o.autoRecordFrom&&o.kind!=='installment','Variable bill estimates cannot be automatically posted.');
+    if(o.estimateConfirmed!==undefined){ensure(o.amountType==='variable'&&o.estimateConfirmed===true,'Invalid confirmed estimate.');int(o.estimateBaseAmount,'Original estimate');ensure(o.estimateBaseAmount>0,'Invalid original estimate.');}
     if(o.autoRecordFrom!==undefined){dateObj(o.autoRecordFrom);ensure(o.mode==='auto','Invalid automatic recording snapshot.');}
     if(o.futureAuto!==undefined)ensure(o.futureAuto===true&&o.mode==='auto'&&o.autoRecordFrom&&o.dueDate>=o.autoRecordFrom,'Invalid future automatic snapshot.');
     if(o.matchWindow!==undefined)ensure(Number.isInteger(o.matchWindow)&&o.matchWindow>=0&&o.matchWindow<=7,'Invalid occurrence matching window.');
@@ -1316,11 +1404,17 @@ export function validateState(s){
     if(t.usdMinor!==undefined)ensure(t.usdMinor===normal.usdMinor,'Invalid historical currency conversion.');
     if(t.payments)ensure(t.accountAmount===normal.accountAmount&&t.payments.every((p,i)=>p.value===normal.payments[i].value),'Invalid saved split payments.');
     if(t.cashChange)ensure(t.cashChange.fx===normal.cashChange.fx&&t.accountAmount===normal.accountAmount,'Invalid saved cash change details.');
-    if(!t.occurrenceId)ensure(!t.occurrence,'Unexpected bill snapshot on unlinked entry.');
+    if(!t.occurrenceId)ensure(!t.occurrence&&!t.nextVariableEstimate,'Unexpected bill snapshot on unlinked entry.');
     if(t.occurrenceId){
       ensure(!linkedIds.has(t.occurrenceId),'Duplicate bill payment.');linkedIds.add(t.occurrenceId);
       const o=t.occurrence??occurrenceRaw(s,t.occurrenceId);validateOccurrence(o,t.occurrenceId);
       ensure(!s.billStatuses[t.occurrenceId],'Paid bill cannot have another status.');
+      if(t.nextVariableEstimate!==undefined){
+        const estimate=t.nextVariableEstimate;
+        ensure(o.amountType==='variable'&&estimate&&typeof estimate==='object'&&!Array.isArray(estimate),'Invalid next variable estimate.');
+        dateObj(estimate.dueDate);curr(estimate.currency);int(estimate.amount,'Next estimate');
+        ensure(estimate.dueDate>o.dueDate&&estimate.amount>0,'Invalid next variable estimate date or amount.');
+      }
     }
     if(t.refundOf)ensure(txIds.has(t.refundOf),'Refund refers to missing expense.');
   }

@@ -148,6 +148,50 @@ export function refundEntryContext(s,expense,excludeId){
  const prior=s.transactions.filter(t=>t.type==='refund'&&t.refundOf===expense.id&&t.id!==excludeId).reduce((n,t)=>n+core.usdMinor(t),0);
  return {original,prior,remaining:Math.max(0,original-prior)};
 }
+function confirmCategoryBudget(root,info,privacy,finish){
+ if(!info.warnings.length&&!info.newShortfall&&!info.globalOver){finish();return;}
+ const value=n=>privacy?'••••':core.formatMoney(n,'USD');
+ const messages=info.warnings.map(x=>x.name+': '+value(x.over)+' over its estimate.');
+ if(info.newShortfall)messages.push('Your unallocated reserve cannot cover all extra spending.');
+ if(info.globalOver)messages.push('Overall spending cap exceeded by '+value(info.globalOver)+'.');
+ // Non-DOM callers cannot display an app dialog; the interactive browser always does.
+ if(!globalThis.document?.createElement){if(globalThis.window?.confirm?.(messages.join('\n')+'\nSave anyway?')!==false)finish();return;}
+ if(root.querySelector('[data-category-warning-dialog]'))return;
+ const dialog=document.createElement('dialog');dialog.className='pf-payee-dialog pf-recurrence-dialog pf-category-warning-dialog';dialog.dataset.categoryWarningDialog='';dialog.setAttribute('aria-labelledby','category-warning-title');
+ const reserveNote=info.reserve.shortfall?'Plan shortfall: '+value(info.reserve.shortfall):'Unallocated reserve remaining: '+value(info.reserve.remaining);
+ dialog.innerHTML='<form class="v-form" data-category-warning-form><header><h2 id="category-warning-title">Spending warning</h2><button type="button" data-budget-warning-cancel aria-label="Close">×</button></header><div class="pf-recurrence-body"><p class="pf-inline-note">This transaction exceeds your planned allocation.</p>'+info.warnings.map(x=>'<div class="pf-category-warning-row"><strong>'+esc(x.name)+'</strong><p>'+esc(value(x.spent))+' spent of '+esc(value(x.limit))+' estimated</p><b>'+esc(value(x.over))+' over</b></div>').join('')+(info.globalOver?'<p class="pf-category-warning-text">Overall spending cap exceeded by '+esc(value(info.globalOver))+'.</p>':'')+'<p class="'+(info.reserve.shortfall?'pf-category-warning-text':'pf-inline-note')+'">'+esc(reserveNote)+'</p><p class="pf-inline-note">You can still save this expense. Your category estimates will not change.</p><p role="alert" data-error></p></div><footer><button type="button" class="pf-secondary" data-budget-warning-cancel>Cancel</button><button type="submit" class="pf-primary">Save anyway</button></footer></form>';
+ root.append(dialog);
+ const close=()=>{if(dialog.open)dialog.close();dialog.remove();};
+ dialog.querySelectorAll('[data-budget-warning-cancel]').forEach(b=>b.onclick=close);
+ dialog.addEventListener('cancel',ev=>{ev.preventDefault();close();});
+ dialog.querySelector('form').onsubmit=ev=>{ev.preventDefault();const submit=dialog.querySelector('[type=submit]');submit.disabled=true;try{close();finish();}catch(e){const err=root.querySelector('.pf-entry-error');if(err)error(err,e.message||'Could not save transaction.');}};
+ dialog.showModal();
+}
+// The actual debit and confirmed next estimate are committed together.
+function confirmVariablePayment(root,next,transaction,finish){
+ const proposal=transaction&&core.nextVariableBillEstimate(next,transaction.id);
+ if(!proposal){finish();return;}
+ if(root.querySelector('[data-next-estimate-dialog]'))return;
+ const dialog=document.createElement('dialog');dialog.className='pf-payee-dialog pf-recurrence-dialog pf-next-estimate-dialog';dialog.dataset.nextEstimateDialog='';dialog.setAttribute('aria-labelledby','next-estimate-title');
+ const source=proposal.method==='average'?'Average of '+proposal.count+' actual payment'+(proposal.count===1?'':'s'):proposal.method==='confirmed'?'Previously confirmed for this date':proposal.method==='manual'?'From your manual estimate':'From your initial estimate';
+ const date=new Date(proposal.dueDate+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+ dialog.innerHTML='<form class="v-form" data-next-estimate-form><header><h2 id="next-estimate-title">Next bill estimate</h2><button type="button" data-next-estimate-cancel aria-label="Close">×</button></header><div class="pf-recurrence-body"><div class="pf-next-estimate-summary"><span>'+esc(proposal.name)+'</span><p>Actual payment: <strong>'+esc(core.formatMoney(transaction.amount,transaction.currency))+'</strong></p><p>Next due: <strong>'+esc(date)+'</strong></p></div><div class="pf-next-estimate-suggestion"><small>'+esc(source)+'</small><strong>'+esc(core.formatMoney(proposal.amount,proposal.currency))+'</strong></div>'+label('Next estimate ('+esc(proposal.currency)+')','<input name="nextEstimate" inputmode="decimal" required value="'+esc(moneyInput(proposal.amount,proposal.currency))+'">')+'<p class="pf-inline-note">Accept the suggested amount or enter your own. This applies only to the next bill.</p><p role="alert" data-error></p></div><footer><button type="button" class="pf-secondary" data-next-estimate-cancel>Cancel</button><button type="submit" class="pf-primary">Confirm</button></footer></form>';
+ root.append(dialog);
+ const form=dialog.querySelector('form'),close=()=>{if(dialog.open)dialog.close();dialog.remove();};
+ dialog.querySelectorAll('[data-next-estimate-cancel]').forEach(b=>b.onclick=close);
+ dialog.addEventListener('cancel',ev=>{ev.preventDefault();close();});
+ form.onsubmit=ev=>{
+  ev.preventDefault();if(!form.reportValidity())return;
+  const submit=form.querySelector('[type=submit]');submit.disabled=true;
+  try{
+   const amount=core.parseMoney(form.elements.namedItem('nextEstimate').value,proposal.currency);
+   core.confirmNextVariableEstimate(next,transaction.id,proposal.dueDate,amount);
+   finish();
+   if(dialog.isConnected)close();
+  }catch(e){submit.disabled=false;dialog.querySelector('[data-error]').textContent=e.message||'Could not save the payment.';}
+ };
+ dialog.showModal();
+}
 export function renderEntry(root,ctx,opts={}){
  const s=ctx.state, asof=today(ctx);
  const original=opts.transactionId?s.transactions.find(t=>t.id===opts.transactionId):null;
@@ -192,11 +236,11 @@ export function renderEntry(root,ctx,opts={}){
   accountId:original?.accountId||opts.accountId||(reimbursement?'':src?.accountId||occ?.accountId||bill?.accountId||templateAccount?.id||(favTemplate?'':firstAcc?.id)||''),
   currency:original?.currency||occ?.currency||src?.currency||template?.currency||s.accounts.find(a=>a.id===(opts.accountId||occ?.accountId||firstAcc?.id))?.currency||'USD',
   accountAmount:(original||favTemplate)?.accountAmount!=null?moneyInput((original||favTemplate).accountAmount,s.accounts.find(a=>a.id===(original||favTemplate).accountId)?.currency):'',direction:original?.direction||'increase',
-  toAccountId:original?.toAccountId||(template&&activeAccounts(s).some(a=>a.id===template.toAccountId)?template.toAccountId:''), amount:original?moneyInput(original.amount,original.currency):occ?moneyInput(occ.amount,occ.currency):template?moneyInput(template.amount,template.currency):'',
+  toAccountId:original?.toAccountId||opts.toAccountId||(template&&activeAccounts(s).some(a=>a.id===template.toAccountId)?template.toAccountId:''), amount:original?moneyInput(original.amount,original.currency):occ?moneyInput(occ.amount,occ.currency):template?moneyInput(template.amount,template.currency):opts.carryoverTransfer&&s.accounts.find(a=>a.id===opts.accountId)?.currency==='USD'?moneyInput(opts.carryoverTransfer,'USD'):'',
   toAmount:(original||favTemplate)?.toAmount!=null?moneyInput((original||favTemplate).toAmount,s.accounts.find(a=>a.id===(original||favTemplate).toAccountId)?.currency):'',
   fx:original?.fx??(occ?core.defaultFxFor(s,[occ.currency,s.accounts.find(a=>a.id===occ.accountId)?.currency],[occ.accountId],occ.fx,[occ.currency,s.accounts.find(a=>a.id===occ.accountId)?.currency]):favTemplate?core.defaultFxFor(s,[favTemplate.currency,s.accounts.find(a=>a.id===favTemplate.accountId)?.currency,s.accounts.find(a=>a.id===favTemplate.toAccountId)?.currency],[favTemplate.accountId,favTemplate.toAccountId],favTemplate.fx,[favTemplate.currency,s.accounts.find(a=>a.id===favTemplate.accountId)?.currency,s.accounts.find(a=>a.id===favTemplate.toAccountId)?.currency]):''),categoryId:original?.categoryId||src?.categoryId||occ?.categoryId||bill?.categoryId||opts.categoryId||templateCat?.id||'',
   subcategory:original?.subcategory||src?.subcategory||occ?.subcategory||bill?.subcategory||opts.subcategory||(templateCat?.subcategories.includes(template.subcategory)?template.subcategory:'')||'',payee:original?(original.payee||''):(reimbursement?'':src?.payee||occ?.payee||bill?.payee||occ?.name||template?.payee||''),
-  note:original?.note||template?.note||'',knownBill:!!(original?.fixed||template?.fixed||opts.knownBill),refundOf:original?.refundOf||src?.id||'',savingsContribution:original?.savingsContribution||favTemplate?.savingsContribution||false,
+  note:original?.note||template?.note||'',knownBill:!!(original?.fixed||template?.fixed||opts.knownBill),refundOf:original?.refundOf||src?.id||'',savingsContribution:original?.savingsContribution||favTemplate?.savingsContribution||false,carryoverSavings:!!(original?.carryoverSavings||opts.carryoverTransfer),
   withTransferFee:!!(existingFee||favTemplate?.transferFee),feeAmount:moneyInput((existingFee||favTemplate?.transferFee)?.amount,(existingFee||favTemplate?.transferFee)?.currency||'USD'),feeCategoryId:(existingFee||favTemplate?.transferFee)?.categoryId||'',feeSubcategory:(existingFee||favTemplate?.transferFee)?.subcategory||'',feePayee:(existingFee||favTemplate?.transferFee)?.payee||'',
   tipAmount:moneyInput((original||favTemplate)?.tipAmount,(original||favTemplate)?.currency||'USD'),cashChange:!!(original?.cashChange||favTemplate?.cashChange&&activeAccounts(s).some(a=>a.id===favTemplate.cashChange.accountId)),changeAccountId:(original||favTemplate)?.cashChange?.accountId||'',changeTender:moneyInput((original||favTemplate)?.cashChange?.tenderedAmount,(original||favTemplate)?.currency||'USD'),changeReceived:moneyInput((original||favTemplate)?.cashChange?.receivedAmount,(original||favTemplate)?.cashChange?.receivingCurrency||s.accounts.find(a=>a.id===(original||favTemplate)?.cashChange?.accountId)?.currency||'LBP'),changeRate:(original||favTemplate)?.cashChange?.fx||'',
   payments:(original?.payments||template?.payments)?.map(p=>({accountId:original||activeAccounts(s).some(a=>a.id===p.accountId)?p.accountId:'',amount:moneyInput(p.amount,s.accounts.find(a=>a.id===p.accountId)?.currency||'USD'),fx: original?(p.fx===1?'':p.fx):core.defaultFxFor(s,[s.accounts.find(a=>a.id===p.accountId)?.currency,template?.currency],[p.accountId,template?.accountId],p.fx,[s.accounts.find(a=>a.id===p.accountId)?.currency,template?.currency])}))||null,
@@ -358,7 +402,7 @@ export function renderEntry(root,ctx,opts={}){
   +(model.type==='adjustment'?label('Direction','<select name="direction">'+options([{id:'increase',name:'Increase balance'},{id:'decrease',name:'Decrease balance'}],model.direction,'')+'</select>'):'')
   +(model.type==='transfer'?label('To account','<select name="toAccountId" required>'+options(activeAccounts(s,[model.toAccountId]).filter(a=>a.id!==model.accountId).map(a=>({...a,name:a.name+' · '+a.currency})),model.toAccountId)+'</select>'):'')
   +(cx?label('Received amount · '+esc(dest.currency),'<input name="toAmount" type="text" inputmode="decimal" required placeholder="Amount credited" value="'+esc(model.toAmount)+'">','Enter the actual amount credited to the other account.'):sameCurrencyTransfer?'<p class="pf-inline-note">Both accounts have the same currency, so the received amount matches the transfer.</p>':'')
-  +(model.type==='transfer'&&dest&&!['savings','reserve'].includes(acct?.kind)&&['savings','reserve'].includes(dest.kind)?'<label class="pf-check-field"><input name="savingsContribution" type="checkbox" '+(model.savingsContribution?'checked':'')+'> Counts toward this cycle’s savings target</label>':'')
+  +(model.type==='transfer'&&model.carryoverSavings?'<p class="pf-entry-note">Move carryover to savings. This does not count toward the current cycle’s desired savings target.</p>':model.type==='transfer'&&dest&&!['savings','reserve'].includes(acct?.kind)&&['savings','reserve'].includes(dest.kind)?'<label class="pf-check-field"><input name="savingsContribution" type="checkbox" '+(model.savingsContribution?'checked':'')+'> Counts toward this cycle’s savings target</label>':'')
   +(needFX?fxInputs(model.fx,fxCodes):'')
   +'</div>')
   +(model.type==='expense'?'<div class="pf-split-switches"><button type="button" class="pf-entry-action'+(optionCommitted('split-category')?' filled':'')+'" data-split-toggle aria-pressed="'+optionCommitted('split-category')+'">'+miniIcon('<path d="M5 4v4a5 5 0 0 0 5 5h9m-4-4 4 4-4 4M5 20v-4a5 5 0 0 1 5-5"/>')+'Split category</button>'+
@@ -784,7 +828,7 @@ export function renderEntry(root,ctx,opts={}){
   root.querySelector('[data-link-existing]')?.addEventListener('click',()=>{try{
    const selected=candidates.find(t=>t.id===f.existingExpense?.value);if(!selected)throw Error('Choose the existing expense first.');
    if(!window.confirm('Link this expense to '+occ.name+'? The original debit stays unchanged; no extra transaction is created.'))return;
-   const next=copy(s);core.linkExistingExpense(next,occ.id,selected.id);ctx.onChange(next);ctx.closeEntry();ctx.announce?.('Existing expense linked to bill.');
+   const next=copy(s),linked=core.linkExistingExpense(next,occ.id,selected.id);confirmVariablePayment(root,next,linked,()=>{ctx.onChange(next);ctx.closeEntry();ctx.announce?.('Existing expense linked to bill.');});
   }catch(e){error(err,e.message);}});
   root.querySelector('[data-unlink-bill]')?.addEventListener('click',()=>{if(!window.confirm('Unlink this bill and keep its actual expense? The scheduled bill becomes unpaid again.'))return;try{const next=copy(s);core.unlinkBillExpense(next,original.id);ctx.onChange(next);ctx.closeEntry();ctx.announce?.('Bill unlinked; expense kept.');}catch(e){error(err,e.message);}});
   root.querySelector('[data-delete]')?.addEventListener('click',()=>{if(!window.confirm(original.occurrenceId?'Delete this payment? Its bill will become unpaid again.':existingFee?'Delete this transfer and its linked fee? Both entries will be removed and balances recalculated.':'Delete this transaction? Balances and reports will be recalculated.'))return;try{const next=copy(s);core.deleteTransaction(next,original.id);ctx.onChange(next);ctx.closeEntry();}catch(e){error(err,e.message);}});
@@ -816,7 +860,7 @@ export function renderEntry(root,ctx,opts={}){
        entry.allocations=rows;entry.categoryId=rows[0].categoryId;entry.subcategory=rows[0].subcategory;
       }else{if(!cats.some(a=>a.id===model.categoryId))throw Error('Choose a category.');entry.categoryId=model.categoryId;entry.subcategory=model.subcategory||'';if(original?.allocations)entry.allocations=null;}
     }
-    if(model.type==='transfer'){if(!dest||dest.id===acct.id)throw Error('Choose a different destination account.');entry.toAccountId=dest.id;entry.toAmount=cx?core.parseMoney(model.toAmount,dest.currency):amount;if(!(entry.toAmount>0))throw Error('Received amount must be positive.');entry.savingsContribution=!!(model.savingsContribution&&!['savings','reserve'].includes(acct.kind)&&['savings','reserve'].includes(dest.kind));}
+    if(model.type==='transfer'){if(!dest||dest.id===acct.id)throw Error('Choose a different destination account.');entry.toAccountId=dest.id;entry.toAmount=cx?core.parseMoney(model.toAmount,dest.currency):amount;if(!(entry.toAmount>0))throw Error('Received amount must be positive.');entry.savingsContribution=!!(!model.carryoverSavings&&model.savingsContribution&&!['savings','reserve'].includes(acct.kind)&&['savings','reserve'].includes(dest.kind));if(model.carryoverSavings)entry.carryoverSavings=true;}
     if(model.type==='adjustment')entry.direction=model.direction;
     if(model.type==='expense'){
       entry.fixed=!!model.knownBill;
@@ -839,7 +883,7 @@ export function renderEntry(root,ctx,opts={}){
       const otherCurrency=entry.currency==='USD'||entry.currency==='EUR'?' Did you mean LBP?':' Check that the selected currency is correct.';
       if(!window.confirm('Currency check: '+(entry.currency==='USD'?'USD '+formatted.replace(/^\$/,''):formatted)+' is an unusually large amount.'+otherCurrency+'\n\nOK: Save in '+entry.currency+'. Cancel: Return to edit the currency or amount.'))return;
     }
-    const next=copy(s);let savedMessage='';
+    const next=copy(s);let savedMessage='',variablePayment=null;
     const duplicateApproved=transaction=>{
       const matches=core.possibleDuplicateTransactions(s,transaction);
       if(!matches.length)return true;
@@ -848,32 +892,24 @@ export function renderEntry(root,ctx,opts={}){
 
     if(model.type==='transfer'){
       let fee=null;if(model.withTransferFee){const feeAmount=core.parseMoney(model.feeAmount,native);if(!feeAmount||!feeCats.some(c=>c.id===model.feeCategoryId))throw Error('Enter the fee and choose a fee category.');fee={amount:feeAmount,categoryId:model.feeCategoryId,subcategory:model.feeSubcategory||'',payee:model.feePayee.trim()};}
-      const transfer=core.saveTransferWithFee(next,entry,fee,original?.id||null);if(!original&&!duplicateApproved(transfer))return;savedMessage=fee?'Transfer and linked fee saved.':'Transfer saved.';
-    }else if(original){const tx=core.updateTransaction(next,original.id,entry);if(model.recurrence&&recurrenceEligible()){core.createRecurringFromExpense(next,tx.id,model.recurrence);savedMessage='Transaction updated and recurring plan created.';}}
+      const transfer=core.saveTransferWithFee(next,entry,fee,original?.id||null);if(entry.carryoverSavings&&core.derive(next,asof).carryover<0)throw Error('This transfer exceeds your available carryover.');if(!original&&!duplicateApproved(transfer))return;savedMessage=fee?'Transfer and linked fee saved.':'Transfer saved.';
+    }else if(original){const tx=core.updateTransaction(next,original.id,entry);if(model.recurrence&&recurrenceEligible()){core.createRecurringFromExpense(next,tx.id,model.recurrence);variablePayment=tx;savedMessage='Transaction updated and recurring plan created.';}}
     else if(occ){
       if(f.existingExpense?.value)throw Error('Select Use existing expense to link without creating another debit.');
       if(candidates.some(t=>t.likelyMatch)&&!window.confirm('A likely matching expense is already recorded. Create a separate new debit anyway? Choose Cancel, then Use existing expense if this is the same charge.'))return;
-      core.payOccurrence(next,occ.id,entry);
+      variablePayment=core.payOccurrence(next,occ.id,entry);
     }else{
       const tx=core.addTransaction(next,entry);
       if(!duplicateApproved(tx))return;
-      if(model.recurrence&&recurrenceEligible()){core.createRecurringFromExpense(next,tx.id,model.recurrence);savedMessage='Expense saved and recurring plan created.';}
+      if(model.recurrence&&recurrenceEligible()){core.createRecurringFromExpense(next,tx.id,model.recurrence);variablePayment=tx;savedMessage='Expense saved and recurring plan created.';}
       const matches=model.recurrence?[]:core.matchingBillOccurrences(next,tx,asof);
-      if(matches.length===1&&window.confirm('This expense matches '+matches[0].name+' due '+matches[0].dueDate+'. Link it to this bill? (No extra debit.)')){core.linkExistingExpense(next,matches[0].id,tx.id);savedMessage='Expense saved and linked to bill.';}
+      if(matches.length===1&&window.confirm('This expense matches '+matches[0].name+' due '+matches[0].dueDate+'. Link it to this bill? (No extra debit.)')){variablePayment=core.linkExistingExpense(next,matches[0].id,tx.id);savedMessage='Expense saved and linked to bill.';}
       else if(matches.length) savedMessage='Expense recorded. Matching bill remains unverified; link it from Bills.';
     }
 
-    if(['expense','transfer'].includes(entry.type)){
-      const cycle=core.cycleFor(entry.date,s.settings.payday);
-      const plan=core.cycleSpendingPlan(s,cycle.start);
-      if(plan.explicit!==null){
-        const reportDate=asof<cycle.end?asof:cycle.end;
-        const before=core.spendingReport(s,{start:cycle.start,end:reportDate}).flexibleSpent;
-        const after=core.spendingReport(next,{start:cycle.start,end:reportDate}).flexibleSpent;
-        if(after>before&&after>plan.limit&&!window.confirm(ctx.privacy?'This transaction exceeds your flexible spending ceiling. Save anyway?':'This transaction puts you '+core.formatMoney(after-plan.limit,'USD')+' over your spending ceiling. Save anyway?'))return;
-      }
-    }
-    ctx.onChange(next);if(ev.submitter?.dataset?.saveAnother!==undefined&&!original&&!occ&&!initialSource){ctx.openEntry({type:model.type,...(model.type==='expense'&&entry.categoryId?{categoryId:entry.categoryId}:model.type==='income'&&entry.incomeCategoryId?{incomeCategoryId:entry.incomeCategoryId}:{})})}else ctx.closeEntry();ctx.announce?.(savedMessage||(occ&&!original?'Payment recorded.':original?'Transaction updated.':reimbursement?'Reimbursement recorded.':'Transaction saved.'));
+    const budgetWarning=['expense','transfer'].includes(entry.type)?core.categoryBudgetWarnings(s,next,entry.date,asof):null;
+    const commit=()=>confirmVariablePayment(root,next,variablePayment,()=>{ctx.onChange(next);if(ev.submitter?.dataset?.saveAnother!==undefined&&!original&&!occ&&!initialSource){ctx.openEntry({type:model.type,...(model.type==='expense'&&entry.categoryId?{categoryId:entry.categoryId}:model.type==='income'&&entry.incomeCategoryId?{incomeCategoryId:entry.incomeCategoryId}:{})})}else ctx.closeEntry();ctx.announce?.(savedMessage||(occ&&!original?'Payment recorded.':original?'Transaction updated.':reimbursement?'Reimbursement recorded.':'Transaction saved.'));});
+    if(budgetWarning)confirmCategoryBudget(root,budgetWarning,ctx.privacy,commit);else commit();
   }catch(e){error(err,e?.message||'Could not save this transaction.');}};
  }
  draw();
