@@ -19,7 +19,7 @@ with sync_playwright() as p:
         assert page.locator('#nav button[aria-current]').count()==0
         assert page.locator('.pf-settings-menu-item').count()==11
         assert page.locator('.pf-settings-menu-item[open]').count()==0
-        assert page.locator('.pf-settings-menu-row.more-row .more-icon svg').count()==13
+        assert page.locator('.pf-settings-menu-row.more-row .more-icon svg').count()==14
         assert page.evaluate('document.documentElement.scrollWidth')<=width
         page.evaluate('document.fonts.ready')
         if width==430:
@@ -73,7 +73,7 @@ with sync_playwright() as p:
         expand('pay-cycle').get_by_role('button',name='Open Budget',exact=True).click()
         assert page.locator('[data-plan-form] [name=payday]').count()==0
         assert page.locator('[data-plan-form] [name=expectedIncome]').count()==1
-        page.locator('[data-plan-form] [name=flexibleSpendingLimit]').fill('1000')
+        page.locator('[data-plan-form] [name=savingsTarget]').fill('500')
         page.get_by_role('button',name='Save monthly plan',exact=True).click()
         assert page.evaluate("JSON.parse(localStorage.getItem('personal-finance.v1.demo')).state.settings.payday")==26
         page.locator('#nav [data-route="home"]').click()
@@ -85,6 +85,6 @@ with sync_playwright() as p:
             assert page.evaluate('document.documentElement.scrollWidth')<=width,(width,key)
             d.locator('summary').click()
         assert page.locator('#error-home').count()==0
-        print(f'{width}px: 11 expandable sections and two managers, demo reset guarded and styled, state and backup deep link preserved',flush=True)
+        print(f'{width}px: 11 expandable sections and three managers, demo reset guarded and styled, state and backup deep link preserved',flush=True)
         page.close()
     browser.close()

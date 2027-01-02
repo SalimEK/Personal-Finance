@@ -64,7 +64,7 @@ test('custom interval controls roundtrip, label and validation; entry creation r
  const s=setup('2027-01-31');const b=rule(s);
  assert.match(recurrenceFields(b),/name="intervalCount"[^>]+value="3"/);assert.match(recurrenceFields(b),/value="months" selected/);
  const form={elements:{namedItem:k=>({value:{frequency:'custom',kind:'subscription',mode:'manual',intervalCount:'2',intervalUnit:'weeks'}[k]})}};
- assert.deepEqual(readRecurrence(form),{kind:'subscription',frequency:'custom',mode:'manual',interval:{count:2,unit:'weeks'}});
+ assert.deepEqual(readRecurrence(form),{kind:'subscription',frequency:'custom',mode:'manual',amountType:'fixed',interval:{count:2,unit:'weeks'}});
  assert.equal(C.recurrenceFrequencyLabel(b),'Every 3 months');
  const root={classList:{add(){}},querySelectorAll(){return []},querySelector(){return null}};renderView('bills',root,{state:s,date:s.settings.demoDate,privacy:false,navigate(){},onChange(){},openEntry(){}});assert.match(root.innerHTML,/Every 3 months/);
  for(const interval of [{count:0,unit:'days'},{count:1.5,unit:'weeks'},{count:121,unit:'months'},{count:11,unit:'years'},{count:2,unit:'fortnights'}])assert.throws(()=>rule(s,{id:'invalid',interval}),/valid interval/);

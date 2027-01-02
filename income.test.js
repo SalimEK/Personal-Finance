@@ -55,6 +55,8 @@ test('income view displays independent classification, privacy masking and prefi
  const nodes={};
  const root={innerHTML:'',classList:{add(){}},querySelector(sel){return nodes[sel]??={addEventListener(k,f){this[k]=f}}},querySelectorAll(sel){if(sel==='[data-income-category]')return [nodes.cat??={dataset:{incomeCategory:cat.id},addEventListener(k,f){this[k]=f}}];if(sel==='[data-income-add-category]')return [nodes.add??={dataset:{incomeAddCategory:cat.id},addEventListener(k,f){this[k]=f}}];return [];}};
  const ctx={state:s,date,privacy:true,navigate:(...a)=>nav.push(a),openEntry:o=>open.push(o)};
+ renderIncome(root,ctx);assert.match(root.innerHTML,/‹ Activity/);nodes['[data-income-back]'].click();assert.deepEqual(nav.at(-1),['activity']);
+ renderIncome(root,ctx,{incomeBack:'home'});assert.match(root.innerHTML,/‹ Home/);nodes['[data-income-back]'].click();assert.deepEqual(nav.at(-1),['home']);
  renderIncome(root,ctx);assert.match(root.innerHTML,/QA &lt;Income&gt;/);assert.doesNotMatch(root.innerHTML,/1,234\.56/);nodes.cat.click();assert.equal(nav.at(-1)[1].incomeCategoryId,cat.id);nodes.add.click();assert.deepEqual(open.at(-1),{type:'income',incomeCategoryId:cat.id});
  renderIncome(root,{...ctx,privacy:false},{incomeCategoryId:cat.id,incomePeriod:'all'});assert.match(root.innerHTML,/\$1,234\.56/);nodes['[data-income-add]'].click();assert.deepEqual(open.at(-1),{type:'income',incomeCategoryId:cat.id});
 });

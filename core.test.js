@@ -250,3 +250,33 @@ test('explicit zero, blank override and recurring spending limits preserve old r
  assert.equal(C.cycleSpendingPlan(s,'2027-01-27').limit,50000);assert.equal(C.validateState(s),true);
  s.settings.flexibleSpendingLimit=-1;assert.throws(()=>C.validateState(s));
 });
+
+test('variable recurring bill reserves estimate, moves actual into confirmed bills and recomputes allowance',()=>{
+ const s=setup('2026-12-28');tx(s,{type:'income',amount:200000});s.settings.savingsTarget=20000;
+ bill(s);bill(s,{id:'electricity',name:'Electricity',amount:10000,amountType:'variable',estimateMethod:'average',day:10,start:'2027-01-10',mode:'auto',autoRecordFrom:'2026-12-28'});
+ let d=C.derive(s);assert.equal(d.confirmedBills,20000);assert.equal(d.variableBillsRemaining,10000);assert.equal(d.spendingAllowance,150000);assert.equal(s.bills.find(b=>b.id==='electricity').mode,'manual');
+ C.payOccurrence(s,'electricity@2027-01-10',{date:'2026-12-28',amount:8500});
+ d=C.derive(s);assert.equal(d.confirmedBills,28500);assert.equal(d.variableBillsRemaining,0);assert.equal(d.spendingAllowance,151500);assert.equal(d.flexibleSpent,0);assert.equal(d.available,151500);
+ const future=C.occurrences(s,'2027-02-10','2027-02-10')[0];assert.equal(future.amount,8500);assert.equal(future.amountType,'variable');assert.equal(future.autoRecordFrom,undefined);
+ const paid=C.occurrences(s,'2027-01-10','2027-01-10')[0];assert.equal(paid.amount,10000);assert.equal(paid.paidAmount,8500);assert.equal(paid.status,'paid');
+ const txid=paid.transactionId;assert.equal(C.payOccurrence(s,paid.id).id,txid);assert.equal(s.transactions.filter(t=>t.occurrenceId===paid.id).length,1);
+ C.deleteTransaction(s,txid);d=C.derive(s);assert.equal(d.variableBillsRemaining,10000);assert.equal(d.confirmedBills,20000);assert.equal(d.spendingAllowance,150000);assert.equal(C.validateState(s),true);
+});
+test('smart variable estimates average last three posted actuals only; manual override and no automatic posting',()=>{
+ const s=setup('2027-04-20');s.accounts[0].opening=1000000;
+ const b=bill(s,{id:'electricity',name:'Electricity',amount:10000,amountType:'variable',estimateMethod:'average',start:'2026-12-10',day:10});
+ for(const [date,amount] of [['2026-12-10',6000],['2027-01-10',9000],['2027-02-10',12000],['2027-03-10',15000]])C.payOccurrence(s,'electricity@'+date,{date,amount});
+ assert.equal(C.variableBillEstimate(s,b).amount,12000);assert.equal(C.variableBillEstimate(s,b,'2027-02-20').amount,9000);
+ assert.equal(C.occurrences(s,'2027-04-10','2027-04-10')[0].amount,12000);
+ assert.equal(C.recordDueBills(s).recorded,0);
+ C.upsertBill(s,{...b,estimateMethod:'manual',amount:11000},'2027-04-21');
+ assert.equal(C.occurrences(s,'2027-05-10','2027-05-10')[0].amount,11000);
+ assert.equal(C.occurrences(s,'2027-04-10','2027-04-10')[0].amount,12000);
+ assert.equal(C.validateState(s),true);
+});
+test('a differing variable bill payment entered manually is linkable without a duplicate expense',()=>{
+ const s=setup('2027-01-10');const b=bill(s,{id:'electricity',name:'Electricity',amount:10000,amountType:'variable',start:'2027-01-10',day:10});
+ const expense=tx(s,{amount:13000,categoryId:b.categoryId,subcategory:b.subcategory,payee:'Electricity'});
+ const matches=C.matchingBillOccurrences(s,expense);assert.equal(matches.length,1);assert.equal(matches[0].billId,b.id);
+ C.linkExistingExpense(s,matches[0].id,expense.id);const d=C.derive(s);assert.equal(d.fixedSpent,13000);assert.equal(d.flexibleSpent,0);assert.equal(d.variableBillsRemaining,0);assert.equal(s.transactions.length,1);assert.equal(C.validateState(s),true);
+});

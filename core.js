@@ -504,10 +504,18 @@ function billDates(b,start,end){
   for(let i=firstCadenceIndex({...b,start:first},begin),d=cadenceDate({...b,start:first},i);d<=last;i++,d=cadenceDate({...b,start:first},i))result.push(d);
   return result;
 }
-function occurrenceFromBill(b,d){
-  const amount=b.kind==='installment'?installmentSchedule(b).find(x=>x.date===d)?.amount:b.amount;
+// Variable amounts are estimates only; history of actual linked payments is authoritative.
+export function variableBillEstimate(s,b,asOf=stateDate(s),before='9999-12-31'){
+ if(b.amountType!=='variable'||b.estimateMethod==='manual')return {amount:b.amount,count:0};
+ const rows=s.transactions.filter(t=>t.type==='expense'&&t.occurrence?.billId===b.id&&t.occurrence.dueDate<before&&t.date<=asOf&&t.currency===b.currency&&t.amount>0).sort((a,b)=>b.occurrence.dueDate.localeCompare(a.occurrence.dueDate)||b.date.localeCompare(a.date)).slice(0,3);
+ if(!rows.length)return {amount:b.amount,count:0};
+ const divisor=BigInt(rows.length),total=rows.reduce((n,t)=>n+BigInt(t.amount),0n);
+ return {amount:Number((total+divisor/2n)/divisor),count:rows.length};
+}
+function occurrenceFromBill(s,b,d,asOf=stateDate(s)){
+  const amount=b.kind==='installment'?installmentSchedule(b).find(x=>x.date===d)?.amount:b.amountType==='variable'?variableBillEstimate(s,b,asOf,d).amount:b.amount;
   const customWindow=b.frequency==='custom'&&['days','weeks'].includes(b.interval?.unit)?Math.min(7,Math.floor(b.interval.count*(b.interval.unit==='weeks'?7:1)/2)):undefined;
-  return {...(customWindow===undefined?{}:{matchWindow:customWindow}),id:occurrenceId(b.id,d),billId:b.id,name:b.name,dueDate:d,amount,currency:b.currency,fx:b.fx,usdMinor:usdValue(amount,b.currency,b.fx),accountId:b.accountId,categoryId:b.categoryId,subcategory:b.subcategory,payee:b.payee||b.name,mode:b.mode??'manual',...(b.kind?{kind:b.kind}:{}),...(b.autoRecordFrom?{autoRecordFrom:b.autoRecordFrom}:{})};
+  return {...(customWindow===undefined?{}:{matchWindow:customWindow}),id:occurrenceId(b.id,d),billId:b.id,name:b.name,dueDate:d,amount,currency:b.currency,fx:b.fx,usdMinor:usdValue(amount,b.currency,b.fx),accountId:b.accountId,categoryId:b.categoryId,subcategory:b.subcategory,payee:b.payee||b.name,mode:b.mode??'manual',...(b.kind?{kind:b.kind}:{}),...(b.amountType==='variable'?{amountType:'variable',estimateMethod:b.estimateMethod||'average'}:{}),...(b.autoRecordFrom?{autoRecordFrom:b.autoRecordFrom}:{})};
 }
 function occurrenceRaw(s,id){
   const linked=s.transactions.find(t=>t.occurrenceId===id);
@@ -516,7 +524,7 @@ function occurrenceRaw(s,id){
   const i=id.lastIndexOf('@');ensure(i>0,'Invalid bill occurrence.');
   const bill=s.bills.find(b=>b.id===id.slice(0,i));ensure(bill,'Bill not found.');
   const date=id.slice(i+1);dateObj(date);ensure(billDates(bill,date,date).includes(date),'Bill is not scheduled for this date.');
-  return occurrenceFromBill(bill,date);
+  return occurrenceFromBill(s,bill,date);
 }
 function occurrenceStatus(s,o,asOf){
   const tx=s.transactions.find(t=>t.occurrenceId===o.id&&t.date<=asOf);
@@ -530,7 +538,7 @@ export function occurrences(s,start,end,asOf=stateDate(s)){
   const map=new Map();
   for(const bill of s.bills){
     if(bill.active===false&&!bill.end)continue;
-    for(const d of billDates(bill,start,end)){const o=occurrenceFromBill(bill,d);map.set(o.id,o);}
+    for(const d of billDates(bill,start,end)){const o=occurrenceFromBill(s,bill,d,asOf);map.set(o.id,o);}
   }
   for(const o of Object.values(s.occurrenceSnapshots??{}))if(inRange(o.dueDate,start,end))map.set(o.id,copy(o));
   for(const t of s.transactions)if(t.occurrence&&inRange(t.occurrence.dueDate,start,end))map.set(t.occurrenceId,copy(t.occurrence));
@@ -638,7 +646,7 @@ export function deleteTransaction(s,id){
 function eligibleExpense(t,asOf){return t.type==='expense'&&!t.occurrenceId&&!t.transferFeeOf&&t.date<=asOf;}
 function occurrenceCategoryMatches(t,o){return transactionAllocations(t).some(a=>a.categoryId===o.categoryId&&(a.subcategory||'')===(o.subcategory||''));}
 function payingAccountMatches(t,o){return t.accountId===o.accountId||!!t.payments?.some(p=>p.accountId===o.accountId);}
-function closeMatch(t,o){return (payingAccountMatches(t,o)||occurrenceCategoryMatches(t,o))&&t.currency===o.currency&&t.amount===o.amount&&payeeKey(t.payee)===payeeKey(o.payee)&&Math.abs(days(t.date,o.dueDate))<=(o.matchWindow??7);}
+function closeMatch(t,o){return (payingAccountMatches(t,o)||occurrenceCategoryMatches(t,o))&&t.currency===o.currency&&(o.amountType==='variable'||t.amount===o.amount)&&payeeKey(t.payee)===payeeKey(o.payee)&&Math.abs(days(t.date,o.dueDate))<=(o.matchWindow??7);}
 // A likely manually paid bill may have a different account, amount, or currency.
 // Pause automatic recording for review instead of duplicating the actual payment.
 function possibleAutoMatch(t,o){return occurrenceCategoryMatches(t,o)&&payeeKey(t.payee)===payeeKey(o.payee)&&Math.abs(days(t.date,o.dueDate))<=(o.matchWindow??7);}
@@ -887,13 +895,16 @@ export function derive(s,date=stateDate(s)){
   const earliest=[cycle.start,...s.bills.filter(b=>b.active!==false||b.end).map(b=>b.start||cycle.start),...Object.values(s.occurrenceSnapshots??{}).map(o=>o.dueDate)].sort()[0];
   const bills=occurrences(s,earliest,cycle.end,date).filter(o=>o.dueDate>=cycle.start||!['paid','skipped'].includes(o.status));
   const possibleUnlinkedBills=bills.filter(o=>!['paid','skipped'].includes(o.status)&&s.transactions.some(t=>eligibleExpense(t,date)&&closeMatch(t,o))).length;
-  const remainingBills=sum(bills.filter(o=>!['paid','skipped'].includes(o.status)).map(o=>o.usdMinor));
+  const unpaid=bills.filter(o=>!['paid','skipped'].includes(o.status));
+  const fixedBillsRemaining=sum(unpaid.filter(o=>o.amountType!=='variable').map(o=>o.usdMinor));
+  const variableBillsRemaining=sum(unpaid.filter(o=>o.amountType==='variable').map(o=>o.usdMinor));
+  const remainingBills=fixedBillsRemaining+variableBillsRemaining;
   const spendingPlan=cycleSpendingPlan(s,cycle.start);
   const flexibleBudget=spendingPlan.limit,budgetConfigured=spendingPlan.configured;
   const flexibleSpent=current.flexibleSpent,flexibleRemaining=flexibleBudget-flexibleSpent;
   // Known bill envelope is total (not additional). Posted fixed expenses reduce it.
   // Scheduled unpaid obligations remain fully reserved, even if the plan is too low.
-  const fixedSpent=current.expenses-flexibleSpent;
+  const fixedSpent=current.expenses-flexibleSpent,confirmedBills=fixedSpent+fixedBillsRemaining;
   const plannedBillLeft=spendingPlan.plannedBills===null?0:Math.max(0,spendingPlan.plannedBills-Math.max(0,fixedSpent));
   const billReserveRemaining=Math.max(remainingBills,plannedBillLeft);
   const additionalBillReserve=billReserveRemaining-remainingBills;
@@ -912,6 +923,12 @@ export function derive(s,date=stateDate(s)){
   // Replace the reservation with the contribution rather than adding spending capacity.
   const savingsUsed=Math.max(savingsTarget,savingsContributed);
   const cashPlan=current.income+carryover-current.expenses-billReserveRemaining-savingsUsed-buffer;
+  // Actual income is the basis of the estimated allowance, independent of cash balances.
+  const allowanceBeforeSpending=cashPlan+flexibleSpent;
+  const spendingAllowance=Math.max(0,allowanceBeforeSpending);
+  const allowanceRemaining=spendingAllowance-flexibleSpent;
+  const effectiveSpendingLimit=Math.min(spendingAllowance,budgetConfigured?flexibleBudget:Infinity);
+  const effectiveSpendingRemaining=effectiveSpendingLimit-flexibleSpent;
   const accounts=accountBalances(s,date);
   let spendableCash=0;const unknownFXAccounts=[];
   for(const a of accounts){
@@ -923,7 +940,7 @@ export function derive(s,date=stateDate(s)){
   // The total cannot be asserted when a nonzero spendable balance lacks a valuation rate.
   const cashAfterReservations=cashKnown?spendableCash-billReserveRemaining-savingsRemaining-buffer:null;
   const available=cashKnown?Math.max(0,Math.min(cashPlan,budgetConfigured?flexibleRemaining:Infinity,cashAfterReservations)):null;
-  return {cycle,today:date,income:current.income,expectedIncome,expenses:current.expenses,grossExpenses:current.grossExpenses,refunds:current.refunds,reimbursements:current.reimbursements,remainingBills,billReserveRemaining,additionalBillReserve,fixedSpent,plannedBillsTotal:spendingPlan.plannedBills,explicitSpendingLimit:spendingPlan.explicit,categoryAllocated:spendingPlan.categoryAllocated,possibleUnlinkedBills,savingsTarget,savingsContributed,savingsRemaining,available,cashPlan,cashKnown,unknownFXAccounts,spendableCash:cashKnown?spendableCash:null,cashAfterReservations,deficit:cashKnown?Math.max(0,-Math.min(cashPlan,budgetConfigured?flexibleRemaining:Infinity,cashAfterReservations)):null,budgetConfigured,flexibleBudget,flexibleSpent,flexibleRemaining,priorExpenses:previous.expenses,priorKnown,priorFlexibleSpent:previous.flexibleSpent,categories,accounts,bills,unassigned:expectedIncome+carryover-current.expenses+flexibleSpent-billReserveRemaining-savingsUsed-flexibleBudget-buffer};
+  return {cycle,today:date,income:current.income,expectedIncome,expenses:current.expenses,grossExpenses:current.grossExpenses,refunds:current.refunds,reimbursements:current.reimbursements,remainingBills,fixedBillsRemaining,variableBillsRemaining,confirmedBills,billReserveRemaining,additionalBillReserve,fixedSpent,spendingAllowance,allowanceRemaining,allowanceBeforeSpending,effectiveSpendingLimit,effectiveSpendingRemaining,plannedBillsTotal:spendingPlan.plannedBills,explicitSpendingLimit:spendingPlan.explicit,categoryAllocated:spendingPlan.categoryAllocated,possibleUnlinkedBills,savingsTarget,savingsContributed,savingsRemaining,available,cashPlan,cashKnown,unknownFXAccounts,spendableCash:cashKnown?spendableCash:null,cashAfterReservations,deficit:cashKnown?Math.max(0,-Math.min(cashPlan,budgetConfigured?flexibleRemaining:Infinity,cashAfterReservations)):null,budgetConfigured,flexibleBudget,flexibleSpent,flexibleRemaining,priorExpenses:previous.expenses,priorKnown,priorFlexibleSpent:previous.flexibleSpent,categories,accounts,bills,unassigned:expectedIncome+carryover-current.expenses+flexibleSpent-billReserveRemaining-savingsUsed-flexibleBudget-buffer};
 }
 
 // Editing a recurrence takes effect prospectively; stable past occurrences are snapshots.
@@ -936,6 +953,9 @@ function validateBill(s,b){
   cadenceOf(b);
   if(b.frequency!=='custom')ensure(b.interval===undefined,'Only custom frequencies use a custom interval.');
   ensure(['manual','auto'].includes(b.mode??'manual'),'Invalid payment mode.');
+  ensure(b.amountType===undefined||['fixed','variable'].includes(b.amountType),'Invalid bill amount type.');
+  ensure(b.estimateMethod===undefined||['manual','average'].includes(b.estimateMethod),'Invalid estimate method.');
+  if(b.amountType==='variable')ensure(b.mode==='manual'&&!b.autoRecordFrom&&b.kind!=='installment','Variable bills require confirmation of actual payment.');
   if(b.day!==undefined)ensure(Number.isInteger(b.day)&&b.day>=1&&b.day<=31,'Invalid bill day.');
   if(b.active!==undefined)ensure(typeof b.active==='boolean','Invalid bill active value.');
   if(b.paused!==undefined)ensure(b.paused===true&&b.active===false,'Invalid paused bill.');
@@ -975,6 +995,10 @@ export function upsertBill(s,input,effectiveDate=stateDate(s)){
   const old=idx<0?null:s.bills[idx];
   const b={frequency:'monthly',mode:'manual',active:true,...old,...input,id:input.id||uid()};
   if(b.frequency!=='custom')delete b.interval;
+  if(b.amountType==='variable'){
+    ensure(b.kind!=='installment','Installment plans must use fixed payment amounts.');
+    b.mode='manual';b.estimateMethod=b.estimateMethod||'average';
+  }else delete b.estimateMethod;
   if(b.mode!=='auto')delete b.autoRecordFrom;
   if(input.autoRecordFrom===null)delete b.autoRecordFrom;
   if(old?.kind==='installment'){
@@ -1101,7 +1125,7 @@ export function recordDueBills(s,asOf=stateDate(s)){
       const id=occurrenceId(b.id,d);
       if(s.billStatuses[id]||s.transactions.some(t=>t.occurrenceId===id))continue;
       const o=occurrenceRaw(s,id);
-      if(!o.autoRecordFrom||o.autoRecordFrom>d)continue;
+      if(o.amountType==='variable'||!o.autoRecordFrom||o.autoRecordFrom>d)continue;
       const a=findAcc(s,o.accountId),c=findCat(s,o.categoryId);
       if(a.archived||a.active===false||c.archived||c.active===false||s.transactions.some(t=>eligibleExpense(t,asOf)&&(closeMatch(t,o)||possibleAutoMatch(t,o)))){
         setOccurrenceStatus(s,id,'failed');review++;continue;
@@ -1118,10 +1142,10 @@ export function createRecurringFromExpense(s,transactionId,input={}){
   ensure(t?.type==='expense'&&!t.occurrenceId&&!t.transferFeeOf,'Choose an unlinked, posted expense.');
   ensure(!t.allocations?.length,'A split expense cannot be made a recurring bill.');
   const id=uid(),name=text(input.name)||t.payee||findCat(s,t.categoryId).name,frequency=input.frequency??'monthly';
-  const kind=input.kind??'repeat',mode=input.mode==='auto'?'auto':'manual';
+  const kind=input.kind??'repeat',amountType=input.amountType==='variable'?'variable':'fixed',mode=amountType==='variable'?'manual':input.mode==='auto'?'auto':'manual';
   const start=input.dueDate??t.date;dateObj(start);
   ensure(!t.payments,'Set up recurring bills separately from split payments.');
-  const b={id,name,payee:t.payee||name,amount:t.amount,currency:t.currency,fx:t.fx,accountId:t.accountId,categoryId:t.categoryId,subcategory:t.subcategory||'',day:Number(start.slice(8)),start,frequency,kind,mode,active:true,...(frequency==='custom'?{interval:input.interval}:{})};
+  const b={id,name,payee:t.payee||name,amount:t.amount,currency:t.currency,fx:t.fx,accountId:t.accountId,categoryId:t.categoryId,subcategory:t.subcategory||'',day:Number(start.slice(8)),start,frequency,kind,mode,amountType,...(amountType==='variable'?{estimateMethod:input.estimateMethod||'average'}:{}),active:true,...(frequency==='custom'?{interval:input.interval}:{})};
   if(mode==='auto')b.autoRecordFrom=stateDate(s);
   if(kind==='installment'){
     ensure(input.installmentPlan?.firstAmount===t.amount,'The expense amount has changed. Review the installment plan.');
@@ -1274,6 +1298,9 @@ export function validateState(s){
     ensure(accountIds.has(o.accountId)&&catIds.has(o.categoryId),'Bill refers to missing account/category.');
     if(o.subcategory)ensure(findCat(s,o.categoryId).subcategories.includes(o.subcategory),'Invalid occurrence subcategory.');
     ensure(['auto','manual'].includes(o.mode),'Invalid planned payment mode.');
+    ensure(o.amountType===undefined||['fixed','variable'].includes(o.amountType),'Invalid planned bill amount type.');
+    ensure(o.estimateMethod===undefined||['manual','average'].includes(o.estimateMethod),'Invalid planned estimate method.');
+    if(o.amountType==='variable')ensure(o.mode==='manual'&&!o.autoRecordFrom&&o.kind!=='installment','Variable bill estimates cannot be automatically posted.');
     if(o.autoRecordFrom!==undefined){dateObj(o.autoRecordFrom);ensure(o.mode==='auto','Invalid automatic recording snapshot.');}
     if(o.futureAuto!==undefined)ensure(o.futureAuto===true&&o.mode==='auto'&&o.autoRecordFrom&&o.dueDate>=o.autoRecordFrom,'Invalid future automatic snapshot.');
     if(o.matchWindow!==undefined)ensure(Number.isInteger(o.matchWindow)&&o.matchWindow>=0&&o.matchWindow<=7,'Invalid occurrence matching window.');
@@ -1352,8 +1379,8 @@ export function demoState(){
     recurring('rent','Rent',90000,28,'2026-01-28','home','Rent'),
     recurring('internet','Internet',4500,2,'2026-01-02','bills','Internet'),
     recurring('netflix','Netflix',1600,4,'2026-01-04','personal','Subscriptions',{kind:'subscription',accountId:'card',...auto('2026-01-04')}),
-    recurring('utilities','Utilities',8900,12,'2026-01-12','home','Utilities'),
-    recurring('demo-building','Demo Building Maintenance',5500,5,'2026-01-05','home','Maintenance'),
+    recurring('utilities','Utilities',8900,12,'2026-01-12','home','Utilities',{amountType:'variable',estimateMethod:'manual'}),
+    recurring('demo-building','Demo Building Maintenance',5500,5,'2026-01-05','home','Maintenance',{amountType:'variable',estimateMethod:'manual'}),
     recurring('demo-mobile','Demo Mobile Plan',2500,8,'2026-01-08','bills','Mobile',{accountId:'card',...auto('2026-01-08')}),
     recurring('demo-insurance','Demo Insurance Premium',8000,15,'2026-01-15','bills','Insurance'),
     recurring('demo-bankfee','Demo Bank Monthly Fee',400,20,'2026-01-20','bills','Bank fees',auto('2026-01-20')),

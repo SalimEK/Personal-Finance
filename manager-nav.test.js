@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createStore} from './settings.js';
-test('Insights excludes configuration managers; Settings exposes exactly one direct link to each',async()=>{
+test('Insights contains reports only; Settings exposes one link to each classification manager',async()=>{
  const m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
  const store=createStore({storage});store.enterDemo();store.getState();
  class El{
@@ -16,9 +16,10 @@ test('Insights excludes configuration managers; Settings exposes exactly one dir
  globalThis.history={replaceState(){},pushState(){}};globalThis.location={protocol:'file:',pathname:'/',search:''};
  try{
   await import('./app.js?test-manager-nav');
-  pop({state:{name:'more'}});assert.doesNotMatch(root.innerHTML,/data-route="(?:payees|lists)"/);assert.match(root.innerHTML,/<h1>Insights<\/h1>/);
+  pop({state:{name:'more'}});assert.doesNotMatch(root.innerHTML,/data-route="(?:payees|lists|bills|tags|income|reimbursements|favourites)"/);assert.match(root.innerHTML,/<h1>Insights<\/h1>/);
+  assert.deepEqual([...root.innerHTML.matchAll(/data-route="([^"]+)"/g)].map(m=>m[1]),['summary','dashboard','health','trends','lookback','reports','forecast']);
   const {renderSettings}=await import('./settings.js');renderSettings(root,{store,onNavigate:r=>{route=r}});
-  for(const key of ['lists','payees']){
+  for(const key of ['lists','payees','tags']){
    const rows=root.all(e=>e.dataset.settingsRoute===key);assert.equal(rows.length,1);
    rows[0].listeners.click();assert.equal(route,key);
   }

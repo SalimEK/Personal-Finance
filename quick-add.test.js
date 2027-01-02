@@ -77,6 +77,8 @@ test('actual app buttons open category history, selected expense, all categories
   app.querySelectorAll('[data-category-add]').find(b=>b.dataset.categoryAdd==='home').click();assert.deepEqual(route.options,{type:'expense',categoryId:'home'});assert.equal(app.controls.categoryId.value,'home');
   app.querySelector('[data-entry-back]').click();assert.equal(route.name,'home');
   tapNav('entry');assert.ok(dialog.open);assert.equal(dialog.querySelectorAll('[data-quick-category]').length,sample.categories.length);assert.match(dialog.innerHTML,/Other expense categories/);assert.match(dialog.innerHTML,/<footer class="quick-add-footer">/);assert.equal(JSON.stringify([...map]),initial);
+  assert.match(dialog.innerHTML,/data-quick-favourites/);dialog.tap({quickFavourites:''});assert.equal(route.name,'favourites');
+  assert.match(app.innerHTML,/‹ Add transaction/);app.querySelector('[data-favourites-back]').click();assert.equal(route.name,'home');assert.ok(dialog.open);
   dialog.tap({quickCategory:last});assert.equal(route.options.categoryId,last);assert.equal(app.controls.categoryId.value,last);app.querySelector('[data-entry-back]').click();
   tapNav('entry');dialog.tap({quickKind:'income'});assert.equal(route.options.type,'income');assert.match(app.innerHTML,/Save income/);app.querySelector('[data-entry-back]').click();
   tapNav('entry');dialog.tap({quickKind:'transfer'});assert.equal(route.options.type,'transfer');assert.match(app.innerHTML,/To account/);app.querySelector('[data-entry-back]').click();

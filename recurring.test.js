@@ -59,7 +59,7 @@ test('validates unequal installment totals and exposes separate manager groups w
  rule(s,data);rule(s,{id:'sub',kind:'subscription',name:'Video membership'});
  const root={classList:{add(){}},querySelectorAll(){return []},querySelector(){return null}};
  renderView('bills',root,{state:s,date:s.settings.demoDate,privacy:false,navigate(){},onChange(){},openEntry(){}});
- assert.match(root.innerHTML,/Repeating bills/);assert.match(root.innerHTML,/Subscriptions/);assert.match(root.innerHTML,/Installment plans/);assert.match(root.innerHTML,/Outstanding cost/);assert.match(root.innerHTML,/\$250/);
+ assert.match(root.innerHTML,/Fixed recurring bills/);assert.match(root.innerHTML,/Subscriptions/);assert.match(root.innerHTML,/Installment plans/);assert.match(root.innerHTML,/Outstanding cost/);assert.match(root.innerHTML,/\$250/);
 });
 test('shared recurring editor renders different first payment and parses valid plans',()=>{
  const fields=recurrenceFields({kind:'installment',installmentPlan:{total:100000,firstAmount:25000,regularAmount:15000,remainingCount:5,finalAmount:15000}},{currency:'USD',amount:25000,lockedFirst:true});

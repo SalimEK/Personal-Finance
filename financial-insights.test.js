@@ -75,7 +75,7 @@ test('the real app shell exposes every Insights view from More and protects priv
  globalThis.history={replaceState(){},pushState(){}};globalThis.location={protocol:'file:',pathname:'/',search:''};
  try{
   await import('./app.js?financial-insights-route-test');
-  back({state:{name:'more'}});assert.match(root.innerHTML,/Financial insights/);
+  back({state:{name:'more'}});assert.match(root.innerHTML,/Understand your spending, income and financial outlook/);
   const pages=[['summary','Quick Summary'],['trends','Financial trends'],['lookback','Lookback'],['forecast','Cash-flow forecast']];
   for(const [key,title] of pages){assert.ok(root.innerHTML.includes('data-route="'+key+'"'));}
   for(const [key,title] of pages){

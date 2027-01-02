@@ -39,7 +39,7 @@ test('old backups and JSON round trip support favourites; malformed snapshots re
  const invalid=JSON.parse(backup);invalid.state.favouriteTransactions[0].template.amount=-1;assert.throws(()=>store.parseBackup(JSON.stringify(invalid)));
  assert.ok(C.validateState(store.getState()));assert.equal(store.getState().favouriteTransactions[0].id,f.id);
 });
-test('favourites More page renders shortcut and click opens draft; private mode hides amount',()=>{
+test('favourites Add transaction page renders shortcut and click opens draft; private mode hides amount',()=>{
  const {s,t}=fixture(),f=C.toggleFavourite(s,t.id),listeners={},opened=[];
  const root={classList:{add(){}},querySelector(){return null},querySelectorAll(q){if(q==='[data-use-favourite]')return [{dataset:{useFavourite:f.id},addEventListener(event,fn){listeners[event]=fn}}];return []}};
  const ctx={state:s,privacy:false,openEntry(o){opened.push(o)},navigate(){},onChange(){}};

@@ -69,7 +69,7 @@ test('Activity following today moves to new month, but explicitly selected histo
 });
 test('unknown current cash valuation is explicit in budget and dashboard; unset limits distinct',()=>{
  const state=createState();state.accounts=[{id:'lb',name:'LBP cash',currency:'LBP',opening:89500}];
- const budget=render('budget',state);assert.match(budget,/class="v-value">—/);assert.match(budget,/Available spending is unknown/);assert.match(budget,/Not set/);assert.match(budget,/No prior records/);
+ const budget=render('budget',state);assert.match(budget,/class="v-value">—/);assert.match(budget,/Available spending is unknown/);assert.match(budget,/Estimated spending allowance/);assert.match(budget,/No prior records/);
  const dashboard=render('dashboard',state);assert.match(dashboard,/Available to spend<\/p><strong>—/);assert.match(dashboard,/Available spending is unknown/);
 });
 
@@ -165,33 +165,41 @@ test('budget distinguishes planned spending balance from available cash, and hid
  const s=demoState();s.settings.flexibleSpendingLimit=80000;s.settings.plannedBillsTotal=160000;
  const html=render('budget',s);
  assert.match(html,/Monthly spending plan/);assert.match(html,/name="plannedBillsTotal"[^>]*value="1600"/);assert.match(html,/name="flexibleSpendingLimit"[^>]*value="800"/);
- assert.match(html,/Spending budget remaining<\/p><strong[^>]*>\$578/);
- assert.match(html,/Record known bill/);assert.match(html,/Category limits together exceed/);
- assert.doesNotMatch(render('budget',s,{privacy:true}),/name="plannedBillsTotal"|\$578/);
+ assert.match(html,/Spending allowance remaining<\/p><strong[^>]*>\$728/);
+ assert.match(html,/Recurring bills →/);assert.match(html,/Category limits together exceed/);
+ assert.match(html,/class="v-value">\$578/);assert.doesNotMatch(render('budget',s,{privacy:true}),/name="plannedBillsTotal"|\$578|\$728/);
 });
 
 test('Budget overview heading precedes cycle summary in both privacy modes',()=>{
  for(const privacy of [false,true])assert.match(render('budget',demoState(),{privacy}),/<h2>Budget overview<\/h2><p>27 Dec – 26 Jan 2027<\/p>/);
 });
 
-test('monthly plan automatic amounts are visible and are not saved as overrides',()=>{
+test('monthly plan shows all calculated totals, preserves old manual overrides and scope',()=>{
  const s=demoState(),html=render('budget',s);
- assert.match(html,/name="plannedBillsTotal"[^>]*value="1394"[^>]*readonly/);
- assert.match(html,/name="flexibleSpendingLimit"[^>]*value="1200"[^>]*readonly/);
- assert.match(html,/name="plannedBillsTotalAuto"[^>]*checked/);assert.match(html,/name="flexibleSpendingLimitAuto"[^>]*checked/);
- assert.match(html,/data-plan-preview-amount[^>]*>-\$44/);
- const f=new FormData();for(const [k,v] of Object.entries({expectedIncome:'3200',savingsTarget:'650',carryover:'0',buffer:'0',plannedBillsTotal:'1394',flexibleSpendingLimit:'1200',plannedBillsTotalAuto:'on',flexibleSpendingLimitAuto:'on'}))f.set(k,v);
+ assert.match(html,/data-plan-income>\$3,200/);
+ assert.match(html,/data-plan-confirmed>\$1,250/);
+ assert.match(html,/data-plan-variable>\$144/);
+ assert.match(html,/Desired savings \(USD\)/);
+ assert.match(html,/data-plan-preview-amount[^>]*>\$1,156/);
+ assert.match(html,/\$222 spent · \$934 remaining/);
+ const f=new FormData();for(const [k,v] of Object.entries({expectedIncome:'3200',savingsTarget:'650',carryover:'0',buffer:'0',plannedBillsTotal:'',flexibleSpendingLimit:''}))f.set(k,v);
  let plan=readMonthlyPlan(f);assert.equal(plan.plannedBillsTotal,null);assert.equal(plan.flexibleSpendingLimit,null);
  applyMonthlyPlan(s,'2026-12-27',plan,'ongoing');assert.equal(s.settings.plannedBillsTotal,null);assert.equal(s.budgetPeriods['2026-12-27'].flexibleSpendingLimit,null);
- f.delete('flexibleSpendingLimitAuto');f.set('flexibleSpendingLimit','0');plan=readMonthlyPlan(f);assert.equal(plan.flexibleSpendingLimit,0);
+ f.set('flexibleSpendingLimit','0');plan=readMonthlyPlan(f);assert.equal(plan.flexibleSpendingLimit,0);
  applyMonthlyPlan(s,'2026-12-27',plan,'once');assert.equal(s.settings.flexibleSpendingLimit,null);assert.equal(s.budgetPeriods['2026-12-27'].flexibleSpendingLimit,0);
- f.set('flexibleSpendingLimit','');assert.throws(()=>readMonthlyPlan(f));
+ f.set('flexibleSpendingLimit','');assert.equal(readMonthlyPlan(f).flexibleSpendingLimit,null);
 });
-test('automatic bills and category amounts reflect current records; overrides remain manual',()=>{
+test('monthly plan updates confirmed bills and allowance when actual bills are paid',()=>{
  const s=demoState();
  addTransaction(s,{date:'2026-12-28',type:'expense',accountId:'cash',currency:'USD',amount:1000,fixed:true,categoryId:'bills'});
  s.budgetPeriods['2026-12-27'].budgets.groceries+=5000;
- let html=render('budget',s);assert.match(html,/name="plannedBillsTotal"[^>]*value="1404"[^>]*readonly/);assert.match(html,/name="flexibleSpendingLimit"[^>]*value="1250"[^>]*readonly/);
+ let html=render('budget',s);assert.match(html,/data-plan-confirmed>\$1,260/);assert.match(html,/data-plan-variable>\$144/);assert.match(html,/data-plan-preview-amount[^>]*>\$1,146/);
  s.settings.plannedBillsTotal=150000;s.settings.flexibleSpendingLimit=0;html=render('budget',s);
- assert.match(html,/name="plannedBillsTotal"[^>]*value="1500"[^>]*>/);assert.match(html,/name="flexibleSpendingLimit"[^>]*value="0"[^>]*>/);assert.doesNotMatch(html,/name="plannedBillsTotalAuto"[^>]*checked/);
+ assert.match(html,/name="plannedBillsTotal"[^>]*value="1500"[^>]*>/);assert.match(html,/name="flexibleSpendingLimit"[^>]*value="0"[^>]*>/);
+ assert.match(html,/class="v-value">\$0/);
+});
+test('variable estimates are distinguished on the calendar and bill list',()=>{
+ const s=demoState(),html=render('activity',s,{selectedDate:'2027-01-05'});
+ assert.match(html,/~ Includes variable estimate/);assert.match(html,/estimated variable bill/);assert.match(html,/Est\. \$55/);
+ const bills=render('bills',s);assert.match(bills,/Variable recurring bills/);assert.match(bills,/Est\. \$89/);
 });

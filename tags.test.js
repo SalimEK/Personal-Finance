@@ -61,6 +61,9 @@ test('tags list and detail render annual filter, private masking, link transacti
  renderTags(mock,ctx,'christmas','2026');assert.match(mock.innerHTML,/Net spent/);assert.match(mock.innerHTML,/Transactions · 1/);assert.doesNotMatch(mock.innerHTML,/\$100/);
  mock.buttons.tx.onclick();assert.deepEqual(opened.at(-1),{transactionId:t.id});
  mock.buttons['[data-tag-year]'].change({target:{value:'all'}});assert.deepEqual(navigations.at(-1),['tags',{tagKey:'christmas',tagYear:'all'}]);
+ mock.buttons['[data-tags-back]'].onclick();assert.deepEqual(navigations.at(-1),['tags',{tagYear:'2026'}]);
+ renderTags(mock,ctx);assert.match(mock.innerHTML,/‹ Settings/);
+ mock.buttons['[data-tags-back]'].onclick();assert.deepEqual(navigations.at(-1),['settings']);
 });
 test('split payment with two tags appears once per tag, and favourites retain the chosen labels',async()=>{
  const C=await import('./core.js'),{tagTotals}=await import('./tags.js'),s=C.demoState();

@@ -66,7 +66,7 @@ function commitmentEvents(s,date,end){
  return C.occurrences(s,earliest,end,date).filter(o=>!['paid','skipped'].includes(o.status)).map(o=>{
   const account=s.accounts.find(a=>a.id===o.accountId);
   const assigned=account&&!isClosed(account);
-  return {id:o.id,type:'commitment',name:o.name,date:o.dueDate<date?date:o.dueDate,dueDate:o.dueDate,amount:o.amount,currency:o.currency,accountId:assigned?o.accountId:null,sourceAccountId:o.accountId,sourceAccountName:account?.name||'Missing account',needsAccount:!assigned,overdue:o.dueDate<date,status:o.status,kind:o.kind||'repeat',estimated:false};
+  return {id:o.id,type:'commitment',name:o.name,date:o.dueDate<date?date:o.dueDate,dueDate:o.dueDate,amount:o.amount,currency:o.currency,accountId:assigned?o.accountId:null,sourceAccountId:o.accountId,sourceAccountName:account?.name||'Missing account',needsAccount:!assigned,overdue:o.dueDate<date,status:o.status,kind:o.kind||'repeat',estimated:o.amountType==='variable'};
  });
 }
 function valuation(accounts,unassignedUSD,unassignedUnknown,fx,onlySpendable=false){
@@ -220,7 +220,7 @@ function trendMarkup(ctx,r){
 }
 function eventRow(ctx,r,ev){
  const assigned=ev.accountId?r.accounts.find(a=>a.id===ev.accountId)?.name:'Unassigned';
- return '<div class="v-list-item"><div class="v-row"><strong class="v-wrap">'+esc(ev.name)+'</strong>'+number(ctx,ev.amount,ev.currency)+'</div><p>'+esc(titleDate(ev.date)+' · '+(ev.type==='income'?'Estimated income':ev.kind==='installment'?'Scheduled installment':ev.kind==='planned'?'Estimated bills · cycle end':'Scheduled commitment')+' · '+assigned)+(ev.overdue?' · Originally due '+esc(titleDate(ev.dueDate)):'')+'</p>'+
+ return '<div class="v-list-item"><div class="v-row"><strong class="v-wrap">'+esc(ev.name)+'</strong>'+number(ctx,ev.amount,ev.currency)+'</div><p>'+esc(titleDate(ev.date)+' · '+(ev.type==='income'?'Estimated income':ev.kind==='installment'?'Scheduled installment':ev.kind==='planned'?'Estimated bills · cycle end':ev.estimated?'Estimated variable bill':'Scheduled commitment')+' · '+assigned)+(ev.overdue?' · Originally due '+esc(titleDate(ev.dueDate)):'')+'</p>'+
  (ev.nativeCurrency&&ev.nativeCurrency!==ev.currency?row('Projected account movement',number(ctx,ev.nativeAmount,ev.nativeCurrency)):'')+
  (ev.needsAccount?'<p>Reassign from '+esc(ev.sourceAccountName)+'.</p>':'')+'</div>';
 }

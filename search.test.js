@@ -67,7 +67,7 @@ test('Activity shows search icon; search updates results live, filters, opens or
  ui.fire('[data-global-search]','input','LBP 3,580,000');assert.match(r.innerHTML,/No matching transactions/);
 });
 test('app routes search as Activity and no new runtime module is required',()=>{
- const app=readFileSync(new URL('./app.js',import.meta.url),'utf8');assert.match(app,/const routes=new Set\(\['home','activity','search'/);assert.match(app,/if\(n==='search'\)n='activity'/);
+ const app=readFileSync(new URL('./app.js',import.meta.url),'utf8');assert.match(app,/const routes=new Set\(\['home','activity','search'/);assert.match(app,/if\(\['search','reimbursements'\]\.includes\(n\)\)n='activity'/);
 });
 
 test('hashtag search never mistakes note text for a tag, and quoted multiword tags work',()=>{

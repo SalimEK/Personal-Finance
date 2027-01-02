@@ -57,5 +57,5 @@ test('spending changes rank by actual delta and allow matched year-over-year per
  assert.equal(data.comparison.newest.net,30000);assert.equal(data.comparison.prior.net,2000);
  renderFinancialTrends(r,ctx,date,{period:'cycle',compare:'year',group:'category'});assert.match(r.innerHTML,/Year-over-year comparison/);assert.match(r.innerHTML,/What changed\?/);assert.match(r.innerHTML,/\+\$280/);assert.match(r.innerHTML,/1400\.0%/);
  ctx.privacy=true;renderFinancialTrends(r,ctx,date,{period:'cycle',compare:'year',group:'category'});assert.doesNotMatch(r.innerHTML,/1400\.0%|\+\$280/);
- const app=readFileSync(new URL('./app.js',import.meta.url),'utf8');for(const title of ['Financial overview','Spending analysis','Planning','Money management'])assert.ok(app.includes(title));
+ const app=readFileSync(new URL('./app.js',import.meta.url),'utf8');for(const title of ['Financial overview','Spending analysis','Outlook'])assert.ok(app.includes(title));
 });

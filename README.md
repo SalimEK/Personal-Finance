@@ -248,3 +248,8 @@ Keep the approved Home and account-list layout unchanged. On mobile scrolling sc
 
 ### Build 99 — 1.0.98
 - Monthly spending plan shows automatic bills and category-limit totals, offers explicit automatic/manual controls, and previews the real unallocated amount before saving. Fixed cycle-specific category-limit edits.
+
+### Build 100 — 1.0.99
+- Fixed and variable recurring bills share one schedule. Variable estimates appear on the calendar and never auto-post; optional last-three-payment averages support future estimates.
+- Budget uses actual received income, confirmed bills (paid actuals + unpaid fixed), unpaid variable estimates and desired savings to show the spending allowance and remainder. Existing reserves and caps remain protected.
+- Insights is reporting only. Recurring bills live under Budget; income/reimbursements under Activity; favourites in Add; tags in Settings.

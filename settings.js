@@ -539,7 +539,8 @@ export function renderSettings(root,{store,onChange=()=>{},version='1.0.0',onNav
    ['currency','Currency Manager','Currencies and exchange rates','currency',rates]]],
   ['Organisation',[
    ['lists','Category Manager','Spending and income categories','list','lists'],
-   ['payees','Payee Manager','Manage payees and spending history','wallet','payees']]],
+   ['payees','Payee Manager','Manage payees and spending history','wallet','payees'],
+   ['tags','Tag Manager','Occasions, projects and spending tags','tag','tags']]],
   ['Preferences',[
    ['privacy','Privacy',(prefs.privacy==='private'?'Private':'Standard')+' · launch visibility','eye',privacy],
    ['reminders','Reminders',prefs.reminderLeadDays+' days before due date','bell',reminders]]],
