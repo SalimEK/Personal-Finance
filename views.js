@@ -257,28 +257,69 @@ let revealBudget=false;
 function renderBudget(container,ctx,date){
  const state=ctx.state,d=C.derive(state,date),s=state.settings,c=d.cycle,plan=state.budgetPeriods?.[c.start]||{};
  const values={...s,...plan};
- const optionalAmount=(name,placeholder)=>'<input name="'+name+'" inputmode="decimal" placeholder="'+e(placeholder)+'" value="'+e(values[name]==null?'':fmtInput(values[name]))+'">';
+ const autoBills=Math.max(0,d.fixedSpent+d.remainingBills),autoSpending=d.categoryAllocated;
+ const optionalAmount=(label,name,automatic,source)=>{
+  const auto=values[name]==null;
+  return '<div class="v-plan-field">'+field(label,'<input name="'+name+'" inputmode="decimal" value="'+e(fmtInput(auto?automatic:values[name]))+'" data-auto-value="'+e(fmtInput(automatic))+'"'+(auto?' readonly':'')+'>')+'<label class="v-plan-auto"><input type="checkbox" name="'+name+'Auto" data-plan-auto="'+name+'"'+(auto?' checked':'')+'><span>'+e(source)+'</span></label></div>';
+ };
+ const previewAmount=baseAmount(d.unassigned,ctx);
  let html=header('Budget','Plan your payday cycle and protect upcoming bills and savings first.');
  html+=card('<h2>Budget overview</h2><p>'+e(titleDate(c.start,false)+' – '+titleDate(c.end))+'</p><div class="v-value">'+e(baseAmount(d.available,ctx))+'</div><p>Available to spend today, after obligations and allocations.</p>'+(d.budgetConfigured?'<div class="v-list-item"><p>Spending budget remaining</p><strong class="v-value '+(!ctx.privacy&&d.flexibleRemaining<0?'v-negative':'')+'">'+e(baseAmount(d.flexibleRemaining,ctx))+'</strong><p>'+e(baseAmount(d.flexibleSpent,ctx)+' spent of '+baseAmount(d.flexibleBudget,ctx)+' planned')+'</p></div>':'<div class="v-list-item"><p>Spending budget remaining</p><strong>Not set</strong></div>')+'<div class="v-grid2"><div><p>Income received</p><strong class="v-number v-positive">'+e(baseAmount(d.income,ctx))+'</strong></div><div><p>Fixed bills remaining</p><strong class="v-number">'+e(baseAmount(d.billReserveRemaining,ctx))+'</strong></div><div><p>Flexible spent</p><strong class="v-number">'+e(baseAmount(d.flexibleSpent,ctx))+'</strong></div><div><p>Known bills paid</p><strong class="v-number">'+e(baseAmount(d.fixedSpent,ctx))+'</strong></div><div><p>Savings still earmarked</p><strong class="v-number">'+e(baseAmount(d.savingsRemaining,ctx))+'</strong></div><div><p>Planned unassigned</p><strong class="v-number '+(d.unassigned<0?'v-negative':'')+'">'+e(baseAmount(d.unassigned,ctx))+'</strong></div></div>'+(d.deficit?'<p class="v-negative">Shortfall '+e(baseAmount(d.deficit,ctx))+'. Review your funds, reservations and limits.</p>':''),'v-glass');
  if(ctx.privacy&&!revealBudget){html+=card('<h2>Private mode</h2><p>Budget amounts are hidden until you explicitly choose to edit them.</p>'+btn('Reveal plan to edit','data-reveal-budget','v-primary'));container.innerHTML=html;bind(container,'[data-reveal-budget]','click',()=>{revealBudget=true;renderBudget(container,ctx,date)});return;}
  const scope='<label>Apply changes to<select name="scope"><option value="ongoing">This and future cycles</option><option value="once">This cycle only</option></select></label>';
- html+=card('<div class="v-row"><h2>Monthly spending plan</h2>'+btn('Manage bills →','data-action="bills"','v-quiet')+'</div><p>Plan income, bills, savings and flexible spending independently of your account balance.</p><form class="v-form" data-plan-form><div class="v-grid2">'+field('Expected income (USD)','<input name="expectedIncome" inputmode="decimal" required value="'+e(fmtInput(values.expectedIncome))+'">')+field('Known bills total (USD)',optionalAmount('plannedBillsTotal','Use scheduled bills'))+field('Spending ceiling (USD)',optionalAmount('flexibleSpendingLimit','Use category limits'))+field('Savings target (USD)','<input name="savingsTarget" inputmode="decimal" required value="'+e(fmtInput(values.savingsTarget))+'">')+'</div><details class="v-plan-advanced"><summary>Advanced plan settings</summary><div class="v-grid2">'+field('Uncommitted carryover (USD)','<input name="carryover" inputmode="decimal" required value="'+e(fmtInput(values.carryover))+'">')+field('Reserved buffer (USD)','<input name="buffer" inputmode="decimal" required value="'+e(fmtInput(values.buffer))+'">')+'</div><p>Payday is day '+e(s.payday)+' of the month. Change it in Settings.</p></details><p>Known bills total includes scheduled bills. Extra is held in reserve; scheduled unpaid bills stay protected.</p><div class="v-grid2"><div><p>Scheduled unpaid</p><strong>'+e(baseAmount(d.remainingBills,ctx))+'</strong></div><div><p>Additional bill reserve</p><strong>'+e(baseAmount(d.additionalBillReserve,ctx))+'</strong></div></div><p>Blank ceiling uses category limits; zero means no flexible spending.</p>'+scope+'<button class="v-primary" type="submit">Save monthly plan</button></form>'+btn('Record known bill','data-record-known-bill','v-quiet'));
+ html+=card('<div class="v-row"><h2>Monthly spending plan</h2>'+btn('Manage bills →','data-action="bills"','v-quiet')+'</div><p>Set how much you expect to receive, reserve for bills and savings, and allow yourself to spend.</p><form class="v-form" data-plan-form><div class="v-grid2">'+field('Expected income (USD)','<input name="expectedIncome" inputmode="decimal" required value="'+e(fmtInput(values.expectedIncome))+'">')+optionalAmount('Known bills total (USD)','plannedBillsTotal',autoBills,'Auto · scheduled bills')+optionalAmount('Spending ceiling (USD)','flexibleSpendingLimit',autoSpending,Object.keys(plan.budgets??state.budgets??{}).length?'Auto · category limits':'Auto · no limits set')+field('Savings target (USD)','<input name="savingsTarget" inputmode="decimal" required value="'+e(fmtInput(values.savingsTarget))+'">')+'</div><details class="v-plan-advanced"><summary>Advanced plan settings</summary><div class="v-grid2">'+field('Uncommitted carryover (USD)','<input name="carryover" inputmode="decimal" required value="'+e(fmtInput(values.carryover))+'">')+field('Reserved buffer (USD)','<input name="buffer" inputmode="decimal" required value="'+e(fmtInput(values.buffer))+'">')+'</div><p>Payday is day '+e(s.payday)+' of the month. Change it in Settings.</p></details><div class="v-plan-preview" aria-live="polite"><div class="v-row"><span data-plan-preview-label>'+e(d.unassigned<0?'Over planned income':'Unallocated income')+'</span><strong data-plan-preview-amount class="'+(d.unassigned<0?'v-negative':'v-positive')+'">'+e(previewAmount)+'</strong></div><p data-plan-preview-note>Includes actual bills already paid and protected unpaid bills.</p></div><div class="v-grid2"><div><p>Scheduled unpaid</p><strong data-plan-scheduled>'+e(baseAmount(d.remainingBills,ctx))+'</strong></div><div><p>Additional bill reserve</p><strong data-plan-reserve>'+e(baseAmount(d.additionalBillReserve,ctx))+'</strong></div></div><p data-plan-bill-note'+(values.plannedBillsTotal!==null&&values.plannedBillsTotal!==undefined&&values.plannedBillsTotal<autoBills?'':' hidden')+'>Your known bills total is below existing obligations. All scheduled bills remain protected.</p><p>Uncheck an automatic option to enter your own amount. A manual zero spending limit means no flexible spending.</p>'+scope+'<button class="v-primary" type="submit">Save monthly plan</button></form>'+btn('Record known bill','data-record-known-bill','v-quiet'));
  html+=card('<h2>Flexible category limits</h2><p>Optional. Set individual category limits for more control. Your overall spending ceiling takes precedence when set. Known and recurring bills are tracked separately. Leave blank for no individual limit.</p>'+(d.explicitSpendingLimit!==null&&d.categoryAllocated>d.explicitSpendingLimit?'<p class="v-alert">Category limits together exceed your overall ceiling. The overall ceiling still applies.</p>':'')+'<form class="v-form" data-limits-form>'+d.categories.filter(x=>(!x.archived&&x.active!==false)||x.limit||x.spent).map(x=>{const percent=x.limit?Math.max(0,Math.min(100,x.spent/x.limit*100)):0;return '<div class="v-list-item"><div class="v-row"><strong>'+e(x.name)+'</strong><span class="v-muted">'+e(baseAmount(x.spent,ctx)+' spent')+'</span></div><div class="v-track '+(x.limitConfigured&&x.spent>x.limit?'v-over':'')+'"><span style="width:'+(ctx.privacy?0:percent)+'%"></span></div><div class="v-grid2"><p>'+e(x.priorKnown?'Prior '+baseAmount(x.prior,ctx)+' · same day':'No prior records')+'</p><label>Limit (USD)<input data-category-limit="'+e(x.id)+'" inputmode="decimal" value="'+e(x.limitConfigured?fmtInput(x.limit):'')+'" aria-label="'+e(x.name+' limit')+'"></label></div></div>'}).join('')+scope+'<button class="v-primary" type="submit">Save category limits</button></form>');
  if(!d.cashKnown)html+='<aside class="v-alert">Available spending is unknown until every nonzero spendable foreign-currency account has a valuation rate. Open All accounts to enter the rate.</aside>';
  if(d.available===0)html+= '<aside class="v-alert">No flexible spending is currently available. Record received income or review your obligations and targets.</aside>';
  container.innerHTML=html;
  bind(container,'[data-action="bills"]','click',()=>ctx.navigate('bills'));
  bind(container,'[data-record-known-bill]','click',()=>ctx.openEntry({type:'expense',knownBill:true}));
+ const planForm=container.querySelector('[data-plan-form]');
+ if(planForm){
+  const refresh=()=>{
+   const label=planForm.querySelector('[data-plan-preview-label]'),amount=planForm.querySelector('[data-plan-preview-amount]'),note=planForm.querySelector('[data-plan-preview-note]'),reserve=planForm.querySelector('[data-plan-reserve]'),billNote=planForm.querySelector('[data-plan-bill-note]');
+   try{
+    const draft=clone(state),f=new FormData(planForm),next=readMonthlyPlan(f);
+    applyMonthlyPlan(draft,c.start,next,f.get('scope'));
+    const result=C.derive(draft,date);
+    label.textContent=result.unassigned<0?'Over planned income':'Unallocated income';
+    amount.textContent=baseAmount(result.unassigned,ctx);amount.className=result.unassigned<0?'v-negative':'v-positive';
+    note.textContent='Includes '+baseAmount(result.fixedSpent+result.billReserveRemaining,ctx)+' for bills, '+baseAmount(Math.max(result.savingsTarget,result.savingsContributed),ctx)+' for savings and '+baseAmount(result.flexibleBudget,ctx)+' for flexible spending.'+(next.carryover?' Carryover: '+baseAmount(next.carryover,ctx)+'.':'')+(next.buffer?' Buffer: '+baseAmount(next.buffer,ctx)+'.':'');
+    reserve.textContent=baseAmount(result.additionalBillReserve,ctx);
+    billNote.hidden=next.plannedBillsTotal==null||next.plannedBillsTotal>=autoBills;
+   }catch{
+    label.textContent='Check plan amounts';amount.textContent='—';amount.className='';note.textContent='Enter valid nonnegative amounts to preview the plan.';reserve.textContent='—';billNote.hidden=true;
+   }
+  };
+  planForm.querySelectorAll('[data-plan-auto]').forEach(toggle=>toggle.addEventListener('change',()=>{
+   const input=planForm.elements.namedItem(toggle.dataset.planAuto);
+   input.readOnly=toggle.checked;
+   if(toggle.checked){input.dataset.manualValue=input.value;input.value=input.dataset.autoValue;}
+   else if(input.dataset.manualValue!==undefined)input.value=input.dataset.manualValue;
+   refresh();
+  }));
+  planForm.addEventListener('input',refresh);
+  refresh();
+ }
  bind(container,'[data-plan-form]','submit',(ev,form)=>{
-  ev.preventDefault();const f=new FormData(form);
-  const newPlan=Object.fromEntries(['expectedIncome','savingsTarget','carryover','buffer'].map(k=>[k,nonnegative(f.get(k))]));
-  for(const k of ['plannedBillsTotal','flexibleSpendingLimit'])newPlan[k]=String(f.get(k)??'').trim()?nonnegative(f.get(k)):null;
-  revealBudget=false;mutate(ctx,draft=>{const start=C.cycleFor(date,draft.settings.payday).start;draft.budgetPeriods??={};if(f.get('scope')==='once')draft.budgetPeriods[start]={...draft.budgetPeriods[start],...newPlan};else{Object.assign(draft.settings,newPlan);draft.budgetPeriods[start]={...draft.budgetPeriods[start],...newPlan}}});
+  ev.preventDefault();const f=new FormData(form),newPlan=readMonthlyPlan(f);
+  revealBudget=false;mutate(ctx,draft=>applyMonthlyPlan(draft,c.start,newPlan,f.get('scope')));
  });
  bind(container,'[data-limits-form]','submit',(ev,form)=>{
-  ev.preventDefault();const budgets={...state.budgets,...plan.budgets};form.querySelectorAll('[data-category-limit]').forEach(i=>{if(!String(i.value).trim())delete budgets[i.dataset.categoryLimit];else budgets[i.dataset.categoryLimit]=nonnegative(i.value)});revealBudget=false;
+  ev.preventDefault();const budgets={...(plan.budgets??state.budgets)};form.querySelectorAll('[data-category-limit]').forEach(i=>{if(!String(i.value).trim())delete budgets[i.dataset.categoryLimit];else budgets[i.dataset.categoryLimit]=nonnegative(i.value)});revealBudget=false;
   mutate(ctx,draft=>{draft.budgetPeriods??={};if(new FormData(form).get('scope')==='once')draft.budgetPeriods[c.start]={...draft.budgetPeriods[c.start],budgets};else{draft.budgets=budgets;draft.budgetPeriods[c.start]={...draft.budgetPeriods[c.start],budgets:{...budgets}}}});
  });
+}
+// The automatic amount is visible but never persisted as an override.
+export function readMonthlyPlan(f){
+ const next=Object.fromEntries(['expectedIncome','savingsTarget','carryover','buffer'].map(k=>[k,nonnegative(f.get(k))]));
+ for(const k of ['plannedBillsTotal','flexibleSpendingLimit'])next[k]=f.get(k+'Auto')!==null?null:nonnegative(f.get(k));
+ return next;
+}
+export function applyMonthlyPlan(draft,start,next,scope){
+ draft.budgetPeriods??={};
+ if(scope!=='once')Object.assign(draft.settings,next);
+ draft.budgetPeriods[start]={...draft.budgetPeriods[start],...next};
 }
 function nonnegative(input,currency='USD'){if(!String(input).trim())throw new Error('Enter zero or a positive amount.');const n=C.parseMoney(input,currency);if(!Number.isInteger(n)||n<0)throw new Error('Enter zero or a positive amount.');return n}
 

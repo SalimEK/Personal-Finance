@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createState,demoState,addTransaction} from './core.js';
-import {renderView,reportWindows,calendarHeatLevel} from './views.js';
+import {renderView,reportWindows,calendarHeatLevel,readMonthlyPlan,applyMonthlyPlan} from './views.js';
 function screen(){return {classList:{add(){}},querySelectorAll(){return []},querySelector(){return null},innerHTML:'',prepend(){throw Error('Rendering unexpectedly failed')}}}
 function render(name,state,extra={}){const root=screen();renderView(name,root,{state,date:state.settings.demoDate||'2026-12-28',privacy:false,onChange(){},navigate(){},openEntry(){},...extra});return root.innerHTML}
 test('all detail screens render using both empty and demo data',()=>{
@@ -172,4 +172,26 @@ test('budget distinguishes planned spending balance from available cash, and hid
 
 test('Budget overview heading precedes cycle summary in both privacy modes',()=>{
  for(const privacy of [false,true])assert.match(render('budget',demoState(),{privacy}),/<h2>Budget overview<\/h2><p>27 Dec – 26 Jan 2027<\/p>/);
+});
+
+test('monthly plan automatic amounts are visible and are not saved as overrides',()=>{
+ const s=demoState(),html=render('budget',s);
+ assert.match(html,/name="plannedBillsTotal"[^>]*value="1394"[^>]*readonly/);
+ assert.match(html,/name="flexibleSpendingLimit"[^>]*value="1200"[^>]*readonly/);
+ assert.match(html,/name="plannedBillsTotalAuto"[^>]*checked/);assert.match(html,/name="flexibleSpendingLimitAuto"[^>]*checked/);
+ assert.match(html,/data-plan-preview-amount[^>]*>-\$44/);
+ const f=new FormData();for(const [k,v] of Object.entries({expectedIncome:'3200',savingsTarget:'650',carryover:'0',buffer:'0',plannedBillsTotal:'1394',flexibleSpendingLimit:'1200',plannedBillsTotalAuto:'on',flexibleSpendingLimitAuto:'on'}))f.set(k,v);
+ let plan=readMonthlyPlan(f);assert.equal(plan.plannedBillsTotal,null);assert.equal(plan.flexibleSpendingLimit,null);
+ applyMonthlyPlan(s,'2026-12-27',plan,'ongoing');assert.equal(s.settings.plannedBillsTotal,null);assert.equal(s.budgetPeriods['2026-12-27'].flexibleSpendingLimit,null);
+ f.delete('flexibleSpendingLimitAuto');f.set('flexibleSpendingLimit','0');plan=readMonthlyPlan(f);assert.equal(plan.flexibleSpendingLimit,0);
+ applyMonthlyPlan(s,'2026-12-27',plan,'once');assert.equal(s.settings.flexibleSpendingLimit,null);assert.equal(s.budgetPeriods['2026-12-27'].flexibleSpendingLimit,0);
+ f.set('flexibleSpendingLimit','');assert.throws(()=>readMonthlyPlan(f));
+});
+test('automatic bills and category amounts reflect current records; overrides remain manual',()=>{
+ const s=demoState();
+ addTransaction(s,{date:'2026-12-28',type:'expense',accountId:'cash',currency:'USD',amount:1000,fixed:true,categoryId:'bills'});
+ s.budgetPeriods['2026-12-27'].budgets.groceries+=5000;
+ let html=render('budget',s);assert.match(html,/name="plannedBillsTotal"[^>]*value="1404"[^>]*readonly/);assert.match(html,/name="flexibleSpendingLimit"[^>]*value="1250"[^>]*readonly/);
+ s.settings.plannedBillsTotal=150000;s.settings.flexibleSpendingLimit=0;html=render('budget',s);
+ assert.match(html,/name="plannedBillsTotal"[^>]*value="1500"[^>]*>/);assert.match(html,/name="flexibleSpendingLimit"[^>]*value="0"[^>]*>/);assert.doesNotMatch(html,/name="plannedBillsTotalAuto"[^>]*checked/);
 });

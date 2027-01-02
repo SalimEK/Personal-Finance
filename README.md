@@ -245,3 +245,6 @@ Keep the approved Home and account-list layout unchanged. On mobile scrolling sc
 
 ### Build 98 — 1.0.97
 - Added the Budget overview heading above the existing payday-cycle summary. No calculation or data changes.
+
+### Build 99 — 1.0.98
+- Monthly spending plan shows automatic bills and category-limit totals, offers explicit automatic/manual controls, and previews the real unallocated amount before saving. Fixed cycle-specific category-limit edits.

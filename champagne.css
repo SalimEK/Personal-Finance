@@ -388,3 +388,13 @@ body[data-page="home"] #nav .add-icon,body[data-page="accounts"]:has(.pf-account
   scroll-padding-bottom:calc(var(--finance-home-nav-gap,13px) + 66px)
  }
 }
+
+/* Monthly plan: visible effective amounts, with unobtrusive automatic controls. */
+.pf-view .v-plan-field{min-width:0;display:grid;gap:4px;align-content:start}
+.pf-view .v-plan-auto{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:650;color:var(--v-muted);min-height:24px;line-height:1.25}
+.pf-view .v-plan-auto input[type=checkbox]{appearance:auto;accent-color:#876027;flex:none;width:15px;height:15px;min-height:15px;padding:0;box-shadow:none;margin:0}
+.pf-view .v-plan-field input[readonly]{opacity:1;color:#332b23;-webkit-text-fill-color:#332b23}
+.pf-view .v-plan-preview{border-radius:14px;padding:12px;background:linear-gradient(145deg,#f0e7d7,#fffcf6);box-shadow:inset 2px 2px 5px #b8a68c35,inset -2px -2px 5px #fff9;display:grid;gap:5px}
+.pf-view .v-plan-preview .v-row{font-size:13px;font-weight:700}
+.pf-view .v-plan-preview strong{font-size:19px;white-space:nowrap}
+.pf-view [data-plan-form]>.v-grid2{align-items:start}
